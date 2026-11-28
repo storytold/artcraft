@@ -128,7 +128,7 @@ jobs:
           files=(dist/linux/artcraft-*-linux-"$ARCH".tar.gz)
           test "${#files[@]}" -eq 1
           echo "path=${files[0]}" >> "$GITHUB_OUTPUT"
-      - uses: storytold/craft-common-actions/actions/arch-package@9d6790582b4997aa2120f4413cdb55c0b6f77fae # extra-depends support (#161)
+      - uses: storytold/craft-common-actions/actions/arch-package@main # extra-depends support (#161)
         with:
           tarball: ${{ steps.tarball.outputs.path }}
           arch: ${{ matrix.arch }}
