@@ -1,3 +1,4 @@
+import { subscribeToTaskQueuePoll, type TaskQueueSnapshot } from "../../taskQueuePoll";
 import { findDesktopModel } from "@storyteller/tauri-api";
 import { Tooltip } from "@storyteller/ui-tooltip";
 import { PopoverMenu } from "@storyteller/ui-popover";
@@ -675,9 +676,9 @@ export const TaskQueue = () => {
       return { title, subtitle, kind };
     };
 
-    const load = async () => {
+    const load = async (snapshot?: TaskQueueSnapshot) => {
       try {
-        const result = await GetTaskQueue();
+        const result = snapshot ?? await GetTaskQueue();
 
         if (cancelled) return;
         console.log("TaskQueue:GetTaskQueue result", result);
@@ -870,7 +871,7 @@ export const TaskQueue = () => {
 
     cleanupOldEntries();
     void load();
-    const id = setInterval(load, 5000);
+    const stopPolling = subscribeToTaskQueuePoll(load);
 
     // Listen for cover image uploads to refresh and show new thumbnails
     const handleCoverUploaded = () => {
@@ -903,7 +904,7 @@ export const TaskQueue = () => {
     })();
     return () => {
       cancelled = true;
-      clearInterval(id);
+      stopPolling();
       window.removeEventListener("cover-image-uploaded", handleCoverUploaded);
       if (unlistenComplete) {
         void unlistenComplete.then((f) => f());
