@@ -214,10 +214,12 @@ fn install_fonts(ctx: &egui::Context) {
     let tweak = FontTweak { coords: VariationCoords::new(coords.iter().copied()), ..Default::default() };
     fonts.font_data.insert(name.to_owned(), Arc::new(FontData::from_static(bytes).tweak(tweak)));
     let mut stack = vec![name.to_owned()];
+    // Place egui's default fonts before system fallbacks so Ubuntu-Light owns U+FFFD (`replacement_face_key`);
+    // otherwise a system font like DejaVu Sans that defines U+FFFD makes `has_glyph` return false for its own glyphs.
+    stack.extend(fallback.iter().cloned());
     if let Some(ref heb) = hebrew {
       stack.push(heb.clone());
     }
-    stack.extend(fallback.iter().cloned());
     fonts.families.insert(family, stack);
   }
   ctx.set_fonts(fonts);
@@ -235,7 +237,7 @@ fn is_valid_hebrew_font(name: &str, bytes: &[u8]) -> bool {
       return false;
     },
   };
-  if face.charmap().map('א').is_none() {
+  if face.charmap().map('א').is_none() || face.charmap().map('ת').is_none() {
     log::warn!("Skipping fallback font {name} without Hebrew glyph coverage");
     return false;
   }
