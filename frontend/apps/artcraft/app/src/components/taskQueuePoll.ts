@@ -5,6 +5,7 @@ type Listener = (snapshot: TaskQueueSnapshot) => void;
 
 const listeners = new Set<Listener>();
 let timer: number | undefined;
+let pending = false;
 
 export function subscribeToTaskQueuePoll(receive: Listener) {
   // Keep each subscription distinct across component unmounts and remounts.
@@ -12,7 +13,6 @@ export function subscribeToTaskQueuePoll(receive: Listener) {
   listeners.add(listener);
 
   if (timer === undefined) {
-    let pending = false;
     const poll = async () => {
       if (pending) return;
       pending = true;

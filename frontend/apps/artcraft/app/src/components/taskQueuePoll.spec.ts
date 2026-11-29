@@ -59,3 +59,29 @@ it("skips overlapping reads, ignores unmounted views and retries failed polls", 
     stopOther();
   }
 });
+
+it("waits for the previous poll to settle when the last view remounts", async () => {
+  let finish!: (snapshot: TaskQueueSnapshot) => void;
+  vi.mocked(GetTaskQueue).mockImplementationOnce(
+    () => new Promise(resolve => { finish = resolve; }),
+  );
+  const receive = vi.fn();
+  const unsubscribe = subscribeToTaskQueuePoll(receive);
+  await vi.advanceTimersByTimeAsync(5000);
+  unsubscribe();
+
+  const stopRemounted = subscribeToTaskQueuePoll(receive);
+  try {
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(GetTaskQueue).toHaveBeenCalledTimes(1);
+    finish({ tasks: [] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(receive).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(GetTaskQueue).toHaveBeenCalledTimes(2);
+    expect(receive).toHaveBeenCalledTimes(1);
+  } finally {
+    stopRemounted();
+    finish({ tasks: [] });
+  }
+});
