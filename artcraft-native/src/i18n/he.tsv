@@ -62,7 +62,7 @@ Open in web app	פתיחה ביישום האינטרנט
 # Prompt Box & Reference Deck
 Prompt	הנחיה
 Generate	יצירה
-Generating…	יוצר…
+Generating…	יצירה…
 Focus mode	מצב מיקוד
 Expand	הרחבה
 Collapse	כיווץ
@@ -249,7 +249,7 @@ Failed to upload video. Please upload an MP4 file.	העלאת הווידאו נ�
 Couldn't read {file}: {err}	לא ניתן לקרוא את {file}: {err}
 Failed to upload {kind}: {message}	העלאת {kind} נכשלה: {message}
 Almost done...	כמעט מוכן…
-Generating {count} {kind} · Results may appear one at a time	יוצר {count} {kind} · התוצאות עשויות להופיע בזו אחר זו
+Generating {count} {kind} · Results may appear one at a time	יצירת {count} {kind} · התוצאות עשויות להופיע בזו אחר זו
 images	תמונות
 videos	סרטונים
 audio clips	קטעי שמע
@@ -282,7 +282,7 @@ Sign in with browser	התחברות דרך הדפדפן
 or	או
 Username or email	שם משתמש או דוא"ל
 Password	סיסמה
-Signing in…	מתחבר…
+Signing in…	התחברות…
 General	כללי
 Language	שפה
 Choose the interface language.	בחירת שפת הממשק.
@@ -329,7 +329,7 @@ Delete character?	למחוק דמות?
 “{name}” will be removed from your characters.	"{name}" תוסר מרשימת הדמויות.
 Delete	מחיקה
 Create New	יצירת חדש
-Creating...	יוצר…
+Creating...	יצירה...
 Edit character	עריכת דמות
 Delete character	מחיקת דמות
 Edit Character	עריכת דמות
@@ -369,4 +369,4 @@ Share link copied	קישור השיתוף הועתק
 Prompt copied	ההנחיה הועתקה
 Couldn't open the file: {err}	לא ניתן לפתוח את הקובץ: {err}
 Midjourney connected	חשבון Midjourney חובר
-Loading...	טוען…
+Loading...	טעינה...
