@@ -221,10 +221,9 @@ fn expanded_panel(ui: &mut Ui, id: Id, refs: &References, items: &[&RefMedia], o
   if items.len() > 1 {
     ui.horizontal(|ui| {
       let n = items.len();
-      let count_text = i18n::fmt(if n == 1 { "{n} reference" } else { "{n} references" }, &[("n", &n.to_string())]);
-      ui.label(egui::RichText::new(count_text).size(11.0).family(theme::medium()).color(theme::MUTED));
+      i18n::fmt_label(ui, if n == 1 { "{n} reference" } else { "{n} references" }, &[("n", &n.to_string())], |r| r.size(11.0).family(theme::medium()).color(theme::MUTED));
       ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        let resp = ui.add(egui::Button::new(egui::RichText::new(i18n::t("Clear all")).size(11.0)).frame(false));
+        let resp = widgets::text_button(ui, i18n::t("Clear all"), |r| r.size(11.0));
         if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
           actions.push(DeckAction::ClearAll);
         }
@@ -454,10 +453,12 @@ fn hover_menu(ui: &Ui, id: Id, trigger: &Response, groups: &[MenuGroup], actions
               RefKind::Video => i18n::t("Video"),
               RefKind::Audio => i18n::t("Audio"),
             };
-            ui.label(egui::RichText::new(title.to_uppercase()).size(10.0).family(theme::semibold()).color(theme::FAINT));
+            let title_resp = ui.label(egui::RichText::new(title.to_uppercase()).size(10.0).family(theme::semibold()).color(theme::FAINT));
+            let accessible_title = i18n::logical_of(title).to_owned();
+            title_resp.widget_info(move || egui::WidgetInfo::labeled(egui::WidgetType::Label, true, accessible_title.clone()));
             if let Some(hint) = &group.hint {
               ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(egui::RichText::new(hint).size(10.0).family(theme::medium()).color(theme::FAINT));
+                i18n::label(ui, hint, |r| r.size(10.0).family(theme::medium()).color(theme::FAINT));
               });
             }
           });

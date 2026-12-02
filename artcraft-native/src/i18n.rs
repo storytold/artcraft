@@ -437,6 +437,24 @@ pub fn wrapped_label(ui: &mut egui::Ui, key_or_logical: &str, style: impl Fn(egu
   resp
 }
 
+/// Render a single-line translated label that pairs visual RTL display text with a logical AccessKit name.
+pub fn label(ui: &mut egui::Ui, shown: &str, style: impl FnOnce(egui::RichText) -> egui::RichText) -> egui::Response {
+  let resp = ui.label(style(egui::RichText::new(shown)));
+  let accessible = logical_of(shown).to_owned();
+  resp.widget_info(move || egui::WidgetInfo::labeled(egui::WidgetType::Label, true, accessible.clone()));
+  resp
+}
+
+/// Format `key` with `args`, rendering visual RTL display text and exposing the logical text to AccessKit.
+pub fn fmt_label(ui: &mut egui::Ui, key: &str, args: &[(&str, &str)], style: impl FnOnce(egui::RichText) -> egui::RichText) -> egui::Response {
+  let lang = current();
+  let logical = fmt_logical_for(lang, key, args);
+  let shown = if lang.is_rtl() { visual_rtl(&logical) } else { logical.clone() };
+  let resp = ui.label(style(egui::RichText::new(shown)));
+  resp.widget_info(move || egui::WidgetInfo::labeled(egui::WidgetType::Label, true, logical.clone()));
+  resp
+}
+
 /// Render an explicit visual RTL label aligned to the right when Hebrew is active.
 pub fn align_for_text(is_rtl: bool) -> egui::Align {
   if is_rtl {
@@ -858,6 +876,36 @@ mod tests {
       let (with_missing, idx) = language_choices_with(choices, "he-IL");
       assert_eq!(idx, 2);
       assert_eq!(with_missing[idx].pref, HEBREW);
+    }
+
+    #[test]
+    fn ui_sources_wrap_translated_buttons_and_labels_with_logical_a11y_helpers() {
+      let src_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+      let mut stack = vec![src_root.clone()];
+      let forbidden = ["egui::Button::new(egui::RichText::new(", ".label(egui::RichText::new(i18n::", ".label(widgets::heading("];
+      while let Some(dir) = stack.pop() {
+        for entry in std::fs::read_dir(&dir).unwrap_or_else(|e| panic!("read_dir {}: {e}", dir.display())) {
+          let path = entry.unwrap().path();
+          if path.is_dir() {
+            stack.push(path);
+            continue;
+          }
+          if path.extension().and_then(|s| s.to_str()) != Some("rs") {
+            continue;
+          }
+          let rel = path.strip_prefix(&src_root).unwrap();
+          if rel == std::path::Path::new("i18n.rs") || rel == std::path::Path::new("ui/widgets.rs") {
+            continue;
+          }
+          let content = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
+          let non_test = content.split("\n#[cfg(test)]").next().unwrap_or(&content);
+          for (idx, line) in non_test.lines().enumerate() {
+            for pat in forbidden {
+              assert!(!line.contains(pat), "{}:{}: bare egui widget bypasses logical AccessKit label ({pat}): {}", rel.display(), idx + 1, line.trim());
+            }
+          }
+        }
+      }
     }
   }
 

@@ -50,9 +50,9 @@ pub fn setup_dialog(ctx: &egui::Context, provider: Provider, fal_key: &mut Strin
       });
     });
     ui.add_space(6.0);
-    ui.label(widgets::heading(&i18n::fmt("Set up {name}", &[("name", name)]), 26.0));
+    widgets::heading_label_logical(ui, &i18n::fmt("Set up {name}", &[("name", name)]), &i18n::fmt_logical("Set up {name}", &[("name", name)]), 26.0);
     ui.add_space(4.0);
-    ui.label(egui::RichText::new(i18n::fmt("Add your {name} account to ArtCraft!", &[("name", name)])).size(14.0).family(theme::medium()));
+    i18n::fmt_label(ui, "Add your {name} account to ArtCraft!", &[("name", name)], |r| r.size(14.0).family(theme::medium()));
     ui.add_space(10.0);
     let desc_logical = match provider {
       Provider::Fal => i18n::fmt_logical("Paste your {name} API key to generate with your own {name} account. You can add all of your AI accounts to ArtCraft to use them all in one place and build the ultimate AI art tool.", &[("name", name)]),
@@ -133,7 +133,7 @@ fn account_row(ui: &mut Ui, label: &str, detail: &str, button: impl FnOnce(&mut 
     ui.vertical(|ui| {
       ui.set_width(300.0);
       widgets::hud(ui, label, theme::MUTED);
-      ui.label(egui::RichText::new(detail).size(13.0));
+      i18n::label(ui, detail, |r| r.size(13.0));
     });
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), button).inner
   })
@@ -167,7 +167,7 @@ impl MidjourneyLogin {
     let height = (ctx.content_rect().height() - 120.0).clamp(420.0, 800.0);
     let dismissed = widgets::modal(ctx, Id::new("midjourney-login"), LOGIN_WIDTH, |ui| {
       ui.horizontal(|ui| {
-        ui.label(widgets::heading(i18n::t("Login to Midjourney"), 22.0));
+        widgets::heading_label(ui, i18n::t("Login to Midjourney"), 22.0);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
           if widgets::ghost(ui, Icon::X, None, i18n::t("Close"), false).clicked() {
             closed = true;
@@ -181,7 +181,7 @@ impl MidjourneyLogin {
         Some(err) => {
           let mut note = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink(24.0)).layout(egui::Layout::top_down(egui::Align::Center)));
           note.add_space(rect.height() / 2.0 - 48.0);
-          note.label(egui::RichText::new(i18n::fmt("Couldn't open the sign-in window: {err}", &[("err", err)])).size(13.0).color(theme::BAD));
+          i18n::fmt_label(&mut note, "Couldn't open the sign-in window: {err}", &[("err", err)], |r| r.size(13.0).color(theme::BAD));
         },
         None => icons::paint_spinner(ui, Rect::from_center_size(rect.center(), vec2(28.0, 28.0)), theme::MUTED),
       }

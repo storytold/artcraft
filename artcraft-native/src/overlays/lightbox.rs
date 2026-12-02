@@ -196,7 +196,7 @@ impl Lightbox {
       widgets::hud(ui, i18n::t("Prompt"), theme::FAINT);
       if let Some(t) = &text {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-          if ui.add(egui::Button::new(egui::RichText::new(i18n::t("Copy")).size(11.0)).frame(false)).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+          if widgets::text_button(ui, i18n::t("Copy"), |r| r.size(11.0)).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
             actions.push(LightboxAction::CopyPrompt(t.clone()));
           }
         });
@@ -213,7 +213,7 @@ impl Lightbox {
         ui.label(galley);
         if clipped || self.prompt_expanded {
           let label = if self.prompt_expanded { i18n::t("Hide") } else { i18n::t("See all") };
-          if ui.add(egui::Button::new(egui::RichText::new(label).size(11.5).color(theme::ACCENT_INK)).frame(false)).clicked() {
+          if widgets::text_button(ui, label, |r| r.size(11.5).color(theme::ACCENT_INK)).clicked() {
             self.prompt_expanded = !self.prompt_expanded;
           }
         }
@@ -223,7 +223,7 @@ impl Lightbox {
         icons::paint_spinner(ui, rect, theme::FAINT);
       },
       _ => {
-        ui.label(egui::RichText::new(i18n::t("No prompt")).size(13.0).color(theme::FAINT));
+        i18n::label(ui, i18n::t("No prompt"), |r| r.size(13.0).color(theme::FAINT));
       },
     }
     ui.add_space(14.0);
@@ -292,7 +292,7 @@ impl Lightbox {
   fn confirm(&mut self, ctx: &egui::Context, actions: &mut Vec<LightboxAction>) {
     let mut choice = None;
     let close = widgets::modal(ctx, Id::new("lightbox-delete"), 420.0, |ui| {
-      ui.label(widgets::heading(i18n::t("Delete this media?"), 20.0));
+      widgets::heading_label(ui, i18n::t("Delete this media?"), 20.0);
       ui.add_space(8.0);
       i18n::wrapped_label(ui, "This will permanently remove the media from your library. This action cannot be undone.", |r| r.color(theme::MUTED));
       ui.add_space(16.0);

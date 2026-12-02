@@ -432,7 +432,7 @@ fn beat_and_key(ui: &mut Ui, caps: &AudioCaps, s: &mut AudioSettings) {
           setting_name(ui, i18n::t("BPM"));
           ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             setting_value(ui, &s.bpm.map_or_else(|| i18n::t("Auto").to_owned(), |b| b.to_string()));
-            if s.bpm.is_some() && ui.add(egui::Button::new(egui::RichText::new(i18n::t("Auto")).size(11.5).color(theme::ACCENT_INK)).frame(false)).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+            if s.bpm.is_some() && widgets::text_button(ui, i18n::t("Auto"), |r| r.size(11.5).color(theme::ACCENT_INK)).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
               s.bpm = None;
             }
           });
@@ -510,10 +510,9 @@ fn reference_row(ui: &mut Ui, m: &ModelInfo, refs: &References, playing: Option<
     ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
     if m.audio_refs_max > 0 {
       icons::icon(ui, Icon::Music, 14.0, theme::MUTED);
-      let track_label = i18n::fmt("Audio Track ({count}/{max})", &[("count", &refs.audios.len().to_string()), ("max", &m.audio_refs_max.to_string())]);
-      ui.label(egui::RichText::new(track_label).size(12.5).color(theme::MUTED));
+      i18n::fmt_label(ui, "Audio Track ({count}/{max})", &[("count", &refs.audios.len().to_string()), ("max", &m.audio_refs_max.to_string())], |r| r.size(12.5).color(theme::MUTED));
       if m.audio.requires_audio_ref && refs.audios.is_empty() {
-        ui.label(egui::RichText::new(i18n::t("required")).size(12.5).color(theme::BAD));
+        i18n::label(ui, i18n::t("required"), |r| r.size(12.5).color(theme::BAD));
       }
       for (i, r) in refs.audios.iter().enumerate() {
         audio_tile(ui, i, r, playing == Some(r.id), actions);
@@ -530,7 +529,7 @@ fn reference_row(ui: &mut Ui, m: &ModelInfo, refs: &References, playing: Option<
     }
     if m.image_refs_max > 0 {
       ui.add_space(8.0);
-      ui.label(egui::RichText::new(i18n::t("Image")).size(12.5).color(theme::MUTED));
+      i18n::label(ui, i18n::t("Image"), |r| r.size(12.5).color(theme::MUTED));
       match refs.images.first() {
         Some(r) => image_tile(ui, r, image, actions),
         None => {
@@ -663,11 +662,11 @@ fn full_slider<N: egui::emath::Numeric>(ui: &mut Ui, number: &mut N, range: Rang
 }
 
 fn setting_name(ui: &mut Ui, name: &str) {
-  ui.label(egui::RichText::new(name).size(12.0).color(theme::MUTED));
+  i18n::label(ui, name, |r| r.size(12.0).color(theme::MUTED));
 }
 
 fn setting_value(ui: &mut Ui, value: &str) {
-  ui.label(egui::RichText::new(value).size(12.0).family(theme::semibold()).color(theme::INK));
+  i18n::label(ui, value, |r| r.size(12.0).family(theme::semibold()).color(theme::INK));
 }
 
 fn padded(ui: &mut Ui, content: impl FnOnce(&mut Ui)) {

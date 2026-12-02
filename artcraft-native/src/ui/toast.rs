@@ -91,6 +91,8 @@ impl Toasts {
         let close_resp = ui.interact(close, Id::new(("toast-close", toast.id)), Sense::click());
         let ink = if close_resp.hovered() { theme::fade(Color32::WHITE, 0.8) } else { theme::fade(Color32::WHITE, 0.4) };
         icons::paint(p, close.shrink(2.0), Icon::X, ink);
+        let accessible = i18n::tl("Close").to_owned();
+        close_resp.widget_info(move || egui::WidgetInfo::labeled(egui::WidgetType::Button, true, accessible.clone()));
         close_resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
       });
       if inner.inner {

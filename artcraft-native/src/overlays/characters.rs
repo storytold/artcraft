@@ -103,7 +103,7 @@ impl CharactersModal {
     if let Some((token, name)) = self.confirm_delete.clone() {
       let mut choice = None;
       let dismissed = widgets::modal(ctx, Id::new("character-delete"), 420.0, |ui| {
-        ui.label(widgets::heading(i18n::t("Delete character?"), 20.0));
+        widgets::heading_label(ui, i18n::t("Delete character?"), 20.0);
         ui.add_space(8.0);
         i18n::wrapped_label(ui, &i18n::fmt_logical("\u{201c}{name}\u{201d} will be removed from your characters.", &[("name", &name)]), |r| r.color(theme::MUTED));
         ui.add_space(16.0);
@@ -132,7 +132,7 @@ impl CharactersModal {
       if back && widgets::ghost(ui, if rtl { Icon::ChevronRight } else { Icon::ChevronLeft }, None, i18n::t("Back"), false).clicked() {
         self.view = View::List;
       }
-      ui.label(widgets::heading(i18n::t(title), 22.0));
+      widgets::heading_label(ui, i18n::t(title), 22.0);
       ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         if widgets::ghost(ui, Icon::X, None, i18n::t("Close"), false).clicked() {
           actions.push(CharactersAction::Close);
@@ -213,7 +213,7 @@ impl CharactersModal {
         let (r, _) = ui.allocate_exact_size(vec2(240.0, 240.0), Sense::hover());
         thumbnail(ui, r, c.full_url().or_else(|| c.avatar_url()).as_deref(), cache);
         if let Some(url) = c.full_url() {
-          if ui.add(egui::Button::new(egui::RichText::new(i18n::t("View full size")).size(12.0).color(theme::ACCENT_INK)).frame(false)).clicked() {
+          if widgets::text_button(ui, i18n::t("View full size"), |r| r.size(12.0).color(theme::ACCENT_INK)).clicked() {
             actions.push(CharactersAction::Preview(url));
           }
         }

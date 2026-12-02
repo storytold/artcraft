@@ -38,10 +38,10 @@ impl LoginDialog {
             action = Some(LoginAction::Close);
           }
           ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.label(widgets::heading(i18n::t("Sign in to ArtCraft"), 24.0));
+            widgets::heading_label(ui, i18n::t("Sign in to ArtCraft"), 24.0);
           });
         } else {
-          ui.label(widgets::heading(i18n::t("Sign in to ArtCraft"), 24.0));
+          widgets::heading_label(ui, i18n::t("Sign in to ArtCraft"), 24.0);
           ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if widgets::ghost(ui, Icon::X, None, i18n::t("Close"), false).clicked() {
               action = Some(LoginAction::Close);
@@ -134,10 +134,10 @@ pub fn settings_dialog(ctx: &egui::Context, enter_to_generate: &mut bool, langua
           action = Some(SettingsAction::Close);
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-          ui.label(widgets::heading(i18n::t("Settings"), 24.0));
+          widgets::heading_label(ui, i18n::t("Settings"), 24.0);
         });
       } else {
-        ui.label(widgets::heading(i18n::t("Settings"), 24.0));
+        widgets::heading_label(ui, i18n::t("Settings"), 24.0);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
           if widgets::ghost(ui, Icon::X, None, i18n::t("Close"), false).clicked() {
             action = Some(SettingsAction::Close);
@@ -151,7 +151,7 @@ pub fn settings_dialog(ctx: &egui::Context, enter_to_generate: &mut bool, langua
     ui.horizontal(|ui| {
       ui.vertical(|ui| {
         ui.set_width(400.0);
-        ui.label(egui::RichText::new(i18n::t("Enter to generate")).size(14.0).family(theme::medium()));
+        i18n::label(ui, i18n::t("Enter to generate"), |r| r.size(14.0).family(theme::medium()));
         i18n::wrapped_label(ui, "When on, pressing Enter submits the prompt and Shift+Enter adds a new line. When off (default), both Enter and Shift+Enter add a new line - use only the button to submit.", |r| r.size(12.5).color(theme::MUTED));
       });
       ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -170,10 +170,8 @@ pub fn settings_dialog(ctx: &egui::Context, enter_to_generate: &mut bool, langua
       let lang_label = ui
         .vertical(|ui| {
           ui.set_width(300.0);
-          let lbl = ui.label(egui::RichText::new(i18n::t("Language")).size(14.0).family(theme::medium()));
-          lbl.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, i18n::tl("Language")));
-          let desc = ui.label(egui::RichText::new(i18n::t("Choose the interface language.")).size(12.5).color(theme::MUTED));
-          desc.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, i18n::tl("Choose the interface language.")));
+          let lbl = i18n::label(ui, i18n::t("Language"), |r| r.size(14.0).family(theme::medium()));
+          i18n::label(ui, i18n::t("Choose the interface language."), |r| r.size(12.5).color(theme::MUTED));
           lbl
         })
         .inner;
@@ -205,9 +203,9 @@ pub fn settings_dialog(ctx: &egui::Context, enter_to_generate: &mut bool, langua
     ui.add_space(6.0);
     match username {
       Some(user) => {
-        ui.label(egui::RichText::new(i18n::fmt("Signed in as @{user}", &[("user", user)])).size(14.0));
+        i18n::fmt_label(ui, "Signed in as @{user}", &[("user", user)], |r| r.size(14.0));
         if let Some(c) = credits {
-          ui.label(egui::RichText::new(i18n::fmt("{count} credits", &[("count", &group_thousands(c))])).size(12.5).color(theme::MUTED));
+          i18n::fmt_label(ui, "{count} credits", &[("count", &group_thousands(c))], |r| r.size(12.5).color(theme::MUTED));
         }
         ui.add_space(8.0);
         ui.horizontal(|ui| {
@@ -234,7 +232,7 @@ pub fn settings_dialog(ctx: &egui::Context, enter_to_generate: &mut bool, langua
     ui.add_space(18.0);
     widgets::hud(ui, i18n::t("About"), theme::FAINT);
     ui.add_space(6.0);
-    ui.label(egui::RichText::new(i18n::fmt("ArtCraft native {version}", &[("version", env!("CARGO_PKG_VERSION"))])).size(13.0).color(theme::MUTED));
+    i18n::fmt_label(ui, "ArtCraft native {version}", &[("version", env!("CARGO_PKG_VERSION"))], |r| r.size(13.0).color(theme::MUTED));
     if widgets::button(ui, Some(Icon::Folder), i18n::t("Open data folder"), widgets::Kind::Secondary, 0.0, theme::CONTROL_H).clicked() {
       if let Err(err) = open::that(data_root) {
         log::warn!("Couldn't open {}: {err}", data_root.display());

@@ -24,7 +24,7 @@ pub fn home(ui: &mut Ui, signed_in: bool, requests: &mut Vec<AppRequest>) -> Opt
   let ui = &mut col;
   widgets::hud(ui, "01 / ArtCraft", theme::FAINT);
   ui.add_space(10.0);
-  ui.label(widgets::heading(i18n::t("Capable tools for artists."), 52.0));
+  widgets::heading_label(ui, i18n::t("Capable tools for artists."), 52.0);
   ui.add_space(10.0);
   i18n::wrapped_label(ui, "Generate images, videos and audio with the best models, steer them with references and keyframes, and keep everything in your library.", |r| r.size(17.0).color(theme::MUTED));
   ui.add_space(28.0);
@@ -59,7 +59,7 @@ fn card(ui: &mut Ui, width: f32, icon: Icon, title: &str, text: &str) -> bool {
   icons::paint(p, Rect::from_min_size(icon_pos, vec2(26.0, 26.0)), icon, theme::INK);
   let body = Rect::from_min_max(pos2(rect.left() + 24.0, rect.top() + 76.0), pos2(rect.right() - 24.0, rect.bottom() - 16.0));
   let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(body).layout(egui::Layout::top_down(i18n::align_for_text(rtl))));
-  inner.label(widgets::heading(i18n::t(title), 26.0));
+  widgets::heading_label(&mut inner, i18n::t(title), 26.0);
   inner.add_space(4.0);
   i18n::wrapped_label(&mut inner, text, |r| r.size(14.0).color(theme::MUTED));
   let chev_x = if rtl { rect.left() + 28.0 } else { rect.right() - 28.0 };
@@ -125,7 +125,7 @@ fn placeholder(ui: &mut Ui, area: Rect, title: &str, text: &str, web_url: Option
   ui.painter().rect(section, 0.0, Color32::from_rgba_unmultiplied(242, 241, 238, 4), egui::Stroke::new(1.0, Color32::from_rgba_unmultiplied(242, 241, 238, 51)), egui::StrokeKind::Inside);
   widgets::corner_marks(ui.painter(), section);
   let mut child = ui.new_child(egui::UiBuilder::new().max_rect(section.shrink2(vec2(40.0, 44.0))).layout(egui::Layout::top_down(i18n::align_for_text(i18n::is_rtl()))));
-  child.label(widgets::heading(i18n::t(title), 44.0));
+  widgets::heading_label(&mut child, i18n::t(title), 44.0);
   child.add_space(10.0);
   i18n::wrapped_label(&mut child, text, |r| r.size(15.0).color(theme::MUTED));
   if let Some(url) = web_url {

@@ -198,7 +198,7 @@ pub fn selection_bar(ui: &Ui, area: Rect, bottom: f32, feed: &mut FeedStore, kin
       ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 10.0;
         ui.add_space(6.0);
-        ui.label(egui::RichText::new(i18n::fmt("{count} selected", &[("count", &feed.selected.len().to_string())])).size(13.0).family(theme::medium()));
+        i18n::fmt_label(ui, "{count} selected", &[("count", &feed.selected.len().to_string())], |r| r.size(13.0).family(theme::medium()));
         let any = !feed.selected.is_empty();
         if ui.add_enabled_ui(any, |ui| widgets::button(ui, Some(crate::ui::icons::Icon::Download), i18n::t("Download"), widgets::Kind::Secondary, 0.0, 30.0)).inner.clicked() {
           requests.push(AppRequest::Download(feed.selected.iter().cloned().collect()));
@@ -223,7 +223,7 @@ fn empty_state(ui: &mut Ui, env: &mut Env<'_>, area: Rect, bottom_offset: f32, t
   p.rect(section, 0.0, Color32::from_rgba_unmultiplied(242, 241, 238, 4), egui::Stroke::new(1.0, Color32::from_rgba_unmultiplied(242, 241, 238, 51)), egui::StrokeKind::Inside);
   widgets::corner_marks(p, section);
   let mut child = ui.new_child(egui::UiBuilder::new().max_rect(section.shrink2(vec2(40.0, 52.0))).layout(egui::Layout::top_down(i18n::align_for_text(i18n::is_rtl()))));
-  child.label(widgets::heading(i18n::t(title), 48.0));
+  widgets::heading_label(&mut child, i18n::t(title), 48.0);
   child.add_space(12.0);
   i18n::wrapped_label(&mut child, subtitle, |r| r.size(16.0).color(theme::MUTED));
   if !env.signed_in {

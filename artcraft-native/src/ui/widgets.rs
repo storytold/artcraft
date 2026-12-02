@@ -33,6 +33,8 @@ pub fn section_label(ui: &mut Ui, text: &str, color: Color32) -> Response {
   let x = if i18n::is_rtl() { rect.right() - 8.0 - galley.size().x } else { rect.left() + 8.0 };
   let pos = pos2(x, rect.center().y - galley.size().y / 2.0);
   ui.painter().galley(pos, galley, color);
+  let accessible = i18n::logical_of(text).to_owned();
+  resp.widget_info(move || egui::WidgetInfo::labeled(egui::WidgetType::Label, true, accessible.clone()));
   resp
 }
 
@@ -273,9 +275,11 @@ pub fn popover_frame() -> Frame {
 /// A popover's heading ("SELECT MODEL", "ASPECT RATIO") with a hairline under it.
 pub fn menu_header(ui: &mut Ui, text: &str) {
   let galley = caps(ui, text, theme::HUD_SIZE, theme::mono_bold(), theme::LABEL_SPACING, theme::fade(theme::INK, 0.5));
-  let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::hover());
+  let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::hover());
   let x = if i18n::is_rtl() { rect.right() - 8.0 - galley.size().x } else { rect.left() + 8.0 };
   ui.painter().galley(pos2(x, rect.center().y - galley.size().y / 2.0), galley, theme::INK);
+  let accessible = i18n::logical_of(text).to_owned();
+  resp.widget_info(move || egui::WidgetInfo::labeled(egui::WidgetType::Label, true, accessible.clone()));
 }
 
 /// What a [`menu_row`] shows at its left.
@@ -375,7 +379,30 @@ pub fn progress_bar(painter: &Painter, rect: Rect, fraction: f32) {
 
 /// A heading in the display face (Archivo 620, tracked in like the site's `tracking-[-0.03em]`).
 pub fn heading(text: &str, size: f32) -> egui::RichText {
-  egui::RichText::new(text).size(size).family(theme::display()).color(theme::INK).extra_letter_spacing(-0.03 * size)
+  let spacing = if i18n::is_rtl() { 0.0 } else { -0.03 * size };
+  egui::RichText::new(text).size(size).family(theme::display()).color(theme::INK).extra_letter_spacing(spacing)
+}
+
+/// A display heading label that pairs visual RTL display text with a logical AccessKit name.
+pub fn heading_label(ui: &mut Ui, shown: &str, size: f32) -> Response {
+  heading_label_logical(ui, shown, i18n::logical_of(shown), size)
+}
+
+/// A display heading label with an explicit logical AccessKit name (for formatted templates).
+pub fn heading_label_logical(ui: &mut Ui, shown: &str, logical: &str, size: f32) -> Response {
+  let resp = ui.label(heading(shown, size));
+  let accessible = logical.to_owned();
+  resp.widget_info(move || egui::WidgetInfo::labeled(egui::WidgetType::Label, true, accessible.clone()));
+  resp
+}
+
+/// A borderless text button that pairs visual RTL display text with a logical AccessKit name.
+pub fn text_button(ui: &mut Ui, shown: &str, style: impl FnOnce(egui::RichText) -> egui::RichText) -> Response {
+  let enabled = ui.is_enabled();
+  let resp = ui.add(egui::Button::new(style(egui::RichText::new(shown))).frame(false));
+  let accessible = i18n::logical_of(shown).to_owned();
+  resp.widget_info(move || egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, accessible.clone()));
+  resp
 }
 
 /// A square modal on the panel surface with a dimmed backdrop. Returns whether it asked to close
@@ -395,6 +422,8 @@ pub fn hud_link(ui: &mut Ui, text: &str, url: &str) -> Response {
   let (rect, resp) = ui.allocate_exact_size(galley.size(), Sense::click());
   let color = if resp.hovered() { theme::INK_STRONG } else { theme::MUTED };
   ui.painter().galley_with_override_text_color(rect.min, galley, color);
+  let accessible = i18n::logical_of(text).to_owned();
+  resp.widget_info(move || egui::WidgetInfo::labeled(egui::WidgetType::Link, true, accessible.clone()));
   let resp = resp.on_hover_text(url).on_hover_cursor(egui::CursorIcon::PointingHand);
   if resp.clicked() {
     ui.ctx().open_url(egui::OpenUrl::new_tab(url));

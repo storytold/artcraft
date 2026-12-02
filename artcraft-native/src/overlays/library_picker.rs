@@ -79,7 +79,7 @@ impl LibraryPicker {
     };
     let close = widgets::modal(ctx, Id::new("library-picker"), width, |ui| {
       ui.horizontal(|ui| {
-        ui.label(widgets::heading(i18n::t("Pick from library"), 22.0));
+        widgets::heading_label(ui, i18n::t("Pick from library"), 22.0);
         ui.add_space(8.0);
         widgets::hud(ui, i18n::t(noun), theme::MUTED);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
