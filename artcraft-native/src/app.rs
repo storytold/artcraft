@@ -8,6 +8,7 @@ use egui::{Id, Ui};
 use serde::{Deserialize, Serialize};
 
 use crate::backend::audio::AudioPlayer;
+use crate::backend::discord_presence::{DiscordPresence, PresenceState};
 use crate::backend::media_cache::MediaCache;
 use crate::backend::wire::{Prompt, SessionUser};
 use crate::backend::providers::Provider;
@@ -56,6 +57,7 @@ const MODALITIES: [Modality; 3] = [Modality::Image, Modality::Video, Modality::A
 struct Saved {
   page: Page,
   enter_to_generate: bool,
+  discord_presence: bool,
   view_mode: ViewMode,
   autoplay: bool,
   sidebar_open: bool,
@@ -66,7 +68,7 @@ struct Saved {
 
 impl Default for Saved {
   fn default() -> Self {
-    Self { page: Page::CreateImage, enter_to_generate: false, view_mode: ViewMode::Grid, autoplay: true, sidebar_open: true, image: ImageSettings { count: 1, ..Default::default() }, video: VideoSettings::default(), audio: AudioSettings::default() }
+    Self { page: Page::CreateImage, enter_to_generate: false, discord_presence: true, view_mode: ViewMode::Grid, autoplay: true, sidebar_open: true, image: ImageSettings { count: 1, ..Default::default() }, video: VideoSettings::default(), audio: AudioSettings::default() }
   }
 }
 
@@ -74,12 +76,14 @@ pub struct ArtcraftApp {
   backend: Backend,
   cache: MediaCache,
   player: AudioPlayer,
+  discord_presence: DiscordPresence,
   toasts: Toasts,
   catalog: Catalog,
   user: Option<SessionUser>,
   credits: Option<u64>,
   page: Page,
   enter_to_generate: bool,
+  discord_presence_enabled: bool,
   view_mode: ViewMode,
   autoplay: bool,
   sidebar_open: bool,
@@ -128,11 +132,12 @@ impl ArtcraftApp {
     let backend = Backend::new(cc.egui_ctx.clone());
     let cache = MediaCache::new(backend.runtime(), backend.http());
     let player = AudioPlayer::new(backend.runtime(), backend.http());
+    let discord_presence = DiscordPresence::spawn(&backend.runtime(), PresenceState::new(saved.discord_presence, saved.page));
     for modality in MODALITIES {
       backend.load_models(modality);
     }
     backend.refresh_session();
-    let mut app = Self { cache, player, toasts: Toasts::default(), catalog: Catalog::default(), user: None, credits: None, page: saved.page, enter_to_generate: saved.enter_to_generate, view_mode: saved.view_mode, autoplay: saved.autoplay, sidebar_open: saved.sidebar_open, image: CreateImagePage::new(saved.image), video: CreateVideoPage::new(saved.video), audio: CreateAudioPage::new(saved.audio), library: FeedStore::default(), ratios: RatioCache::default(), prompts: HashMap::new(), prompt_records: HashMap::new(), requested_prompts: HashSet::new(), pending_recreate: None, batch_kinds: HashMap::new(), lightbox: None, picker: None, login: None, characters_modal: None, characters: Vec::new(), pending_characters: Vec::new(), settings_open: false, provider_setup: None, midjourney_login: None, fal_key_input: String::new(), preview: None, requests: Vec::new(), screenshot: ScreenshotRequest::from_env(), next_poll: 0.0, next_credits: CREDITS_INTERVAL, models_retry_at: None, backend };
+    let mut app = Self { cache, player, discord_presence, toasts: Toasts::default(), catalog: Catalog::default(), user: None, credits: None, page: saved.page, enter_to_generate: saved.enter_to_generate, discord_presence_enabled: saved.discord_presence, view_mode: saved.view_mode, autoplay: saved.autoplay, sidebar_open: saved.sidebar_open, image: CreateImagePage::new(saved.image), video: CreateVideoPage::new(saved.video), audio: CreateAudioPage::new(saved.audio), library: FeedStore::default(), ratios: RatioCache::default(), prompts: HashMap::new(), prompt_records: HashMap::new(), requested_prompts: HashSet::new(), pending_recreate: None, batch_kinds: HashMap::new(), lightbox: None, picker: None, login: None, characters_modal: None, characters: Vec::new(), pending_characters: Vec::new(), settings_open: false, provider_setup: None, midjourney_login: None, fal_key_input: String::new(), preview: None, requests: Vec::new(), screenshot: ScreenshotRequest::from_env(), next_poll: 0.0, next_credits: CREDITS_INTERVAL, models_retry_at: None, backend };
     app.restore_provider_jobs();
     // Diagnostics: `ARTCRAFT_OPEN=settings` or `midjourney-login` opens that dialog at launch.
     match std::env::var("ARTCRAFT_OPEN").as_deref() {
@@ -519,6 +524,7 @@ impl ArtcraftApp {
     }
     self.page = page;
     self.lightbox = None;
+    self.discord_presence.update(self.discord_presence_enabled, self.page);
   }
 
   fn request_prompt(&mut self, prompt_token: Option<String>) {
@@ -748,7 +754,9 @@ impl ArtcraftApp {
       let username = self.user.as_ref().map(|u| u.username.clone());
       let accounts = self.backend.accounts();
       let view = AccountsView { midjourney: accounts.midjourney_account(), fal_key_hint: accounts.fal_key_hint() };
-      match settings_dialog(ctx, &mut self.enter_to_generate, username.as_deref(), self.credits, &view, &mut self.fal_key_input, self.backend.data_root()) {
+      let action = settings_dialog(ctx, &mut self.enter_to_generate, &mut self.discord_presence_enabled, username.as_deref(), self.credits, &view, &mut self.fal_key_input, self.backend.data_root());
+      self.discord_presence.update(self.discord_presence_enabled, self.page);
+      match action {
         Some(SettingsAction::Close) => self.settings_open = false,
         Some(SettingsAction::SignOut) => {
           self.settings_open = false;
@@ -890,7 +898,7 @@ impl eframe::App for ArtcraftApp {
   }
 
   fn save(&mut self, storage: &mut dyn eframe::Storage) {
-    let saved = Saved { page: self.page, enter_to_generate: self.enter_to_generate, view_mode: self.view_mode, autoplay: self.autoplay, sidebar_open: self.sidebar_open, image: self.image.settings.clone(), video: self.video.settings.clone(), audio: self.audio.settings.clone() };
+    let saved = Saved { page: self.page, enter_to_generate: self.enter_to_generate, discord_presence: self.discord_presence_enabled, view_mode: self.view_mode, autoplay: self.autoplay, sidebar_open: self.sidebar_open, image: self.image.settings.clone(), video: self.video.settings.clone(), audio: self.audio.settings.clone() };
     eframe::set_value(storage, STORAGE_KEY, &saved);
   }
 

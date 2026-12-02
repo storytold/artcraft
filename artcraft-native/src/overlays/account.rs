@@ -111,7 +111,7 @@ pub enum SettingsAction {
 
 /// The settings dialog (Settings → Misc and Accounts in the webapp). `fal_key` is the key being
 /// typed.
-pub fn settings_dialog(ctx: &egui::Context, enter_to_generate: &mut bool, username: Option<&str>, credits: Option<u64>, accounts: &AccountsView, fal_key: &mut String, data_root: &std::path::Path) -> Option<SettingsAction> {
+pub fn settings_dialog(ctx: &egui::Context, enter_to_generate: &mut bool, discord_presence: &mut bool, username: Option<&str>, credits: Option<u64>, accounts: &AccountsView, fal_key: &mut String, data_root: &std::path::Path) -> Option<SettingsAction> {
   let mut action = None;
   let close = widgets::modal(ctx, Id::new("settings"), 520.0, |ui| {
     ui.horizontal(|ui| {
@@ -134,6 +134,19 @@ pub fn settings_dialog(ctx: &egui::Context, enter_to_generate: &mut bool, userna
       ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         if switch(ui, *enter_to_generate).clicked() {
           *enter_to_generate = !*enter_to_generate;
+        }
+      });
+    });
+    ui.add_space(12.0);
+    ui.horizontal(|ui| {
+      ui.vertical(|ui| {
+        ui.set_width(400.0);
+        ui.label(egui::RichText::new("Discord Rich Presence").size(14.0).family(theme::medium()));
+        ui.label(egui::RichText::new("Show your current ArtCraft activity on your Discord profile when Discord is running.").size(12.5).color(theme::MUTED));
+      });
+      ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        if switch(ui, *discord_presence).clicked() {
+          *discord_presence = !*discord_presence;
         }
       });
     });
