@@ -1,6 +1,3 @@
-
-import { useTranslation as useUiTranslation } from "@storyteller/i18n";
-import { useTranslation } from "@storyteller/i18n";
 import { findDesktopModel } from "@storyteller/tauri-api";
 import { Tooltip } from "@storyteller/ui-tooltip";
 import { PopoverMenu } from "@storyteller/ui-popover";
@@ -44,7 +41,8 @@ import { coverImageCache } from "~/pages/PageImageTo3DObject/ImageTo3DStore";
 import { useCreditsState } from "@storyteller/credits";
 import { getMetaForTask, cleanupOldEntries } from "./taskEnqueueMeta";
 import { twMerge } from "tailwind-merge";
-
+import dayjs from "dayjs";
+import { readLastReadAt, writeLastReadAt } from "./taskQueueStorage";
 
 type InProgressTask = {
   id: string;
@@ -85,16 +83,16 @@ type FailedTask = {
   refImageUrls?: string[];
 };
 
-const formatTimeLeft = (ms: number, tr: ReturnType<typeof useTranslation>["t"]): string => {
+const formatTimeLeft = (ms: number): string => {
   const totalSeconds = Math.ceil(ms / 1000);
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
 
-  if (hours > 0 && minutes > 0) return tr("~ {{hours}}h {{minutes}}m left", { hours, minutes });
-  if (hours > 0) return tr("~ {{hours}}h left", { hours });
-  if (minutes > 0) return tr("~ {{minutes}}m left", { minutes });
-  return tr("~ {{seconds}}s left", { seconds });
+  if (hours > 0 && minutes > 0) return `~ ${hours}h ${minutes}m left`;
+  if (hours > 0) return `~ ${hours}h left`;
+  if (minutes > 0) return `~ ${minutes}m left`;
+  return `~ ${seconds}s left`;
 };
 
 const PromptLine = ({
@@ -152,11 +150,10 @@ const PromptLine = ({
 };
 
 const CopyPromptButton = ({ prompt }: { prompt: string }) => {
-  const { t: tr } = useTranslation();
   const [copied, setCopied] = useState(false);
   return (
     <Tooltip
-      content={copied ? tr("Copied!") : tr("Copy prompt")}
+      content={copied ? "Copied!" : "Copy prompt"}
       position="bottom"
       strategy="fixed"
       className="text-xs"
@@ -165,7 +162,7 @@ const CopyPromptButton = ({ prompt }: { prompt: string }) => {
     >
       <button
         className="flex h-6 w-6 items-center justify-center text-base-fg/60 hover:bg-ui-controls"
-        aria-label={tr("Copy prompt")}
+        aria-label="Copy prompt"
         onClick={(e) => {
           e.stopPropagation();
           void navigator.clipboard.writeText(prompt);
@@ -189,13 +186,12 @@ const InProgressCard = ({
   task: InProgressTask;
   onDismiss?: () => void;
 }) => {
-  const { t: tr } = useTranslation();
   const progressPercent = Math.max(0, Math.min(100, Math.round(task.progress)));
   const isAlmostDone = task.progress >= 95;
   const timeLabel = isAlmostDone
-    ? tr("Almost done...")
+    ? "Almost done..."
     : task.estimatedTimeLeftMs != null && task.estimatedTimeLeftMs > 0
-      ? formatTimeLeft(task.estimatedTimeLeftMs, tr)
+      ? formatTimeLeft(task.estimatedTimeLeftMs)
       : null;
   const isSeedance2 = task.modelType === "seedance_2p0";
   const hasRefImages = task.refImageUrls && task.refImageUrls.length > 0;
@@ -204,7 +200,7 @@ const InProgressCard = ({
     <div className="relative h-[72px] w-[72px] shrink-0 overflow-hidden">
       <img
         src={task.refImageUrls![0]}
-        alt={tr("Reference")}
+        alt="Reference"
         className="h-full w-full object-cover opacity-50"
         onError={(e) => {
           e.currentTarget.style.display = "none";
@@ -213,7 +209,7 @@ const InProgressCard = ({
       <div className="absolute inset-0 bg-black/30" />
       <div className="absolute inset-0 flex items-center justify-center">
         <LoaderCircleIcon
-
+          
           className="animate-spin text-white/80"
           size="lg" />
       </div>
@@ -226,7 +222,7 @@ const InProgressCard = ({
   ) : (
     <div className="flex h-[72px] w-[72px] shrink-0 items-center justify-center overflow-hidden bg-ui-controls">
       <LoaderCircleIcon
-
+        
         className="animate-spin text-base-fg/60"
         size="lg" />
     </div>
@@ -239,10 +235,10 @@ const InProgressCard = ({
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between text-sm">
             <div className="flex items-center gap-1.5 truncate font-medium text-base-fg/90">
-              {tr("Generating {{kind}}...", { kind: tr(task.title) })}
+              {task.title}
               {isSeedance2 && (
                 <Tooltip
-                  content={tr("Seedance 2.0 is in Early Alpha. Generations may be slow and may experience outages.")}
+                  content="Seedance 2.0 is in Early Alpha. Generations may be slow and may experience outages."
                   position="top"
                   strategy="fixed"
                   className="w-[200px] text-wrap bg-yellow-400/60"
@@ -250,7 +246,7 @@ const InProgressCard = ({
                   delay={100}
                 >
                   <TriangleAlertIcon
-
+                    
                     className="h-3 w-3 shrink-0 text-yellow-400/60 transition-all hover:text-yellow-400" />
                 </Tooltip>
               )}
@@ -284,7 +280,7 @@ const InProgressCard = ({
           {onDismiss && (
             <button
               className="flex h-6 w-6 items-center justify-center text-base-fg/60 hover:bg-ui-controls"
-              aria-label={tr("Dismiss")}
+              aria-label="Dismiss"
               onClick={(e) => {
                 e.stopPropagation();
                 onDismiss();
@@ -308,7 +304,6 @@ const CompletedCard = ({
   onClick?: () => void;
   onDismiss?: () => void;
 }) => {
-  const { t: tr, i18n } = useTranslation();
   return (
     <div
       className="flex cursor-pointer items-center gap-2.5 p-2 transition-colors hover:bg-ui-controls/40"
@@ -320,7 +315,7 @@ const CompletedCard = ({
         {task.thumbnailUrl ? (
           <img
             src={task.thumbnailUrl}
-            alt={tr(task.title)}
+            alt={task.title}
             onError={(e) => {
               e.currentTarget.src = getPlaceholderForMediaClass(
                 task.mediaFileClass,
@@ -334,13 +329,13 @@ const CompletedCard = ({
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-[10px] text-base-fg/40">
-            {tr("Done")}
+            Done
           </div>
         )}
       </div>
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-medium text-base-fg/90">
-          {tr(task.title)}
+          {task.title}
         </div>
         {task.subtitle && (
           <div className="mt-0.5 truncate text-xs text-base-fg opacity-60">
@@ -349,7 +344,7 @@ const CompletedCard = ({
         )}
         {task.completedAt && (
           <div className="text-xs text-base-fg opacity-60">
-            {task.completedAt.toLocaleString(i18n.language, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+            {dayjs(task.completedAt).format("MMM D, h:mm A")}
           </div>
         )}
         {task.prompt && <PromptLine prompt={task.prompt} />}
@@ -359,7 +354,7 @@ const CompletedCard = ({
         {onDismiss && (
           <button
             className="flex h-6 w-6 items-center justify-center text-base-fg/60 hover:bg-ui-controls"
-            aria-label={tr("Dismiss")}
+            aria-label="Dismiss"
             onClick={(e) => {
               e.stopPropagation();
               onDismiss();
@@ -401,7 +396,6 @@ const FailedCard = ({
   task: FailedTask;
   onDismiss?: () => void;
 }) => {
-  const { t: tr, i18n } = useTranslation();
   const statusLabel = FAILED_STATUS_LABEL[task.status] || "Failed";
   const hasRefImages = task.refImageUrls && task.refImageUrls.length > 0;
 
@@ -409,7 +403,7 @@ const FailedCard = ({
     <div className="relative h-[72px] w-[72px] shrink-0 overflow-hidden">
       <img
         src={task.refImageUrls![0]}
-        alt={tr("Reference")}
+        alt="Reference"
         className="h-full w-full object-cover opacity-50"
         onError={(e) => {
           e.currentTarget.style.display = "none";
@@ -418,7 +412,7 @@ const FailedCard = ({
       <div className="absolute inset-0 bg-red-900/40" />
       <div className="absolute inset-0 flex items-center justify-center">
         <CircleAlertIcon
-
+          
           className="text-red-400"
           size="lg" />
       </div>
@@ -431,7 +425,7 @@ const FailedCard = ({
   ) : (
     <div className="flex h-[72px] w-[72px] shrink-0 items-center justify-center overflow-hidden bg-red-500/10">
       <CircleAlertIcon
-
+        
         className="text-red-400"
         size="lg" />
     </div>
@@ -444,7 +438,7 @@ const FailedCard = ({
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between text-sm">
             <div className="truncate font-medium text-base-fg/90">
-              {tr(task.title)}
+              {task.title}
             </div>
           </div>
           {task.subtitle && (
@@ -454,7 +448,7 @@ const FailedCard = ({
           )}
           <div className="mt-1 flex min-w-0 items-center gap-1.5 overflow-hidden">
             <span className="shrink-0 bg-red-500/15 px-1.5 py-0 text-[11px] font-medium text-red-400">
-              {tr(statusLabel)}
+              {statusLabel}
             </span>
             {task.failureReason && (
               <div className="min-w-0 overflow-hidden">
@@ -463,14 +457,14 @@ const FailedCard = ({
                     task.failureMessage ? (
                       <div>
                         <div className="font-semibold">
-                          {tr(task.failureReason)}
+                          {task.failureReason}
                         </div>
                         <div className="mt-0.5 font-normal opacity-80">
                           {task.failureMessage}
                         </div>
                       </div>
                     ) : (
-                      tr(task.failureReason)
+                      task.failureReason
                     )
                   }
                   position="bottom"
@@ -480,7 +474,7 @@ const FailedCard = ({
                   delay={300}
                 >
                   <div className="cursor-default truncate text-[11px] text-red-400/80 underline decoration-red-400/30 decoration-dashed underline-offset-2">
-                    {tr(task.failureReason)}
+                    {task.failureReason}
                   </div>
                 </Tooltip>
               </div>
@@ -488,7 +482,7 @@ const FailedCard = ({
           </div>
           {task.failedAt && (
             <div className="mt-0.5 text-[11px] text-base-fg/40">
-              {task.failedAt.toLocaleString(i18n.language, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+              {dayjs(task.failedAt).format("MMM D, h:mm A")}
             </div>
           )}
           {task.prompt && <PromptLine prompt={task.prompt} />}
@@ -498,7 +492,7 @@ const FailedCard = ({
           {onDismiss && (
             <button
               className="flex h-6 w-6 items-center justify-center text-base-fg/60 hover:bg-ui-controls"
-              aria-label={tr("Dismiss")}
+              aria-label="Dismiss"
               onClick={(e) => {
                 e.stopPropagation();
                 onDismiss();
@@ -514,16 +508,11 @@ const FailedCard = ({
 };
 
 export const TaskQueue = () => {
-  const { t: translateUi } = useUiTranslation();
-  const { t: tr } = useTranslation();
   const [isModalOpen, setModalOpen] = useState(false);
   const [inProgress, setInProgress] = useState<InProgressTask[]>([]);
   const [completed, setCompleted] = useState<CompletedTask[]>([]);
   const [failed, setFailed] = useState<FailedTask[]>([]);
-  const [lastReadAt, setLastReadAt] = useState<number>(() => {
-    const stored = localStorage.getItem("taskQueueLastReadAt");
-    return stored ? Number.parseInt(stored, 10) : 0;
-  });
+  const [lastReadAt, setLastReadAt] = useState<number>(readLastReadAt);
 
   // remove unread state; unread tracking handled via IDs below
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
@@ -537,7 +526,7 @@ export const TaskQueue = () => {
   const [confirmationConfig, setConfirmationConfig] = useState<{
     isOpen: boolean;
     title: string;
-    message: string | null;
+    message: React.ReactNode;
     primaryActionText: string;
     primaryActionIcon: any;
     primaryActionBtnClassName: string;
@@ -555,8 +544,12 @@ export const TaskQueue = () => {
   const handleClearCompleted = (onSuccess?: () => void) => {
     setConfirmationConfig({
       isOpen: true,
-      title: translateUi("Clear completed tasks?"),
-      message: "This will remove all completed tasks from the task queue.",
+      title: "Clear completed tasks?",
+      message: (
+        <span className="text-sm text-white/80">
+          This will remove all completed tasks from the task queue.
+        </span>
+      ),
       primaryActionText: "Clear completed",
       primaryActionIcon: BrushIcon,
       primaryActionBtnClassName:
@@ -571,8 +564,12 @@ export const TaskQueue = () => {
   const handleClearStale = () => {
     setConfirmationConfig({
       isOpen: true,
-      title: translateUi("Clear stale tasks?"),
-      message: "This will remove all stale/stuck in-progress tasks from the queue.",
+      title: "Clear stale tasks?",
+      message: (
+        <span className="text-sm text-white/80">
+          This will remove all stale/stuck in-progress tasks from the queue.
+        </span>
+      ),
       primaryActionText: "Clear stale",
       primaryActionIcon: Trash2Icon,
       primaryActionBtnClassName:
@@ -586,8 +583,12 @@ export const TaskQueue = () => {
   const handleClearFailed = () => {
     setConfirmationConfig({
       isOpen: true,
-      title: translateUi("Clear failed tasks?"),
-      message: "This will remove all failed/cancelled tasks from the queue.",
+      title: "Clear failed tasks?",
+      message: (
+        <span className="text-sm text-white/80">
+          This will remove all failed/cancelled tasks from the queue.
+        </span>
+      ),
       primaryActionText: "Clear failed",
       primaryActionIcon: Trash2Icon,
       primaryActionBtnClassName:
@@ -601,8 +602,13 @@ export const TaskQueue = () => {
   const handleRemoveAll = () => {
     setConfirmationConfig({
       isOpen: true,
-      title: translateUi("Remove all tasks?"),
-      message: "This will remove ALL tasks (completed and in-progress) from the queue. This cannot be undone.",
+      title: "Remove all tasks?",
+      message: (
+        <span className="text-sm text-white/80">
+          This will remove ALL tasks (completed and in-progress) from the queue.
+          This cannot be undone.
+        </span>
+      ),
       primaryActionText: "Nuke all",
       primaryActionIcon: BombIcon,
       primaryActionBtnClassName:
@@ -716,7 +722,7 @@ export const TaskQueue = () => {
             );
             return {
               id: t.id,
-              title: parts.kind || "Task",
+              title: `Generating ${parts.kind || "Task"}...`,
               subtitle: parts.subtitle,
               progress,
               updatedAt: t.updated_at,
@@ -925,7 +931,7 @@ export const TaskQueue = () => {
     if (open) {
       const now = Date.now();
       setLastReadAt(now);
-      localStorage.setItem("taskQueueLastReadAt", String(now));
+      writeLastReadAt(now);
       setUnreadCompletedIds([]);
     }
   };
@@ -997,7 +1003,7 @@ export const TaskQueue = () => {
 
   return (
     <>
-      <Tooltip content={tr("Task Queue")} position="bottom" closeOnClick={true}>
+      <Tooltip content="Task Queue" position="bottom" closeOnClick={true}>
         <div className="relative">
           {badgeCount > 0 && (
             <div className="absolute -right-1 -top-1 z-20 flex h-[15px] min-w-[15px] items-center justify-center bg-white px-1 font-mono text-[10px] font-semibold text-black ring-2 ring-[#0b0b0c]">
@@ -1006,7 +1012,6 @@ export const TaskQueue = () => {
           )}
           <PopoverMenu
             mode="default"
-            triggerLabel={<span className="sr-only">{tr("Task Queue")}</span>}
             buttonClassName="h-8 w-8 !p-0 relative bg-transparent hover:bg-white/10 border border-white/15 hover:border-white/30 text-white/80 rounded-[3px] shadow-none"
             panelClassName="w-[400px] p-2 bg-[#101014] border border-white/15 mt-2 rounded-[3px]"
             position="bottom"
@@ -1027,7 +1032,7 @@ export const TaskQueue = () => {
                     {hasNothing ? (
                       <div className="flex w-full flex-col items-center justify-center p-5 text-base-fg/60">
                         <div className="flex items-center gap-2.5 text-sm opacity-60">
-                          <ListChecksIcon /> {tr("No tasks yet")}
+                          <ListChecksIcon /> No tasks yet
                         </div>
                       </div>
                     ) : (
@@ -1035,7 +1040,7 @@ export const TaskQueue = () => {
                         {inProgress.length > 0 && (
                           <div className="mb-4">
                             <div className="mb-1 px-1 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-base-fg/50">
-                              {tr("In Progress")}
+                              In Progress
                             </div>
                             {inProgress.map((t) => (
                               <InProgressCard
@@ -1054,16 +1059,16 @@ export const TaskQueue = () => {
                           <div className="mb-4">
                             <div className="mb-1 flex items-center justify-between px-1">
                               <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-red-400/70">
-                                {tr("Failed")}
+                                Failed
                               </div>
                               <button
                                 className="text-xs tracking-wide text-red-400/70 transition-colors hover:text-red-300"
                                 onClick={() => handleClearFailed()}
                               >
                                 <XIcon
-
+                                  
                                   className="mr-1" />
-                                {tr("Clear failed")}
+                                Clear failed
                               </button>
                             </div>
                             {failed.map((t) => (
@@ -1079,16 +1084,16 @@ export const TaskQueue = () => {
                           <div>
                             <div className="mb-1 flex items-center justify-between px-1">
                               <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-base-fg/50">
-                                {tr("Completed")}
+                                Completed
                               </div>
                               <button
                                 className="text-xs tracking-wide text-base-fg/50 transition-colors hover:text-base-fg/100"
                                 onClick={() => handleClearCompleted()}
                               >
                                 <XIcon
-
+                                  
                                   className="mr-1" />
-                                {tr("Clear completed")}
+                                Clear completed
                               </button>
                             </div>
                             {completed.map((t) => (
@@ -1139,7 +1144,7 @@ export const TaskQueue = () => {
                           close();
                         }}
                       >
-                        {tr("Show all")}
+                        Show all
                       </Button>
                     </div>
                   </div>
@@ -1158,35 +1163,35 @@ export const TaskQueue = () => {
         <div className="flex h-full flex-col">
           <div className="border-b border-ui-panel-border bg-ui-panel">
             <div className="flex items-center justify-between p-3">
-              <h2 className="text-lg font-semibold">{tr("Task Queue")}</h2>
+              <h2 className="text-lg font-semibold">Task Queue</h2>
               <div className="flex items-center gap-2">
                 <Button
                   className="flex h-9 items-center justify-center bg-green-500/10 px-3 text-green-500 hover:bg-green-500/20"
                   onClick={() => handleClearCompleted()}
                 >
                   <BrushIcon  className="mr-1.5" />
-                  {tr("Clear completed")}
+                  Clear completed
                 </Button>
                 <Button
                   className="flex h-9 items-center justify-center bg-orange-500/10 px-3 text-orange-500 hover:bg-orange-500/20"
                   onClick={() => handleClearStale()}
                 >
                   <Trash2Icon  className="mr-1.5" />
-                  {tr("Clear stale")}
+                  Clear stale
                 </Button>
                 <Button
                   className="flex h-9 items-center justify-center bg-red-500/10 px-3 text-red-400 hover:bg-red-500/20"
                   onClick={() => handleClearFailed()}
                 >
                   <Trash2Icon  className="mr-1.5" />
-                  {tr("Clear failed")}
+                  Clear failed
                 </Button>
                 <Button
                   className="flex h-9 items-center justify-center bg-red-500/10 px-3 text-red-500 hover:bg-red-500/20"
                   onClick={() => handleRemoveAll()}
                 >
                   <BombIcon  className="mr-1.5" />
-                  {tr("Remove all")}
+                  Remove all
                 </Button>
                 <div className="mr-2 h-4 w-[1px] bg-base-fg/10" />
                 <CloseButton onClick={() => setModalOpen(false)} />
@@ -1197,7 +1202,7 @@ export const TaskQueue = () => {
             {hasNothing ? (
               <div className="flex w-full flex-col items-center justify-center p-5 text-base-fg/60">
                 <div className="flex items-center gap-2.5 text-sm opacity-60">
-                  <ListChecksIcon /> {tr("No tasks yet")}
+                  <ListChecksIcon /> No tasks yet
                 </div>
               </div>
             ) : (
@@ -1205,7 +1210,7 @@ export const TaskQueue = () => {
                 {inProgress.length > 0 && (
                   <div className="mb-4">
                     <div className="mb-1 px-1 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-base-fg/50">
-                      {tr("In Progress")}
+                      In Progress
                     </div>
                     {inProgress.map((t) => (
                       <InProgressCard
@@ -1221,7 +1226,7 @@ export const TaskQueue = () => {
                 {failed.length > 0 && (
                   <div className="mb-4">
                     <div className="mb-1 px-1 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-red-400/70">
-                      {tr("Failed")}
+                      Failed
                     </div>
                     {failed.map((t) => (
                       <FailedCard
@@ -1235,7 +1240,7 @@ export const TaskQueue = () => {
                 {completed.length > 0 && (
                   <div>
                     <div className="mb-1 px-1 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-base-fg/50">
-                      {tr("Completed")}
+                      Completed
                     </div>
                     {completed.map((t) => (
                       <CompletedCard
@@ -1276,14 +1281,14 @@ export const TaskQueue = () => {
         onClose={() =>
           setConfirmationConfig((prev) => ({ ...prev, isOpen: false }))
         }
-        title={tr(confirmationConfig.title)}
-        message={confirmationConfig.message ? <span className="text-sm text-white/80">{tr(confirmationConfig.message)}</span> : null}
+        title={confirmationConfig.title}
+        message={confirmationConfig.message}
         onPrimaryAction={async () => {
           await confirmationConfig.onConfirm();
           setConfirmationConfig((prev) => ({ ...prev, isOpen: false }));
         }}
-        primaryActionText={tr(confirmationConfig.primaryActionText)}
-        secondaryActionText={tr("Cancel")}
+        primaryActionText={confirmationConfig.primaryActionText}
+        secondaryActionText="Cancel"
         primaryActionIcon={confirmationConfig.primaryActionIcon}
         primaryActionBtnClassName={confirmationConfig.primaryActionBtnClassName}
       />
