@@ -79,7 +79,7 @@ class Scene {
 
   // This is used to ensure we do not rerender or process the video if we already have done so.
   // This allows us to reprompt things quickly. This is only written when a snap shot is taken.
-  // Which guarentees that the scene is availible.
+  // Which guarantees that the scene is availible.
   current_scene_checksum: string;
   private deps: SceneDeps;
   constructor(
