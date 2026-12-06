@@ -36,7 +36,7 @@ while [ $# -gt 0 ]; do
       ARCH="$2"; shift 2 ;;
     --skip-build) SKIP_BUILD=1; shift ;;
     --build-only) BUILD_ONLY=1; shift ;;
-    -h | --help) sed -n '2,17p' "$0"; exit 0 ;;
+    -h | --help) sed -n '2,18p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -60,12 +60,22 @@ for value in "$VERSION" "${ARTCRAFT_NATIVE_BUILD_SHA:-unknown}"; do
       ;;
   esac
 done
+SHORT_VERSION="${VERSION%%[-+]*}"
+case "$VERSION" in
+  [0-9]*) ;;
+  *) echo "error: version must start with a digit: $VERSION" >&2; exit 2 ;;
+esac
+if [ -z "$SHORT_VERSION" ]; then
+  echo "error: empty short version derived from $VERSION" >&2
+  exit 2
+fi
 
 # Keep in sync with LSMinimumSystemVersion in Info.plist.in.
 export MACOSX_DEPLOYMENT_TARGET=11.0
 IDENTITY="${MACOS_SIGN_IDENTITY:--}"
-SHORT_VERSION="${VERSION%%[-+]*}"
-WORK="$CARGO_TARGET_DIR/macos-package"
+mkdir -p "$CARGO_TARGET_DIR"
+WORK="$(mktemp -d "$CARGO_TARGET_DIR/macos-package-$ARCH.XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
 APP="$WORK/ArtCraft.app"
 # Use the artcraft-native slug deliberately while the Tauri app (artcraft) and native app coexist.
 DMG="$DIST/artcraft-native-$VERSION-macos-$ARCH.dmg"
@@ -96,7 +106,6 @@ if [ "$BUILD_ONLY" = 1 ]; then
   exit 0
 fi
 
-rm -rf "$WORK"
 mkdir -p "$WORK/bin"
 inputs=()
 for t in "${TARGETS[@]}"; do

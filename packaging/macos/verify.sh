@@ -29,7 +29,7 @@ while [ $# -gt 0 ]; do
     --arch)
       if [ $# -lt 2 ]; then echo "missing value for --arch" >&2; exit 2; fi
       ARCH="$2"; shift 2 ;;
-    -h | --help) sed -n '2,16p' "$0"; exit 0 ;;
+    -h | --help) sed -n '2,15p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done

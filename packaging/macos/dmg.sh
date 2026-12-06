@@ -29,16 +29,24 @@ assert_macho_archs() {
     echo "error: $(basename "$bin") architectures mismatch (want: '$want_archs', got: '$have_archs')" >&2
     return 1
   fi
+  if [ "$arch" != "universal" ]; then
+    case "$(lipo -info "$bin")" in
+      "Non-fat file:"*) ;;
+      *) echo "error: $(basename "$bin") is not a thin Mach-O" >&2; return 1 ;;
+    esac
+  fi
 }
 
 # Verify every Mach-O executable/library inside an .app bundle matches $2.
 assert_app_macho_archs() {
   local app="$1" arch="$2" file found=0
   while IFS= read -r -d '' file; do
-    if file -b "$file" | grep -q 'Mach-O'; then
-      assert_macho_archs "$file" "$arch"
-      found=1
-    fi
+    case "$(file -b "$file")" in
+      *Mach-O*)
+        assert_macho_archs "$file" "$arch"
+        found=1
+        ;;
+    esac
   done < <(find "$app" -type f -print0)
   if [ "$found" != 1 ]; then
     echo "error: no Mach-O binaries found inside $app" >&2

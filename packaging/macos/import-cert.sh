@@ -46,7 +46,7 @@ if ! keychain_list="$(security list-keychains -d user)"; then
 fi
 existing_keychains=()
 while IFS= read -r line; do
-  [ -n "$line" ] && existing_keychains+=("$line")
+  if [ -n "$line" ]; then existing_keychains+=("$line"); fi
 done < <(printf '%s\n' "$keychain_list" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^"//' -e 's/"$//')
 security list-keychains -d user -s "$KEYCHAIN" ${existing_keychains[@]+"${existing_keychains[@]}"}
 
