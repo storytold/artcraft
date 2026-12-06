@@ -258,15 +258,21 @@ jobs:
           TARGET: ${{ matrix.target }}
           DMG_ARCH: ${{ matrix.dmg_arch }}
           LIPO_ARCH: ${{ matrix.lipo_arch }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           set -euo pipefail
           version="$(jq -r .version crates/desktop/artcraft/tauri-mac.conf.json)"
           app_bundle="target/$TARGET/release/bundle/macos/ArtCraft.app"
           exe_name="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app_bundle/Contents/Info.plist")"
-          actual_archs="$(lipo -archs "$app_bundle/Contents/MacOS/$exe_name")"
+          actual_archs="$(lipo -archs "$app_bundle/Contents/MacOS/$exe_name" | tr ' ' '\n' | awk 'NF' | sort | paste -sd ' ' -)"
           if [ "$actual_archs" != "$LIPO_ARCH" ]; then
             echo "::error::Expected single-arch '$LIPO_ARCH' binary in $app_bundle, got '$actual_archs'"
             exit 1
+          fi
+          codesign --verify --deep --strict --verbose=2 "$app_bundle"
+          if [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ]; then
+            xcrun stapler validate "$app_bundle"
           fi
           dmg="target/$TARGET/release/bundle/dmg/ArtCraft_${version}_${DMG_ARCH}.dmg"
           if [ ! -f "$dmg" ]; then
@@ -282,10 +288,15 @@ jobs:
         with:
           name: release-macos-${{ matrix.arch }}
           path: dist/release/*.dmg
+          retention-days: 7
+          compression-level: 0
           if-no-files-found: error
 
   publish-artcraft:
     name: Upload macOS draft assets
+    # Testing on artcraft-macos validates builds, signing, notarization, and workflow artifacts
+    # without writing test DMGs into the shared release draft.
+    if: github.ref_name != 'artcraft-macos'
     needs: build-artcraft
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -324,11 +335,19 @@ jobs:
           # Upload only the macOS DMGs rather than calling craft-common-actions/actions/draft-release,
           # which unconditionally writes and clobbers SHA256SUMS.txt (breaking Linux's signed checksums
           # when the macOS workflow finishes after artcraft-linux-publish.yml).
-          if draft="$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null)"; then
+          if release_json="$(gh release view "$tag" --json isDraft,assets 2>/dev/null)"; then
+            draft="$(jq -r '.isDraft' <<<"$release_json")"
             if [ "$draft" != "true" ]; then
               echo "::error::Release $tag is already published. Bump the version before pushing to release."
               exit 1
             fi
+            # Remove stale universal assets from an older draft for the same version so updaters
+            # and release-sync checks do not pick up an outdated universal DMG alongside per-arch DMGs.
+            for legacy in "ArtCraft_${version}_universal.dmg" "ArtCraft_${version}_universal.app.tar.gz"; do
+              if jq -e --arg name "$legacy" '.assets | any(.name == $name)' <<<"$release_json" >/dev/null; then
+                gh release delete-asset "$tag" "$legacy" --yes
+              fi
+            done
             gh release upload "$tag" --clobber -- "$arm_dmg" "$intel_dmg"
           else
             gh release create "$tag" \
