@@ -21,10 +21,9 @@ use crate::generate::generate_image::image_generation_request::ImageGenerationRe
 use crate::generate::generate_image::providers::artcraft::build_common::{build_artcraft_omni_image_request, max_batch_count, plan_batch_count_with_max};
 use crate::generate::generate_image::providers::artcraft::request_common::send_artcraft_omni_image_request;
 
-// GPT Image 2.5 uses 10%. Seedream 5.0 Pro's 7¢/12¢ retail prices
-// match 20% on its 5.76¢/9.88¢ supplier estimates, rounded up per image.
-const GPT_IMAGE_MARKUP_PERCENT: u64 = 110;
-const SEEDREAM_MARKUP_PERCENT: u64 = 120;
+// Apply 5% off the existing ArtCraft retail price before rounding per image.
+const GPT_IMAGE_RETAIL_BASIS_POINTS: u64 = 110 * 95;
+const SEEDREAM_RETAIL_BASIS_POINTS: u64 = 120 * 95;
 
 #[derive(Clone, Debug)]
 pub struct GptImage2p6OrSeedream5p5Request {
@@ -162,7 +161,7 @@ fn plan_seedream(builder: &GenerateImageRequestBuilder, count: u16, references: 
     "num_images": count,
     "output_format": "png",
   });
-  (payload, price_image_batch(builder.provider, per_image, count, SEEDREAM_MARKUP_PERCENT))
+  (payload, price_image_batch(builder.provider, per_image, count, SEEDREAM_RETAIL_BASIS_POINTS))
 }
 
 fn plan_gpt_image(builder: &GenerateImageRequestBuilder, count: u16, references: usize) -> (Value, u64) {
@@ -195,12 +194,12 @@ fn plan_gpt_image(builder: &GenerateImageRequestBuilder, count: u16, references:
     "quality": quality,
     "reasoning_effort": "low",
   });
-  (payload, price_image_batch(builder.provider, per_image, count, GPT_IMAGE_MARKUP_PERCENT))
+  (payload, price_image_batch(builder.provider, per_image, count, GPT_IMAGE_RETAIL_BASIS_POINTS))
 }
 
-fn price_image_batch(provider: RouterProvider, hundredths_per_image: u64, count: u16, markup_percent: u64) -> u64 {
+fn price_image_batch(provider: RouterProvider, hundredths_per_image: u64, count: u16, retail_basis_points: u64) -> u64 {
   if matches!(provider, RouterProvider::Artcraft) {
-    (hundredths_per_image * markup_percent).div_ceil(10_000) * u64::from(count)
+    (hundredths_per_image * retail_basis_points).div_ceil(1_000_000) * u64::from(count)
   } else {
     (hundredths_per_image * u64::from(count)).div_ceil(100)
   }
@@ -257,21 +256,25 @@ mod tests {
     };
     assert_eq!(request(params.clone()).cost_cents, 11);
     params.provider = RouterProvider::Artcraft;
-    assert_eq!(request(params).cost_cents, 14);
+    assert_eq!(request(params).cost_cents, 12);
   }
 
   #[test]
-  fn gpt_image_quote_applies_its_markup_consistently_with_or_without_a_prompt() {
+  fn gpt_image_applies_discounted_retail_prices_with_or_without_a_prompt() {
     for model in [RouterImageModel::GptImage2p6Flare, RouterImageModel::GptImage2p6Sunburst] {
-      let mut params = GenerateImageRequestBuilder {
-        image_batch_count: Some(2), ..builder(model)
-      };
-      assert_eq!(request(params.clone()).cost_cents, 13);
-      params.provider = RouterProvider::Artcraft;
-      let debit = request(params.clone()).cost_cents;
-      params.prompt = None;
-      assert_eq!(request(params).cost_cents, debit);
-      assert_eq!(debit, 14);
+      for (quality, supplier_cents, retail_credits) in [
+        (RouterQuality::High, 13, 14),
+        (RouterQuality::XHigh, 21, 22),
+      ] {
+        let mut params = GenerateImageRequestBuilder {
+          quality: Some(quality), image_batch_count: Some(2), ..builder(model)
+        };
+        assert_eq!(request(params.clone()).cost_cents, supplier_cents);
+        params.provider = RouterProvider::Artcraft;
+        assert_eq!(request(params.clone()).cost_cents, retail_credits);
+        params.prompt = None;
+        assert_eq!(request(params).cost_cents, retail_credits);
+      }
     }
   }
 
@@ -295,7 +298,7 @@ mod tests {
         assert_eq!(result.cost_cents, 12);
 
         params.provider = RouterProvider::Artcraft;
-        assert_eq!(request(params).cost_cents, 15);
+        assert_eq!(request(params).cost_cents, 14);
       }
     }
   }
