@@ -30,6 +30,7 @@ workflows:
     '.github/workflows/lockfile.yml':
         - 'actions/checkout@v7.0.1'
         - 'step-security/harden-runner@v2.22.4'
+    '.github/workflows/notify-services.yml': []
     '.github/workflows/packaging-lint.yml': []
     '.github/workflows/sonarcloud.yml': []
 dependencies:
