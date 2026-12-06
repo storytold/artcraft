@@ -3,10 +3,11 @@
 #
 #   $DIST/artcraft-native-<version>-macos-<arch>.dmg    ArtCraft.app on a drag-to-Applications DMG
 #
-# Usage: packaging/macos/package.sh [--arch universal|aarch64|x86_64] [--skip-build | --build-only]
+# Usage: packaging/macos/package.sh [--arch aarch64|x86_64|universal] [--skip-build | --build-only]
 #
 # Options:
-#   --arch         Target architecture(s): universal (default), aarch64, or x86_64
+#   --arch         Target architecture(s): host arch by default (aarch64 on arm64, else x86_64),
+#                  or universal
 #   --skip-build   Package binary already present in $CARGO_TARGET_DIR/<target>/release
 #   --build-only   Compile targets and exit before signing/packaging
 #
@@ -19,8 +20,13 @@ set -euo pipefail
 # shellcheck source=../env.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../env.sh"
 HERE="$ROOT/packaging/macos"
+# shellcheck source=dmg.sh
+. "$HERE/dmg.sh"
 
-ARCH=universal
+case "$(uname -m)" in
+  arm64) ARCH=aarch64 ;;
+  *) ARCH=x86_64 ;;
+esac
 SKIP_BUILD=0
 BUILD_ONLY=0
 while [ $# -gt 0 ]; do
@@ -35,9 +41,9 @@ while [ $# -gt 0 ]; do
   esac
 done
 case "$ARCH" in
-  universal) TARGETS=(aarch64-apple-darwin x86_64-apple-darwin); WANT=(arm64 x86_64) ;;
-  aarch64) TARGETS=(aarch64-apple-darwin); WANT=(arm64) ;;
-  x86_64) TARGETS=(x86_64-apple-darwin); WANT=(x86_64) ;;
+  universal) TARGETS=(aarch64-apple-darwin x86_64-apple-darwin) ;;
+  aarch64) TARGETS=(aarch64-apple-darwin) ;;
+  x86_64) TARGETS=(x86_64-apple-darwin) ;;
   *) echo "unknown --arch $ARCH" >&2; exit 2 ;;
 esac
 if [ "$SKIP_BUILD" = 1 ] && [ "$BUILD_ONLY" = 1 ]; then
@@ -46,7 +52,7 @@ if [ "$SKIP_BUILD" = 1 ] && [ "$BUILD_ONLY" = 1 ]; then
 fi
 
 # Validate version and build SHA before Info.plist sed substitution and XML generation.
-for value in "$VERSION" "${ARTCRAFT_BUILD_SHA:-unknown}"; do
+for value in "$VERSION" "${ARTCRAFT_NATIVE_BUILD_SHA:-unknown}"; do
   case "$value" in
     *[!0-9A-Za-z._+-]*)
       echo "error: version and build SHA may contain only letters, digits, '.', '_', '+' and '-': $value" >&2
@@ -61,6 +67,7 @@ IDENTITY="${MACOS_SIGN_IDENTITY:--}"
 SHORT_VERSION="${VERSION%%[-+]*}"
 WORK="$CARGO_TARGET_DIR/macos-package"
 APP="$WORK/ArtCraft.app"
+# Use the artcraft-native slug deliberately while the Tauri app (artcraft) and native app coexist.
 DMG="$DIST/artcraft-native-$VERSION-macos-$ARCH.dmg"
 
 NOTARIZE=0
@@ -92,10 +99,21 @@ fi
 rm -rf "$WORK"
 mkdir -p "$WORK/bin"
 inputs=()
-for t in "${TARGETS[@]}"; do inputs+=("$CARGO_TARGET_DIR/$t/release/artcraft-native"); done
-lipo -create -output "$WORK/bin/artcraft-native" "${inputs[@]}"
+for t in "${TARGETS[@]}"; do
+  bin="$CARGO_TARGET_DIR/$t/release/artcraft-native"
+  if [ ! -f "$bin" ]; then
+    echo "error: missing built binary $bin" >&2
+    exit 1
+  fi
+  inputs+=("$bin")
+done
+if [ "${#inputs[@]}" -eq 1 ]; then
+  cp "${inputs[0]}" "$WORK/bin/artcraft-native"
+else
+  lipo -create -output "$WORK/bin/artcraft-native" "${inputs[@]}"
+fi
 lipo -info "$WORK/bin/artcraft-native"
-for arch in "${WANT[@]}"; do lipo "$WORK/bin/artcraft-native" -verify_arch "$arch"; done
+assert_macho_archs "$WORK/bin/artcraft-native" "$ARCH"
 
 # ---- signing helpers ---------------------------------------------------------------------------
 sign() {
@@ -123,17 +141,6 @@ notarize() {
   fi
 }
 
-# hdiutil attaches a device while working, which can briefly fail with "Resource busy" in CI.
-hdiutil_retry() {
-  local what="$1" attempt
-  for attempt in 1 2 3 4 5; do
-    if hdiutil "$@"; then return 0; fi
-    [ "$attempt" = 5 ] && { echo "hdiutil $what failed 5 times" >&2; return 1; }
-    echo "hdiutil $what failed (attempt $attempt of 5); retrying in $((attempt * 5))s" >&2
-    sleep $((attempt * 5))
-  done
-}
-
 # ---- ArtCraft.app ------------------------------------------------------------------------------
 echo "==> assembling $APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/Licenses"
@@ -147,7 +154,7 @@ cp "$ICON_SRC" "$APP/Contents/Resources/ArtCraft.icns"
 copy_docs "$APP/Contents/Resources/Licenses"
 
 sed -e "s/@APP_ID@/$APP_ID/g" -e "s/@VERSION@/$VERSION/g" -e "s/@SHORT_VERSION@/$SHORT_VERSION/g" \
-  -e "s/@BUILD_SHA@/${ARTCRAFT_BUILD_SHA:-unknown}/g" -e "s/@MIN_MACOS@/$MACOSX_DEPLOYMENT_TARGET/g" \
+  -e "s/@BUILD_SHA@/${ARTCRAFT_NATIVE_BUILD_SHA:-unknown}/g" -e "s/@MIN_MACOS@/$MACOSX_DEPLOYMENT_TARGET/g" \
   "$HERE/Info.plist.in" >"$APP/Contents/Info.plist"
 plutil -lint "$APP/Contents/Info.plist"
 printf 'APPL????' >"$APP/Contents/PkgInfo"
@@ -160,8 +167,8 @@ codesign --verify --strict --deep --verbose=2 "$APP"
 if [ "$NOTARIZE" = 1 ]; then
   ditto -c -k --keepParent "$APP" "$WORK/ArtCraft-notarize.zip"
   notarize "$WORK/ArtCraft-notarize.zip"
-  xcrun stapler staple "$APP"
-  xcrun stapler validate "$APP"
+  retry xcrun stapler staple "$APP"
+  retry xcrun stapler validate "$APP"
   spctl --assess --type execute -vvv "$APP"
 fi
 
@@ -177,15 +184,17 @@ if [ -f "$HERE/dmg/background.tiff" ] && [ -f "$HERE/dmg/dmg-layout.DS_Store" ];
   cp "$HERE/dmg/dmg-layout.DS_Store" "$STAGE/.DS_Store"
 fi
 rm -f "$DMG"
-hdiutil_retry create -volname "ArtCraft" -srcfolder "$STAGE" -fs HFS+ -format UDZO -imagekey zlib-level=9 -ov "$DMG"
+retry hdiutil create -volname "ArtCraft" -srcfolder "$STAGE" -fs HFS+ -format UDZO -imagekey zlib-level=9 -ov "$DMG"
 sign "$DMG"
 codesign --verify --strict --verbose=2 "$DMG"
 if [ "$NOTARIZE" = 1 ]; then
   notarize "$DMG"
-  xcrun stapler staple "$DMG"
-  xcrun stapler validate "$DMG"
+  retry xcrun stapler staple "$DMG"
+  retry xcrun stapler validate "$DMG"
   spctl --assess --type open --context context:primary-signature -vvv "$DMG"
 fi
+
+verify_dmg_app "$DMG" "$NOTARIZE" "$ARCH"
 
 if [ -n "${GITHUB_OUTPUT:-}" ]; then echo "signing=$SIGNING" >>"$GITHUB_OUTPUT"; fi
 echo "==> done (signing: $SIGNING)"
