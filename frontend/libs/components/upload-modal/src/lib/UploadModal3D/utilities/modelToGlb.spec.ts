@@ -140,6 +140,22 @@ describe("convertModelBufferToGlb", () => {
         convertModelBufferToGlb(text(source), "obj", "bad-index"),
       ).rejects.toThrow("doesn't exist");
     });
+
+    it.each(["NaN", "Infinity"])(
+      "recomputes normals when one is %s",
+      async (value) => {
+        const source = [
+          "v 0 0 0",
+          "v 1 0 0",
+          "v 0 1 0",
+          "vn 0 0 1",
+          `vn ${value} 0 1`,
+          "f 1//1 2//2 3//1",
+        ].join("\n");
+        const meshes = await convertAndReload(text(source), "obj");
+        expect(normals(meshes[0])).toEqual([0, 0, 1, 0, 0, 1, 0, 0, 1]);
+      },
+    );
   });
 
   describe("stl", () => {
@@ -170,6 +186,13 @@ describe("convertModelBufferToGlb", () => {
       expect([normal.getX(0), normal.getY(0), normal.getZ(0)]).toEqual([
         0, 0, 1,
       ]);
+    });
+
+    it("recomputes a facet normal with an Infinity component", async () => {
+      const buffer = binaryStl(1);
+      new DataView(buffer).setFloat32(84, Infinity, true);
+      const meshes = await convertAndReload(buffer, "stl");
+      expect(normals(meshes[0])).toEqual([0, 0, 1, 0, 0, 1, 0, 0, 1]);
     });
 
     it("rejects a NaN vertex in a binary STL", async () => {
@@ -274,6 +297,65 @@ describe("convertModelBufferToGlb", () => {
         convertModelBufferToGlb(text(source), "ply", "bad-index"),
       ).rejects.toThrow("doesn't exist");
     });
+
+    // PLYLoader skips these faces and hands back the three vertices alone,
+    // which would otherwise export as a triangle the file never described.
+    it.each(["2 0 1", "5 0 1 2 0 1"])(
+      "rejects a mesh whose only face is %s",
+      async (face) => {
+        const source = PLY_COLORED_TRIANGLE.replace("3 0 1 2", face);
+        await expect(
+          convertModelBufferToGlb(text(source), "ply", "no-triangles"),
+        ).rejects.toThrow("No triangles or quads found");
+      },
+    );
+
+    it("rejects a per-face colored mesh whose faces are all skipped", async () => {
+      const source = [
+        "ply",
+        "format ascii 1.0",
+        "element vertex 3",
+        "property float x",
+        "property float y",
+        "property float z",
+        "element face 1",
+        "property list uchar int vertex_indices",
+        "property uchar red",
+        "property uchar green",
+        "property uchar blue",
+        "end_header",
+        "0 0 0",
+        "1 0 0",
+        "0 1 0",
+        "2 0 1 255 0 0",
+      ].join("\n");
+      await expect(
+        convertModelBufferToGlb(text(source), "ply", "no-triangles"),
+      ).rejects.toThrow("No triangles or quads found");
+    });
+
+    it("recomputes normals when one is Infinity", async () => {
+      const source = [
+        "ply",
+        "format ascii 1.0",
+        "element vertex 3",
+        "property float x",
+        "property float y",
+        "property float z",
+        "property float nx",
+        "property float ny",
+        "property float nz",
+        "element face 1",
+        "property list uchar int vertex_indices",
+        "end_header",
+        "0 0 0 0 0 1",
+        "1 0 0 Infinity 0 1",
+        "0 1 0 0 0 1",
+        "3 0 1 2",
+      ].join("\n");
+      const meshes = await convertAndReload(text(source), "ply");
+      expect(normals(meshes[0])).toEqual([0, 0, 1, 0, 0, 1, 0, 0, 1]);
+    });
   });
 
   describe("limits", () => {
@@ -316,6 +398,10 @@ async function convertAndReload(
 function triangleCount(mesh: THREE.Mesh): number {
   const geometry = mesh.geometry;
   return (geometry.index ?? geometry.getAttribute("position")).count / 3;
+}
+
+function normals(mesh: THREE.Mesh): number[] {
+  return Array.from(mesh.geometry.getAttribute("normal").array);
 }
 
 // Copied into a buffer from this realm: jsdom's TextEncoder returns bytes

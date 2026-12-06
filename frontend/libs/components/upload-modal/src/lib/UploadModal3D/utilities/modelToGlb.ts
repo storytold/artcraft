@@ -81,7 +81,13 @@ export async function convertModelBufferToGlb(
     throw error;
   }
   object.traverse((child) => {
-    if (child instanceof THREE.Mesh) assertValidGeometry(child.geometry);
+    if (!(child instanceof THREE.Mesh)) return;
+    assertValidGeometry(child.geometry);
+    // The exporter writes a NaN normal as it is and normalizes an infinite
+    // one into NaN. The positions were just checked, so rebuild from them.
+    if (hasNonFiniteNormals(child.geometry)) {
+      child.geometry.computeVertexNormals();
+    }
   });
   object.name = object.name || name;
   return exportGlb(object);
@@ -162,7 +168,11 @@ function parsePly(buffer: ArrayBuffer): THREE.Object3D {
       "This PLY is a point cloud with no faces. Only PLY meshes can be uploaded.",
     );
   }
-  return meshFromGeometry(new PLYLoader().parse(buffer));
+  const geometry = new PLYLoader().parse(buffer);
+  if (!plyHasTriangles(geometry)) {
+    throw new Error("No triangles or quads found in this PLY file.");
+  }
+  return meshFromGeometry(geometry);
 }
 
 // ─── helpers ──────────────────────────────────────────────────────────────
@@ -197,6 +207,18 @@ function startsWithStlAsciiMagic(buffer: ArrayBuffer): boolean {
   return false;
 }
 
+// PLYLoader makes triangles out of faces with three or four vertices and
+// skips every other face. When none are left it returns the vertex list on
+// its own, which would export as triangles the file never described. An
+// index means it built some. It drops the index again for per-face UVs and
+// colors, but by copying the geometry with toNonIndexed(), and the copy holds
+// plain BufferAttributes where the loader's own are Float32BufferAttributes.
+function plyHasTriangles(geometry: THREE.BufferGeometry): boolean {
+  if (geometry.getIndex()) return true;
+  const position = geometry.getAttribute("position");
+  return !(position instanceof THREE.Float32BufferAttribute);
+}
+
 function meshFromGeometry(geometry: THREE.BufferGeometry): THREE.Mesh {
   // Many STL writers leave every facet normal at 0 0 0; the exporter would
   // turn those into (1, 0, 0) and light the mesh wrongly.
@@ -217,6 +239,21 @@ function hasUsableNormals(geometry: THREE.BufferGeometry): boolean {
     if (!(x * x + y * y + z * z > 1e-12)) return false;
   }
   return true;
+}
+
+function hasNonFiniteNormals(geometry: THREE.BufferGeometry): boolean {
+  const normal = geometry.getAttribute("normal");
+  if (!normal) return false;
+  for (let i = 0; i < normal.count; i++) {
+    if (
+      !Number.isFinite(normal.getX(i)) ||
+      !Number.isFinite(normal.getY(i)) ||
+      !Number.isFinite(normal.getZ(i))
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 // The loaders accept NaN coordinates and faces that point past the vertex
