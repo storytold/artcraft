@@ -1,0 +1,247 @@
+use std::sync::Arc;
+
+use artcraft_api_defs::omni_gen::cost_and_generate_requests::omni_gen_image_cost_and_generate_request::OmniGenImageCostAndGenerateRequest;
+use enums::common::generation::common_image_model::CommonImageModel;
+use serde_json::{json, Value};
+
+use crate::api::image_list_ref::ImageListRef;
+use crate::api::router_aspect_ratio::RouterAspectRatio;
+use crate::api::router_image_model::RouterImageModel;
+use crate::api::router_provider::RouterProvider;
+use crate::api::router_quality::RouterQuality;
+use crate::api::router_resolution::RouterResolution;
+use crate::client::router_client::RouterClient;
+use crate::errors::artcraft_router_error::ArtcraftRouterError;
+use crate::errors::client_error::ClientError;
+use crate::generate::generate_image::generate_image_request_builder::GenerateImageRequestBuilder;
+use crate::generate::generate_image::generate_image_response::{FalImageResponsePayload, GenerateImageResponse};
+use crate::generate::generate_image::image_generation_cost_estimate::ImageGenerationCostEstimate;
+use crate::generate::generate_image::image_generation_draft_or_request::ImageGenerationDraftOrRequest;
+use crate::generate::generate_image::image_generation_request::ImageGenerationRequest;
+use crate::generate::generate_image::providers::artcraft::build_common::{build_artcraft_omni_image_request, max_batch_count, plan_batch_count_with_max};
+use crate::generate::generate_image::providers::artcraft::request_common::send_artcraft_omni_image_request;
+
+#[derive(Clone, Debug)]
+pub struct GptImage2p6OrSeedream5p5Request {
+  cost_cents: u64,
+  request: Request,
+}
+
+#[derive(Clone, Debug)]
+enum Request {
+  Artcraft(OmniGenImageCostAndGenerateRequest),
+  Fal { endpoint: &'static str, payload: Value },
+}
+
+pub fn build_gpt_image_2p6_or_seedream_5p5(builder: GenerateImageRequestBuilder) -> Result<ImageGenerationDraftOrRequest, ArtcraftRouterError> {
+  let (model, generation_endpoint, edit_endpoint, reference_limit) = match builder.model {
+    RouterImageModel::GptImage2p6Flare => (CommonImageModel::GptImage2p6Flare, "openai/gpt-image-2.6/flare/text-to-image", "openai/gpt-image-2.6/flare/edit", 16),
+    RouterImageModel::GptImage2p6Sunburst => (CommonImageModel::GptImage2p6Sunburst, "openai/gpt-image-2.6/sunburst/text-to-image", "openai/gpt-image-2.6/sunburst/edit", 16),
+    RouterImageModel::Seedream5p5 => (CommonImageModel::Seedream5p5, "bytedance/seedream/v5.5/text-to-image", "bytedance/seedream/v5.5/edit", 10),
+    model => return Err(ArtcraftRouterError::UnsupportedModel(format!("{model:?}"))),
+  };
+  let reference_count = match &builder.image_inputs {
+    Some(ImageListRef::MediaFileTokens(tokens)) => tokens.len(),
+    Some(ImageListRef::Urls(urls)) => urls.len(),
+    None => 0,
+  };
+  if reference_count > reference_limit {
+    return Err(ArtcraftRouterError::InvalidInput(format!("This model accepts at most {reference_limit} reference images")));
+  }
+  let count = plan_batch_count_with_max(builder.image_batch_count, builder.request_mismatch_mitigation_strategy, max_batch_count(model))?;
+  let prompt = builder.prompt.as_deref().unwrap_or_default();
+  if prompt.chars().take(32_001).count() > 32_000 {
+    return Err(ArtcraftRouterError::InvalidInput("Prompt exceeds 32000 characters".into()));
+  }
+
+  let seedream = model == CommonImageModel::Seedream5p5;
+  validate_image_size(&builder, seedream)?;
+
+  let (mut payload, cost_cents) = if seedream { plan_seedream(&builder, count, reference_count) } else { plan_gpt_image(&builder, count, reference_count) };
+
+  let request = if matches!(builder.provider, RouterProvider::Artcraft) {
+    if matches!(&builder.image_inputs, Some(ImageListRef::Urls(urls)) if !urls.is_empty()) {
+      return Err(ClientError::ArtcraftOnlySupportsMediaTokens.into());
+    }
+    Request::Artcraft(build_artcraft_omni_image_request(builder, model)?)
+  } else {
+    if prompt.trim().is_empty() {
+      return Err(ArtcraftRouterError::InvalidInput("An image prompt is required".into()));
+    }
+    payload["prompt"] = json!(prompt);
+    let endpoint = match &builder.image_inputs {
+      Some(ImageListRef::Urls(urls)) if !urls.is_empty() => {
+        payload["image_urls"] = json!(urls);
+        edit_endpoint
+      },
+      Some(ImageListRef::MediaFileTokens(tokens)) if !tokens.is_empty() => {
+        return Err(ClientError::FalOnlySupportsUrls.into());
+      },
+      _ => generation_endpoint,
+    };
+    Request::Fal { endpoint, payload }
+  };
+
+  Ok(ImageGenerationDraftOrRequest::Request(ImageGenerationRequest::GptImage2p6OrSeedream5p5(GptImage2p6OrSeedream5p5Request { cost_cents, request })))
+}
+
+impl GptImage2p6OrSeedream5p5Request {
+  pub fn provider(&self) -> RouterProvider {
+    match self.request {
+      Request::Artcraft(_) => RouterProvider::Artcraft,
+      Request::Fal { .. } => RouterProvider::Fal,
+    }
+  }
+
+  pub fn estimate_cost(&self) -> ImageGenerationCostEstimate {
+    ImageGenerationCostEstimate { cost_in_credits: Some(self.cost_cents), cost_in_usd_cents: Some(self.cost_cents), is_free: false, is_unlimited: false, is_rate_limited: false, has_watermark: false, failures_are_refunded: None }
+  }
+
+  pub async fn send(&self, client: &RouterClient) -> Result<GenerateImageResponse, ArtcraftRouterError> {
+    match &self.request {
+      Request::Artcraft(request) => send_artcraft_omni_image_request(request, client.get_artcraft_client_ref()?).await,
+      Request::Fal { endpoint, payload } => {
+        let submitted = client.get_fal_client_ref()?.submit(endpoint, payload).await?;
+        Ok(GenerateImageResponse::Fal(FalImageResponsePayload { request_id: submitted.request_id, gateway_request_id: submitted.gateway_request_id, maybe_status_url: submitted.status_url, maybe_response_url: submitted.response_url, maybe_outbound_request: Some(Arc::new(payload.clone())) }))
+      },
+    }
+  }
+}
+
+fn validate_image_size(builder: &GenerateImageRequestBuilder, seedream: bool) -> Result<(), ArtcraftRouterError> {
+  if let Some(ratio) = builder.aspect_ratio {
+    if !matches!(ratio, RouterAspectRatio::Auto | RouterAspectRatio::Square | RouterAspectRatio::WideFourByThree | RouterAspectRatio::TallThreeByFour | RouterAspectRatio::WideSixteenByNine | RouterAspectRatio::TallNineBySixteen) {
+      return Err(ArtcraftRouterError::InvalidInput(format!("Unsupported image aspect ratio: {ratio:?}")));
+    }
+  }
+  match builder.resolution {
+    None | Some(RouterResolution::OneK) => Ok(()),
+    Some(RouterResolution::TwoK) if seedream => Ok(()),
+    Some(other) => Err(ArtcraftRouterError::InvalidInput(format!("Unsupported image resolution: {other:?}"))),
+  }
+}
+
+fn plan_seedream(builder: &GenerateImageRequestBuilder, count: u16, references: usize) -> (Value, u64) {
+  let high_resolution = matches!(builder.resolution, Some(RouterResolution::TwoK));
+  let (width, height) = match (builder.aspect_ratio, high_resolution) {
+    (Some(RouterAspectRatio::WideSixteenByNine), false) => (1280, 720),
+    (Some(RouterAspectRatio::TallNineBySixteen), false) => (720, 1280),
+    (Some(RouterAspectRatio::WideFourByThree), false) => (1280, 960),
+    (Some(RouterAspectRatio::TallThreeByFour), false) => (960, 1280),
+    (Some(RouterAspectRatio::WideSixteenByNine), true) => (2560, 1440),
+    (Some(RouterAspectRatio::TallNineBySixteen), true) => (1440, 2560),
+    (Some(RouterAspectRatio::WideFourByThree), true) => (2304, 1728),
+    (Some(RouterAspectRatio::TallThreeByFour), true) => (1728, 2304),
+    (_, true) => (2048, 2048),
+    (_, false) => (1024, 1024),
+  };
+  // Fal rates in hundredths of a cent. All sizes stay in the first two tiers.
+  // https://fal.ai/models/bytedance/seedream/v5.5/edit/llms.txt
+  // https://fal.ai/models/bytedance/seedream/v5.5/text-to-image/llms.txt
+  let per_image = match (references > 0, high_resolution) {
+    (false, false) => 300,
+    (false, true) => 405,
+    (true, false) => 300,
+    (true, true) => 525,
+  } + 120 * references as u64;
+  let payload = json!({
+    "image_size": { "width": width, "height": height },
+    "num_images": count,
+    "output_format": "png",
+  });
+  (payload, (per_image * u64::from(count)).div_ceil(100))
+}
+
+fn plan_gpt_image(builder: &GenerateImageRequestBuilder, count: u16, references: usize) -> (Value, u64) {
+  // Canonical dimensions and per-output estimates in hundredths of a cent,
+  // rounded up from https://fal.ai/models/openai/gpt-image-2.6/flare/edit.
+  // Use explicit dimensions and low reasoning
+  // to keep the quoted workload predictable.
+  let (width, height, rates) = match builder.aspect_ratio {
+    Some(RouterAspectRatio::WideFourByThree) => (1024, 768, [169, 298, 362, 642, 1445]),
+    Some(RouterAspectRatio::TallThreeByFour) => (768, 1024, [169, 298, 362, 642, 1445]),
+    Some(RouterAspectRatio::WideSixteenByNine) => (1920, 1072, [186, 314, 395, 702, 1578]),
+    Some(RouterAspectRatio::TallNineBySixteen) => (1072, 1920, [186, 314, 395, 702, 1578]),
+    _ => (1024, 1024, [247, 435, 527, 937, 2108]),
+  };
+  let (quality, tier) = match builder.quality {
+    Some(RouterQuality::Low) => ("low", 0),
+    Some(RouterQuality::Medium) => ("medium", 1),
+    Some(RouterQuality::XHigh) => ("xhigh", 3),
+    Some(RouterQuality::Max) => ("max", 4),
+    _ => ("high", 2),
+  };
+  // Reuse ArtCraft's 1,000-token estimate per reference. Fal's actual text,
+  // reasoning, and reference usage varies by request.
+  let reference_rate = 80 * references as u64;
+  let prompt_rate = (builder.prompt.as_ref().map_or(0, String::len) as u64).div_ceil(20);
+  let estimated_hundredths = (rates[tier] + reference_rate) * u64::from(count) + prompt_rate + 100;
+  let payload = json!({
+    "image_size": { "width": width, "height": height },
+    "num_images": count,
+    "output_format": "png",
+    "quality": quality,
+    "reasoning_effort": "low",
+  });
+  (payload, estimated_hundredths.div_ceil(100))
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use crate::client::request_mismatch_mitigation_strategy::RequestMismatchMitigationStrategy;
+  use tokens::tokens::media_files::MediaFileToken;
+
+  #[test]
+  fn image_models_select_their_own_text_and_edit_endpoints() {
+    for (model, prefix) in [(RouterImageModel::GptImage2p6Flare, "openai/gpt-image-2.6/flare"), (RouterImageModel::GptImage2p6Sunburst, "openai/gpt-image-2.6/sunburst"), (RouterImageModel::Seedream5p5, "bytedance/seedream/v5.5")] {
+      let text = request(builder(model));
+      let Request::Fal { endpoint, payload } = text.request else {
+        panic!("expected a Fal request")
+      };
+      assert_eq!(endpoint, format!("{prefix}/text-to-image"));
+      assert!(payload.get("image_urls").is_none());
+
+      let edit = request(GenerateImageRequestBuilder { image_inputs: Some(ImageListRef::Urls(vec!["https://example.com/input.png".into()])), ..builder(model) });
+      let Request::Fal { endpoint, payload } = edit.request else {
+        panic!("expected a Fal request")
+      };
+      assert_eq!(endpoint, format!("{prefix}/edit"));
+      assert_eq!(payload["image_urls"][0], "https://example.com/input.png");
+    }
+  }
+
+  #[test]
+  fn seedream_edit_quote_matches_hydrated_provider_request() {
+    let model = RouterImageModel::Seedream5p5;
+    let mut params = GenerateImageRequestBuilder { resolution: Some(RouterResolution::TwoK), image_batch_count: Some(2), image_inputs: Some(ImageListRef::Urls(vec!["https://example.com/input.png".into()])), ..builder(model) };
+    let fal = request(params.clone());
+    let Request::Fal { payload, .. } = fal.request else {
+      panic!("expected a Fal request")
+    };
+    assert_eq!(payload["image_size"], json!({ "width": 2048, "height": 2048 }));
+    assert_eq!(payload["num_images"], 2);
+    params.provider = RouterProvider::Artcraft;
+    params.image_inputs = Some(ImageListRef::MediaFileTokens(vec![MediaFileToken::generate()]));
+    let artcraft = request(params);
+    assert_eq!(artcraft.cost_cents, fal.cost_cents);
+    assert!(artcraft.cost_cents > request(builder(model)).cost_cents);
+  }
+
+  #[test]
+  fn too_many_references_are_rejected_before_provider_submission() {
+    let result = GenerateImageRequestBuilder { image_inputs: Some(ImageListRef::Urls(vec!["https://example.com/input.png".into(); 11])), ..builder(RouterImageModel::Seedream5p5) }.build2();
+    assert!(matches!(result, Err(ArtcraftRouterError::InvalidInput(_))));
+  }
+
+  fn builder(model: RouterImageModel) -> GenerateImageRequestBuilder {
+    GenerateImageRequestBuilder { model, provider: RouterProvider::Fal, prompt: Some("A cat in space".into()), image_inputs: None, resolution: None, aspect_ratio: None, quality: None, image_batch_count: None, horizontal_angle: None, vertical_angle: None, zoom: None, request_mismatch_mitigation_strategy: RequestMismatchMitigationStrategy::ErrorOut, generation_mode_mismatch_strategy: None, idempotency_token: None }
+  }
+
+  fn request(builder: GenerateImageRequestBuilder) -> GptImage2p6OrSeedream5p5Request {
+    let ImageGenerationDraftOrRequest::Request(ImageGenerationRequest::GptImage2p6OrSeedream5p5(state)) = builder.build2().expect("build should succeed") else {
+      panic!("expected a GPT Image 2.6 or Seedream 5.5 request")
+    };
+    state
+  }
+}

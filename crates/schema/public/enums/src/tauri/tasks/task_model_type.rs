@@ -45,12 +45,18 @@ pub enum TaskModelType {
   GptImage2p5Flare,
   #[serde(rename = "gpt_image_2p5_sunburst")]
   GptImage2p5Sunburst,
+  #[serde(rename = "gpt_image_2p6_flare")]
+  GptImage2p6Flare,
+  #[serde(rename = "gpt_image_2p6_sunburst")]
+  GptImage2p6Sunburst,
   #[serde(rename = "seedream_4")]
   Seedream4,
   #[serde(rename = "seedream_4p5")]
   Seedream4p5,
   #[serde(rename = "seedream_5_lite")]
   Seedream5Lite,
+  #[serde(rename = "seedream_5p5")]
+  Seedream5p5,
   #[serde(rename = "qwen_edit_2511_angles")]
   QwenEdit2511Angles,
   #[serde(rename = "flux_2_lora_angles")]
@@ -89,6 +95,8 @@ pub enum TaskModelType {
   Kling3p0Standard,
   #[serde(rename = "kling_3p0_pro")]
   Kling3p0Pro,
+  #[serde(rename = "kling_4p0")]
+  Kling4p0,
   #[serde(rename = "happy_horse_1p0")]
   HappyHorse1p0,
   #[serde(rename = "seedance_1.0_lite")]
@@ -161,9 +169,12 @@ impl TaskModelType {
       Self::GptImage2 => "gpt_image_2",
       Self::GptImage2p5Flare => "gpt_image_2p5_flare",
       Self::GptImage2p5Sunburst => "gpt_image_2p5_sunburst",
+      Self::GptImage2p6Flare => "gpt_image_2p6_flare",
+      Self::GptImage2p6Sunburst => "gpt_image_2p6_sunburst",
       Self::Seedream4 => "seedream_4",
       Self::Seedream4p5 => "seedream_4p5",
       Self::Seedream5Lite => "seedream_5_lite",
+      Self::Seedream5p5 => "seedream_5p5",
       Self::QwenEdit2511Angles => "qwen_edit_2511_angles",
       Self::Flux2LoraAngles => "flux_2_lora_angles",
       Self::GrokImage => "grok_image",
@@ -182,6 +193,7 @@ impl TaskModelType {
       Self::Kling2p6Pro => "kling_2p6_pro",
       Self::Kling3p0Standard => "kling_3p0_standard",
       Self::Kling3p0Pro => "kling_3p0_pro",
+      Self::Kling4p0 => "kling_4p0",
       Self::HappyHorse1p0 => "happy_horse_1p0",
       Self::Seedance10Lite => "seedance_1.0_lite",
       Self::Seedance1p5Pro => "seedance_1p5_pro",
@@ -223,9 +235,12 @@ impl TaskModelType {
       "gpt_image_2" => Ok(Self::GptImage2),
       "gpt_image_2p5_flare" => Ok(Self::GptImage2p5Flare),
       "gpt_image_2p5_sunburst" => Ok(Self::GptImage2p5Sunburst),
+      "gpt_image_2p6_flare" => Ok(Self::GptImage2p6Flare),
+      "gpt_image_2p6_sunburst" => Ok(Self::GptImage2p6Sunburst),
       "seedream_4" => Ok(Self::Seedream4),
       "seedream_4p5" => Ok(Self::Seedream4p5),
       "seedream_5_lite" => Ok(Self::Seedream5Lite),
+      "seedream_5p5" => Ok(Self::Seedream5p5),
       "qwen_edit_2511_angles" => Ok(Self::QwenEdit2511Angles),
       "flux_2_lora_angles" => Ok(Self::Flux2LoraAngles),
       "grok_image" => Ok(Self::GrokImage),
@@ -244,6 +259,7 @@ impl TaskModelType {
       "kling_2p6_pro" => Ok(Self::Kling2p6Pro),
       "kling_3p0_standard" => Ok(Self::Kling3p0Standard),
       "kling_3p0_pro" => Ok(Self::Kling3p0Pro),
+      "kling_4p0" => Ok(Self::Kling4p0),
       "happy_horse_1p0" => Ok(Self::HappyHorse1p0),
       "seedance_1.0_lite" => Ok(Self::Seedance10Lite),
       "seedance_1p5_pro" => Ok(Self::Seedance1p5Pro),
@@ -288,9 +304,12 @@ impl TaskModelType {
       Self::GptImage2,
       Self::GptImage2p5Flare,
       Self::GptImage2p5Sunburst,
+      Self::GptImage2p6Flare,
+      Self::GptImage2p6Sunburst,
       Self::Seedream4,
       Self::Seedream4p5,
       Self::Seedream5Lite,
+      Self::Seedream5p5,
       Self::QwenEdit2511Angles,
       Self::Flux2LoraAngles,
       Self::GrokImage,
@@ -309,6 +328,7 @@ impl TaskModelType {
       Self::Kling2p6Pro,
       Self::Kling3p0Standard,
       Self::Kling3p0Pro,
+      Self::Kling4p0,
       Self::HappyHorse1p0,
       Self::Seedance10Lite,
       Self::Seedance1p5Pro,
@@ -359,9 +379,12 @@ mod tests {
       assert_serialization(TaskModelType::GptImage2, "gpt_image_2");
       assert_serialization(TaskModelType::GptImage2p5Flare, "gpt_image_2p5_flare");
       assert_serialization(TaskModelType::GptImage2p5Sunburst, "gpt_image_2p5_sunburst");
+      assert_serialization(TaskModelType::GptImage2p6Flare, "gpt_image_2p6_flare");
+      assert_serialization(TaskModelType::GptImage2p6Sunburst, "gpt_image_2p6_sunburst");
       assert_serialization(TaskModelType::Seedream4, "seedream_4");
       assert_serialization(TaskModelType::Seedream4p5, "seedream_4p5");
       assert_serialization(TaskModelType::Seedream5Lite, "seedream_5_lite");
+      assert_serialization(TaskModelType::Seedream5p5, "seedream_5p5");
       assert_serialization(TaskModelType::QwenEdit2511Angles, "qwen_edit_2511_angles");
       assert_serialization(TaskModelType::Flux2LoraAngles, "flux_2_lora_angles");
       assert_serialization(TaskModelType::GrokImage, "grok_image");
@@ -380,6 +403,7 @@ mod tests {
       assert_serialization(TaskModelType::Kling2p6Pro, "kling_2p6_pro");
       assert_serialization(TaskModelType::Kling3p0Standard, "kling_3p0_standard");
       assert_serialization(TaskModelType::Kling3p0Pro, "kling_3p0_pro");
+      assert_serialization(TaskModelType::Kling4p0, "kling_4p0");
       assert_serialization(TaskModelType::HappyHorse1p0, "happy_horse_1p0");
       assert_serialization(TaskModelType::Seedance10Lite, "seedance_1.0_lite");
       assert_serialization(TaskModelType::Seedance1p5Pro, "seedance_1p5_pro");
@@ -420,9 +444,12 @@ mod tests {
       assert_eq!(TaskModelType::GptImage2.to_str(), "gpt_image_2");
       assert_eq!(TaskModelType::GptImage2p5Flare.to_str(), "gpt_image_2p5_flare");
       assert_eq!(TaskModelType::GptImage2p5Sunburst.to_str(), "gpt_image_2p5_sunburst");
+      assert_eq!(TaskModelType::GptImage2p6Flare.to_str(), "gpt_image_2p6_flare");
+      assert_eq!(TaskModelType::GptImage2p6Sunburst.to_str(), "gpt_image_2p6_sunburst");
       assert_eq!(TaskModelType::Seedream4.to_str(), "seedream_4");
       assert_eq!(TaskModelType::Seedream4p5.to_str(), "seedream_4p5");
       assert_eq!(TaskModelType::Seedream5Lite.to_str(), "seedream_5_lite");
+      assert_eq!(TaskModelType::Seedream5p5.to_str(), "seedream_5p5");
       assert_eq!(TaskModelType::QwenEdit2511Angles.to_str(), "qwen_edit_2511_angles");
       assert_eq!(TaskModelType::Flux2LoraAngles.to_str(), "flux_2_lora_angles");
       assert_eq!(TaskModelType::GrokImage.to_str(), "grok_image");
@@ -438,6 +465,7 @@ mod tests {
       assert_eq!(TaskModelType::Kling2p6Pro.to_str(), "kling_2p6_pro");
       assert_eq!(TaskModelType::Kling3p0Standard.to_str(), "kling_3p0_standard");
       assert_eq!(TaskModelType::Kling3p0Pro.to_str(), "kling_3p0_pro");
+      assert_eq!(TaskModelType::Kling4p0.to_str(), "kling_4p0");
       assert_eq!(TaskModelType::HappyHorse1p0.to_str(), "happy_horse_1p0");
       assert_eq!(TaskModelType::Seedance10Lite.to_str(), "seedance_1.0_lite");
       assert_eq!(TaskModelType::Seedance1p5Pro.to_str(), "seedance_1p5_pro");
@@ -478,9 +506,12 @@ mod tests {
       assert_eq!(TaskModelType::from_str("gpt_image_2").unwrap(), TaskModelType::GptImage2);
       assert_eq!(TaskModelType::from_str("gpt_image_2p5_flare").unwrap(), TaskModelType::GptImage2p5Flare);
       assert_eq!(TaskModelType::from_str("gpt_image_2p5_sunburst").unwrap(), TaskModelType::GptImage2p5Sunburst);
+      assert_eq!(TaskModelType::from_str("gpt_image_2p6_flare").unwrap(), TaskModelType::GptImage2p6Flare);
+      assert_eq!(TaskModelType::from_str("gpt_image_2p6_sunburst").unwrap(), TaskModelType::GptImage2p6Sunburst);
       assert_eq!(TaskModelType::from_str("seedream_4").unwrap(), TaskModelType::Seedream4);
       assert_eq!(TaskModelType::from_str("seedream_4p5").unwrap(), TaskModelType::Seedream4p5);
       assert_eq!(TaskModelType::from_str("seedream_5_lite").unwrap(), TaskModelType::Seedream5Lite);
+      assert_eq!(TaskModelType::from_str("seedream_5p5").unwrap(), TaskModelType::Seedream5p5);
       assert_eq!(TaskModelType::from_str("qwen_edit_2511_angles").unwrap(), TaskModelType::QwenEdit2511Angles);
       assert_eq!(TaskModelType::from_str("flux_2_lora_angles").unwrap(), TaskModelType::Flux2LoraAngles);
       assert_eq!(TaskModelType::from_str("grok_image").unwrap(), TaskModelType::GrokImage);
@@ -496,6 +527,7 @@ mod tests {
       assert_eq!(TaskModelType::from_str("kling_2p6_pro").unwrap(), TaskModelType::Kling2p6Pro);
       assert_eq!(TaskModelType::from_str("kling_3p0_standard").unwrap(), TaskModelType::Kling3p0Standard);
       assert_eq!(TaskModelType::from_str("kling_3p0_pro").unwrap(), TaskModelType::Kling3p0Pro);
+      assert_eq!(TaskModelType::from_str("kling_4p0").unwrap(), TaskModelType::Kling4p0);
       assert_eq!(TaskModelType::from_str("happy_horse_1p0").unwrap(), TaskModelType::HappyHorse1p0);
       assert_eq!(TaskModelType::from_str("seedance_1.0_lite").unwrap(), TaskModelType::Seedance10Lite);
       assert_eq!(TaskModelType::from_str("seedance_1p5_pro").unwrap(), TaskModelType::Seedance1p5Pro);
@@ -528,7 +560,7 @@ mod tests {
     #[test]
     fn all_variants() {
       let mut variants = TaskModelType::all_variants();
-      assert_eq!(variants.len(), 54);
+      assert_eq!(variants.len(), 58);
       // Image models
       assert_eq!(variants.pop_first(), Some(TaskModelType::Flux1Dev));
       assert_eq!(variants.pop_first(), Some(TaskModelType::Flux1Schnell));
@@ -546,9 +578,12 @@ mod tests {
       assert_eq!(variants.pop_first(), Some(TaskModelType::GptImage2));
       assert_eq!(variants.pop_first(), Some(TaskModelType::GptImage2p5Flare));
       assert_eq!(variants.pop_first(), Some(TaskModelType::GptImage2p5Sunburst));
+      assert_eq!(variants.pop_first(), Some(TaskModelType::GptImage2p6Flare));
+      assert_eq!(variants.pop_first(), Some(TaskModelType::GptImage2p6Sunburst));
       assert_eq!(variants.pop_first(), Some(TaskModelType::Seedream4));
       assert_eq!(variants.pop_first(), Some(TaskModelType::Seedream4p5));
       assert_eq!(variants.pop_first(), Some(TaskModelType::Seedream5Lite));
+      assert_eq!(variants.pop_first(), Some(TaskModelType::Seedream5p5));
       assert_eq!(variants.pop_first(), Some(TaskModelType::QwenEdit2511Angles));
       assert_eq!(variants.pop_first(), Some(TaskModelType::Flux2LoraAngles));
       assert_eq!(variants.pop_first(), Some(TaskModelType::GrokImage));
@@ -567,6 +602,7 @@ mod tests {
       assert_eq!(variants.pop_first(), Some(TaskModelType::Kling2p6Pro));
       assert_eq!(variants.pop_first(), Some(TaskModelType::Kling3p0Standard));
       assert_eq!(variants.pop_first(), Some(TaskModelType::Kling3p0Pro));
+      assert_eq!(variants.pop_first(), Some(TaskModelType::Kling4p0));
       assert_eq!(variants.pop_first(), Some(TaskModelType::HappyHorse1p0));
       assert_eq!(variants.pop_first(), Some(TaskModelType::Seedance10Lite));
       assert_eq!(variants.pop_first(), Some(TaskModelType::Seedance1p5Pro));

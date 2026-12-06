@@ -44,6 +44,8 @@ pub enum TauriVideoModel {
 
   #[serde(rename = "kling_3p0_pro")]
   Kling3p0Pro,
+  #[serde(rename = "kling_4p0")]
+  Kling4p0,
 
   #[serde(rename = "happy_horse_1p0")]
   HappyHorse1p0,

@@ -1,3 +1,4 @@
+use crate::generate::generate_video::providers::kling_4p0::build_kling_4p0;
 use crate::api::audio_list_ref::AudioListRef;
 use crate::api::character_list_ref::CharacterListRef;
 use crate::api::router_aspect_ratio::RouterAspectRatio;
@@ -181,6 +182,7 @@ impl GenerateVideoRequestBuilder {
 
   pub fn build2(self) -> Result<VideoGenerationDraftOrRequest, ArtcraftRouterError> {
     match (self.provider, self.model) {
+      (RouterProvider::Artcraft | RouterProvider::Fal, RouterVideoModel::Kling4p0) => build_kling_4p0(self),
       // Artcraft
       (RouterProvider::Artcraft, RouterVideoModel::GrokImagineVideo) => build_artcraft_grok_imagine_video(self),
       (RouterProvider::Artcraft, RouterVideoModel::GrokImagineVideo1p5) => build_artcraft_grok_imagine_video_1p5(self),

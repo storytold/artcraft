@@ -58,6 +58,7 @@ pub fn build_artcraft_omni_image_request(
 pub fn max_batch_count(model: CommonImageModelEnum) -> u16 {
   match model {
     CommonImageModelEnum::Seedream5p0Pro | CommonImageModelEnum::Seedream5p0ProUltra => 8,
+    CommonImageModelEnum::Seedream5p5 => 6,
     _ => 4,
   }
 }

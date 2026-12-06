@@ -476,7 +476,9 @@ export class OmniGenApi extends ApiManager {
   public async getImageModels(
     provider?: string,
   ): Promise<OmniGenImageModelsResponse> {
-    const query = provider ? { provider } : undefined;
+    const query = provider
+      ? { provider, catalog_version: "2" }
+      : { catalog_version: "2" };
     return this.get<OmniGenImageModelsResponse>({
       endpoint: `${this.getApiSchemeAndHost()}/v1/omni_gen/models/image`,
       query,
@@ -486,7 +488,9 @@ export class OmniGenApi extends ApiManager {
   public async getVideoModels(
     provider?: string,
   ): Promise<OmniGenVideoModelsResponse> {
-    const query = provider ? { provider } : undefined;
+    const query = provider
+      ? { provider, catalog_version: "2" }
+      : { catalog_version: "2" };
     return this.get<OmniGenVideoModelsResponse>({
       endpoint: `${this.getApiSchemeAndHost()}/v1/omni_gen/models/video`,
       query,

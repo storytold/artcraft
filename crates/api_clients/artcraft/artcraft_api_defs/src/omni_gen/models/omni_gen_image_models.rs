@@ -12,6 +12,8 @@ use utoipa::{IntoParams, ToSchema};
 pub struct OmniGenImageModelsQuery {
   /// Which provider's models to list. Defaults to "artcraft" if absent.
   pub provider: Option<OmniGenImageModelsProvider>,
+  /// Version 2 exposes models supported by the updated Studio clients.
+  pub catalog_version: Option<u16>,
 }
 
 /// The provider filter for the models endpoint.

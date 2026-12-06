@@ -40,6 +40,8 @@ pub enum RouterVideoModel {
 
   #[serde(rename = "kling_3p0_pro")]
   Kling3p0Pro,
+  #[serde(rename = "kling_4p0")]
+  Kling4p0,
 
   #[serde(rename = "minimax_h3")]
   MinimaxH3,
