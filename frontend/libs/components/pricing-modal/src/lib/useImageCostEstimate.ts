@@ -51,6 +51,7 @@ export function useImageCostEstimate(
   const prompt2DGenerationCount = usePrompt2DStore((s) => s.generationCount);
 
   // Stage3D store
+  const prompt3DAspectRatio = usePrompt3DStore((s) => s.aspectRatio);
   const prompt3DResolution = usePrompt3DStore((s) => s.resolution);
   const prompt3DReferenceImages = usePrompt3DStore((s) => s.referenceImages);
 
@@ -85,13 +86,14 @@ export function useImageCostEstimate(
         break;
       case ModelPage.Canvas2D:
         legacyAspectRatioStr = prompt2DAspectRatio;
-        resolutionStr = prompt2DResolution;
-        referenceImageCount = prompt2DReferenceImages.length + 1;
+        resolutionStr = imageModel.canChangeResolution ? prompt2DResolution : undefined;
+        referenceImageCount = prompt2DReferenceImages.filter((image) => image.mediaToken).length + 1;
         generationCount = prompt2DGenerationCount;
         break;
       case ModelPage.Stage3D:
-        resolutionStr = prompt3DResolution;
-        referenceImageCount = prompt3DReferenceImages.length + 1;
+        aspectRatioStr = prompt3DAspectRatio;
+        resolutionStr = imageModel.canChangeResolution ? prompt3DResolution : undefined;
+        referenceImageCount = prompt3DReferenceImages.filter((image) => image.mediaToken).length + 1;
         generationCount = 1;
         break;
       case ModelPage.ImageEditor:
@@ -158,15 +160,16 @@ export function useImageCostEstimate(
     selectedProvider,
     imageAspectRatio,
     imageResolution,
-    imageReferenceImages.length,
+    imageReferenceImages,
     imageGenerationCount,
     imageQuality,
     prompt2DAspectRatio,
     prompt2DResolution,
-    prompt2DReferenceImages.length,
+    prompt2DReferenceImages,
     prompt2DGenerationCount,
+    prompt3DAspectRatio,
     prompt3DResolution,
-    prompt3DReferenceImages.length,
+    prompt3DReferenceImages,
     editAspectRatio,
     editResolution,
     editReferenceImages.length,

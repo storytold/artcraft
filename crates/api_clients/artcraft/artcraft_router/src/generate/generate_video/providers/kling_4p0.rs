@@ -23,6 +23,9 @@ use crate::generate::generate_video::video_generation_cost_estimate::VideoGenera
 use crate::generate::generate_video::video_generation_draft_or_request::VideoGenerationDraftOrRequest;
 use crate::generate::generate_video::video_generation_request::VideoGenerationRequest;
 
+// Match Kling 3.0's 15% retail markup after the supplier total rounds up to cents.
+const KLING_MARKUP_PERCENT: u64 = 115;
+
 #[derive(Clone, Debug)]
 pub struct Kling4p0Request {
   cost_cents: u64,
@@ -56,6 +59,12 @@ pub fn build_kling_4p0(mut builder: GenerateVideoRequestBuilder) -> Result<Video
     Some(RouterResolution::TenEightyP) | None => ("1080p", 235),
     Some(RouterResolution::FourK) => ("4k", 549),
     Some(other) => return Err(unsupported("resolution", format!("{other:?}"))),
+  };
+  let base_cost_cents = (rate * u64::from(duration)).div_ceil(10);
+  let cost_cents = if matches!(builder.provider, RouterProvider::Artcraft) {
+    (base_cost_cents * KLING_MARKUP_PERCENT).div_ceil(100)
+  } else {
+    base_cost_cents
   };
   let prompt = builder.prompt.as_deref().unwrap_or_default();
   if prompt.chars().take(26_001).count() > 26_000 {
@@ -96,7 +105,7 @@ pub fn build_kling_4p0(mut builder: GenerateVideoRequestBuilder) -> Result<Video
     Request::Fal { endpoint, payload }
   };
 
-  Ok(VideoGenerationDraftOrRequest::Request(VideoGenerationRequest::Kling4p0(Kling4p0Request { cost_cents: (rate * u64::from(duration)).div_ceil(10), request })))
+  Ok(VideoGenerationDraftOrRequest::Request(VideoGenerationRequest::Kling4p0(Kling4p0Request { cost_cents, request })))
 }
 
 impl Kling4p0Request {
@@ -183,7 +192,7 @@ mod tests {
   }
 
   #[test]
-  fn frame_mode_and_quote_agree_on_a_long_4k_clip() {
+  fn four_k_frame_requests_use_the_kling_retail_markup() {
     let mut params = GenerateVideoRequestBuilder { start_frame: Some(ImageRef::Url("https://example.com/start.png".into())), end_frame: Some(ImageRef::Url("https://example.com/end.png".into())), resolution: Some(RouterResolution::FourK), duration_seconds: Some(24), ..builder() };
     let fal = request(params.clone());
     let Request::Fal { endpoint, payload } = fal.request else {
@@ -198,12 +207,21 @@ mod tests {
     params.start_frame = Some(ImageRef::MediaFileToken(MediaFileToken::generate()));
     params.end_frame = Some(ImageRef::MediaFileToken(MediaFileToken::generate()));
     let artcraft = request(params);
-    assert_eq!(artcraft.cost_cents, fal.cost_cents);
+    assert_eq!(fal.cost_cents, 1318);
+    assert_eq!(artcraft.cost_cents, 1516);
     assert!(artcraft.cost_cents > request(builder()).cost_cents);
     let Request::Artcraft(omni) = artcraft.request else {
       panic!("expected an Omni request")
     };
     assert_eq!(omni.duration_seconds, Some(24));
+  }
+
+  #[test]
+  fn five_seconds_at_default_resolution_quotes_136_credits() {
+    let fal = request(builder());
+    let artcraft = request(GenerateVideoRequestBuilder { provider: RouterProvider::Artcraft, ..builder() });
+    assert_eq!(fal.cost_cents, 118);
+    assert_eq!(artcraft.estimate_cost().cost_in_credits, Some(136));
   }
 
   #[test]

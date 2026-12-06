@@ -65,14 +65,14 @@ More previews are coming for image inpainting and image ingredients.
 
 | Provider     | Models and workflows                                                                            |
 | ------------ | ----------------------------------------------------------------------------------------------- |
-| **ArtCraft** | Images, video, music and sound, 3D meshes, and worlds. Browse the complete model catalog below. |
+| **ArtCraft** | Images, video, music and sound, 3D meshes, and worlds. See model highlights below.              |
 | Grok         | Grok Imagine and Grok Video.                                                                    |
 | Midjourney   | Midjourney image generation.                                                                    |
 | Sora         | Sora 1, Sora 2, and GPT Image 1.                                                                |
 | World Labs   | Marble world generation with Gaussian splats.                                                   |
 
 <details>
-<summary><strong>ArtCraft: the full 62-model catalog</strong></summary>
+<summary><strong>ArtCraft model highlights</strong></summary>
 
 <!-- Catalog source: artcraft-services/crates/service/web/storyteller_web/src/configs/omni_gen/
      image_models.rs, video_models/video_models.rs + by_type/, audio_models.rs,
@@ -81,26 +81,26 @@ More previews are coming for image inpainting and image ingredients.
 
 † Currently disabled. ‡ Restricted model; not currently available in the desktop app.
 
-#### Images (16)
+#### Images
 
-| Family      | Models                                                                              |
-| ----------- | ----------------------------------------------------------------------------------- |
-| Nano Banana | Nano Banana; Nano Banana 2; Nano Banana Pro                                         |
-| GPT Image   | GPT Image 1.5; GPT Image 2; GPT Image 2.5 Flare; GPT Image 2.5 Sunburst             |
-| FLUX        | FLUX.1 [dev]; FLUX.1 [schnell]; FLUX 1.1 [pro]; FLUX 1.1 [pro] ultra                |
-| Seedream    | Seedream 4; Seedream 4.5; Seedream 5 Lite; Seedream 5.0 Pro; Seedream 5.0 Pro Ultra |
+| Family      | Models                                                                                                               |
+| ----------- | -------------------------------------------------------------------------------------------------------------------- |
+| Nano Banana | Nano Banana; Nano Banana 2; Nano Banana Pro                                                                          |
+| GPT Image   | GPT Image 1.5; GPT Image 2; GPT Image 2.5 Flare; GPT Image 2.5 Sunburst; GPT Image 2.6 Flare; GPT Image 2.6 Sunburst |
+| FLUX        | FLUX.1 [dev]; FLUX.1 [schnell]; FLUX 1.1 [pro]; FLUX 1.1 [pro] ultra                                                 |
+| Seedream    | Seedream 4; Seedream 4.5; Seedream 5 Lite; Seedream 5.0 Pro; Seedream 5.0 Pro Ultra; Seedream 5.5                    |
 
-#### Video (25)
+#### Video
 
-| Family   | Models                                                                                                                        |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Seedance | Seedance 1.0 Lite †; Seedance 1.5 Pro; Seedance 2.0                                                                           |
-| Kling    | Kling 1.6 Pro; Kling 2.1 Pro †; Kling 2.1 Master †; Kling 2.5 Turbo Pro; Kling 2.6 Pro; Kling 3.0 Pro †; Kling 3.0 Standard † |
-| Veo      | Veo 2 †; Veo 3 †; Veo 3 Fast; Veo 3.1; Veo 3.1 Fast; Veo 3.1 Lite                                                             |
-| Sora     | Sora 2 †; Sora 2 Pro †                                                                                                        |
-| Vidu     | Vidu Q3; Vidu Q3 Turbo                                                                                                        |
-| MiniMax  | MiniMax H3; MiniMax H3 Turbo ‡; MiniMax H3 Ultra ‡                                                                            |
-| Flux     | Flux 3; Flux 3 Draft                                                                                                          |
+| Family   | Models                                                                                                                                   |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Seedance | Seedance 1.0 Lite †; Seedance 1.5 Pro; Seedance 2.0                                                                                      |
+| Kling    | Kling 1.6 Pro; Kling 2.1 Pro †; Kling 2.1 Master †; Kling 2.5 Turbo Pro; Kling 2.6 Pro; Kling 3.0 Pro †; Kling 3.0 Standard †; Kling 4.0 |
+| Veo      | Veo 2 †; Veo 3 †; Veo 3 Fast; Veo 3.1; Veo 3.1 Fast; Veo 3.1 Lite                                                                        |
+| Sora     | Sora 2 †; Sora 2 Pro †                                                                                                                   |
+| Vidu     | Vidu Q3; Vidu Q3 Turbo                                                                                                                   |
+| MiniMax  | MiniMax H3; MiniMax H3 Turbo ‡; MiniMax H3 Ultra ‡                                                                                       |
+| Flux     | Flux 3; Flux 3 Draft                                                                                                                     |
 
 #### Music and sound (5)
 

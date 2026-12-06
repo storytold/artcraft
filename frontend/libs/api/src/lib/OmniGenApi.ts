@@ -188,6 +188,7 @@ export interface OmniGenImageModelInfo {
   quality_options: string[] | null;
   default_quality: string | null;
   image_refs_supported: boolean | null;
+  image_edit_supported?: boolean | null;
   image_refs_max: number | null;
   has_fixed_editing_aspect_ratio: boolean | null;
   text_prompt_supported: boolean | null;

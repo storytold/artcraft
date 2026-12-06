@@ -88,6 +88,10 @@ pub struct OmniGenImageModelDetails {
   #[serde(skip_serializing_if = "Option::is_none")]
   pub image_refs_supported: Option<bool>,
 
+  /// Whether the model accepts an image as the source of an edit.
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub image_edit_supported: Option<bool>,
+
   #[serde(skip_serializing_if = "Option::is_none")]
   pub image_refs_max: Option<u16>,
 
@@ -142,6 +146,7 @@ impl Default for OmniGenImageModelDetails {
       negative_text_prompt_supported: None,
       negative_text_prompt_max_length: None,
       image_refs_supported: None,
+      image_edit_supported: None,
       image_refs_max: None,
       has_fixed_editing_aspect_ratio: None,
       aspect_ratio_options: None,

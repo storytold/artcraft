@@ -113,6 +113,8 @@ pub struct OmniGenImageModelDetails {
   #[serde(default)]
   pub image_refs_supported: Option<bool>,
   #[serde(default)]
+  pub image_edit_supported: Option<bool>,
+  #[serde(default)]
   pub image_refs_max: Option<u16>,
   #[serde(default)]
   pub has_fixed_editing_aspect_ratio: Option<bool>,

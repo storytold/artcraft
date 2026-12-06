@@ -21,6 +21,11 @@ use crate::generate::generate_image::image_generation_request::ImageGenerationRe
 use crate::generate::generate_image::providers::artcraft::build_common::{build_artcraft_omni_image_request, max_batch_count, plan_batch_count_with_max};
 use crate::generate::generate_image::providers::artcraft::request_common::send_artcraft_omni_image_request;
 
+// GPT Image 2.5 uses 10%. Seedream 5.0 Pro's 7¢/12¢ retail prices
+// match 20% on its 5.76¢/9.88¢ supplier estimates, rounded up per image.
+const GPT_IMAGE_MARKUP_PERCENT: u64 = 110;
+const SEEDREAM_MARKUP_PERCENT: u64 = 120;
+
 #[derive(Clone, Debug)]
 pub struct GptImage2p6OrSeedream5p5Request {
   cost_cents: u64,
@@ -110,46 +115,54 @@ impl GptImage2p6OrSeedream5p5Request {
 
 fn validate_image_size(builder: &GenerateImageRequestBuilder, seedream: bool) -> Result<(), ArtcraftRouterError> {
   if let Some(ratio) = builder.aspect_ratio {
-    if !matches!(ratio, RouterAspectRatio::Auto | RouterAspectRatio::Square | RouterAspectRatio::WideFourByThree | RouterAspectRatio::TallThreeByFour | RouterAspectRatio::WideSixteenByNine | RouterAspectRatio::TallNineBySixteen) {
+    if !matches!(ratio, RouterAspectRatio::Auto | RouterAspectRatio::Square | RouterAspectRatio::Wide | RouterAspectRatio::Tall | RouterAspectRatio::WideFourByThree | RouterAspectRatio::TallThreeByFour | RouterAspectRatio::WideSixteenByNine | RouterAspectRatio::TallNineBySixteen) {
       return Err(ArtcraftRouterError::InvalidInput(format!("Unsupported image aspect ratio: {ratio:?}")));
     }
   }
   match builder.resolution {
     None | Some(RouterResolution::OneK) => Ok(()),
-    Some(RouterResolution::TwoK) if seedream => Ok(()),
+    Some(RouterResolution::TwoK | RouterResolution::FourK) if seedream => Ok(()),
     Some(other) => Err(ArtcraftRouterError::InvalidInput(format!("Unsupported image resolution: {other:?}"))),
   }
 }
 
 fn plan_seedream(builder: &GenerateImageRequestBuilder, count: u16, references: usize) -> (Value, u64) {
-  let high_resolution = matches!(builder.resolution, Some(RouterResolution::TwoK));
-  let (width, height) = match (builder.aspect_ratio, high_resolution) {
-    (Some(RouterAspectRatio::WideSixteenByNine), false) => (1280, 720),
-    (Some(RouterAspectRatio::TallNineBySixteen), false) => (720, 1280),
-    (Some(RouterAspectRatio::WideFourByThree), false) => (1280, 960),
-    (Some(RouterAspectRatio::TallThreeByFour), false) => (960, 1280),
-    (Some(RouterAspectRatio::WideSixteenByNine), true) => (2560, 1440),
-    (Some(RouterAspectRatio::TallNineBySixteen), true) => (1440, 2560),
-    (Some(RouterAspectRatio::WideFourByThree), true) => (2304, 1728),
-    (Some(RouterAspectRatio::TallThreeByFour), true) => (1728, 2304),
-    (_, true) => (2048, 2048),
-    (_, false) => (1024, 1024),
+  let resolution = builder.resolution.unwrap_or(RouterResolution::OneK);
+  use RouterAspectRatio as Ratio;
+  use RouterResolution as Res;
+  let (width, height) = match (builder.aspect_ratio, resolution) {
+    (Some(Ratio::Wide | Ratio::WideSixteenByNine), Res::FourK) => (3840, 2160),
+    (Some(Ratio::Tall | Ratio::TallNineBySixteen), Res::FourK) => (2160, 3840),
+    (Some(Ratio::WideFourByThree), Res::FourK) => (3312, 2480),
+    (Some(Ratio::TallThreeByFour), Res::FourK) => (2480, 3312),
+    (_, Res::FourK) => (2880, 2880),
+    (Some(Ratio::Wide | Ratio::WideSixteenByNine), Res::TwoK) => (2560, 1440),
+    (Some(Ratio::Tall | Ratio::TallNineBySixteen), Res::TwoK) => (1440, 2560),
+    (Some(Ratio::WideFourByThree), Res::TwoK) => (2304, 1728),
+    (Some(Ratio::TallThreeByFour), Res::TwoK) => (1728, 2304),
+    (_, Res::TwoK) => (2048, 2048),
+    (Some(Ratio::Wide | Ratio::WideSixteenByNine), _) => (1280, 720),
+    (Some(Ratio::Tall | Ratio::TallNineBySixteen), _) => (720, 1280),
+    (Some(Ratio::WideFourByThree), _) => (1280, 960),
+    (Some(Ratio::TallThreeByFour), _) => (960, 1280),
+    _ => (1024, 1024),
   };
-  // Fal rates in hundredths of a cent. All sizes stay in the first two tiers.
+  // Fal charges by the actual pixel area, with identical output rates
+  // for text and editing. Editing charges for every reference per output.
   // https://fal.ai/models/bytedance/seedream/v5.5/edit/llms.txt
   // https://fal.ai/models/bytedance/seedream/v5.5/text-to-image/llms.txt
-  let per_image = match (references > 0, high_resolution) {
-    (false, false) => 300,
-    (false, true) => 405,
-    (true, false) => 300,
-    (true, true) => 525,
-  } + 120 * references as u64;
+  let output_price = match width * height {
+    ..=2_601_123 => 300,
+    ..=4_624_220 => 525,
+    _ => 1185,
+  };
+  let per_image = output_price + 120 * references as u64;
   let payload = json!({
     "image_size": { "width": width, "height": height },
     "num_images": count,
     "output_format": "png",
   });
-  (payload, (per_image * u64::from(count)).div_ceil(100))
+  (payload, price_image_batch(builder.provider, per_image, count, SEEDREAM_MARKUP_PERCENT))
 }
 
 fn plan_gpt_image(builder: &GenerateImageRequestBuilder, count: u16, references: usize) -> (Value, u64) {
@@ -160,8 +173,8 @@ fn plan_gpt_image(builder: &GenerateImageRequestBuilder, count: u16, references:
   let (width, height, rates) = match builder.aspect_ratio {
     Some(RouterAspectRatio::WideFourByThree) => (1024, 768, [169, 298, 362, 642, 1445]),
     Some(RouterAspectRatio::TallThreeByFour) => (768, 1024, [169, 298, 362, 642, 1445]),
-    Some(RouterAspectRatio::WideSixteenByNine) => (1920, 1072, [186, 314, 395, 702, 1578]),
-    Some(RouterAspectRatio::TallNineBySixteen) => (1072, 1920, [186, 314, 395, 702, 1578]),
+    Some(RouterAspectRatio::Wide | RouterAspectRatio::WideSixteenByNine) => (1920, 1072, [186, 314, 395, 702, 1578]),
+    Some(RouterAspectRatio::Tall | RouterAspectRatio::TallNineBySixteen) => (1072, 1920, [186, 314, 395, 702, 1578]),
     _ => (1024, 1024, [247, 435, 527, 937, 2108]),
   };
   let (quality, tier) = match builder.quality {
@@ -171,11 +184,10 @@ fn plan_gpt_image(builder: &GenerateImageRequestBuilder, count: u16, references:
     Some(RouterQuality::Max) => ("max", 4),
     _ => ("high", 2),
   };
-  // Reuse ArtCraft's 1,000-token estimate per reference. Fal's actual text,
-  // reasoning, and reference usage varies by request.
-  let reference_rate = 80 * references as u64;
-  let prompt_rate = (builder.prompt.as_ref().map_or(0, String::len) as u64).div_ceil(20);
-  let estimated_hundredths = (rates[tier] + reference_rate) * u64::from(count) + prompt_rate + 100;
+  // Use the 2.5 estimate of 1,000 tokens per reference and a fixed 1¢
+  // text and reasoning allowance per output. The quote stays the same
+  // when a client estimates before the prompt is available.
+  let per_image = rates[tier] + 80 * references as u64 + 100;
   let payload = json!({
     "image_size": { "width": width, "height": height },
     "num_images": count,
@@ -183,7 +195,15 @@ fn plan_gpt_image(builder: &GenerateImageRequestBuilder, count: u16, references:
     "quality": quality,
     "reasoning_effort": "low",
   });
-  (payload, estimated_hundredths.div_ceil(100))
+  (payload, price_image_batch(builder.provider, per_image, count, GPT_IMAGE_MARKUP_PERCENT))
+}
+
+fn price_image_batch(provider: RouterProvider, hundredths_per_image: u64, count: u16, markup_percent: u64) -> u64 {
+  if matches!(provider, RouterProvider::Artcraft) {
+    (hundredths_per_image * markup_percent).div_ceil(10_000) * u64::from(count)
+  } else {
+    (hundredths_per_image * u64::from(count)).div_ceil(100)
+  }
 }
 
 #[cfg(test)]
@@ -212,7 +232,7 @@ mod tests {
   }
 
   #[test]
-  fn seedream_edit_quote_matches_hydrated_provider_request() {
+  fn seedream_edit_separates_retail_and_supplier_estimates() {
     let model = RouterImageModel::Seedream5p5;
     let mut params = GenerateImageRequestBuilder { resolution: Some(RouterResolution::TwoK), image_batch_count: Some(2), image_inputs: Some(ImageListRef::Urls(vec!["https://example.com/input.png".into()])), ..builder(model) };
     let fal = request(params.clone());
@@ -224,8 +244,60 @@ mod tests {
     params.provider = RouterProvider::Artcraft;
     params.image_inputs = Some(ImageListRef::MediaFileTokens(vec![MediaFileToken::generate()]));
     let artcraft = request(params);
-    assert_eq!(artcraft.cost_cents, fal.cost_cents);
-    assert!(artcraft.cost_cents > request(builder(model)).cost_cents);
+    // $0.0525 per output and $0.012 per reference per output.
+    assert_eq!(fal.cost_cents, 13);
+    assert_eq!(artcraft.cost_cents, 16);
+  }
+
+  #[test]
+  fn seedream_text_uses_the_same_base_output_rate_as_editing() {
+    let mut params = GenerateImageRequestBuilder {
+      resolution: Some(RouterResolution::TwoK), image_batch_count: Some(2),
+      ..builder(RouterImageModel::Seedream5p5)
+    };
+    assert_eq!(request(params.clone()).cost_cents, 11);
+    params.provider = RouterProvider::Artcraft;
+    assert_eq!(request(params).cost_cents, 14);
+  }
+
+  #[test]
+  fn gpt_image_quote_applies_its_markup_consistently_with_or_without_a_prompt() {
+    for model in [RouterImageModel::GptImage2p6Flare, RouterImageModel::GptImage2p6Sunburst] {
+      let mut params = GenerateImageRequestBuilder {
+        image_batch_count: Some(2), ..builder(model)
+      };
+      assert_eq!(request(params.clone()).cost_cents, 13);
+      params.provider = RouterProvider::Artcraft;
+      let debit = request(params.clone()).cost_cents;
+      params.prompt = None;
+      assert_eq!(request(params).cost_cents, debit);
+      assert_eq!(debit, 14);
+    }
+  }
+
+  #[test]
+  fn seedream_4k_canvas_ratios_use_the_same_dimensions_and_price_as_modern_ratios() {
+    for (legacy, modern, width, height) in [
+      (RouterAspectRatio::Wide, RouterAspectRatio::WideSixteenByNine, 3840, 2160),
+      (RouterAspectRatio::Tall, RouterAspectRatio::TallNineBySixteen, 2160, 3840),
+    ] {
+      for ratio in [legacy, modern] {
+        let mut params = GenerateImageRequestBuilder {
+          aspect_ratio: Some(ratio),
+          resolution: Some(RouterResolution::FourK),
+          ..builder(RouterImageModel::Seedream5p5)
+        };
+        let result = request(params.clone());
+        let Request::Fal { payload, .. } = result.request else {
+          panic!("expected a Fal request")
+        };
+        assert_eq!(payload["image_size"], json!({ "width": width, "height": height }));
+        assert_eq!(result.cost_cents, 12);
+
+        params.provider = RouterProvider::Artcraft;
+        assert_eq!(request(params).cost_cents, 15);
+      }
+    }
   }
 
   #[test]

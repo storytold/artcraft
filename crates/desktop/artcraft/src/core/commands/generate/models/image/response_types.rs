@@ -504,6 +504,8 @@ pub struct ListImageModelsModelDetails {
   #[serde(skip_serializing_if = "Option::is_none")]
   pub image_refs_supported: Option<bool>,
   #[serde(skip_serializing_if = "Option::is_none")]
+  pub image_edit_supported: Option<bool>,
+  #[serde(skip_serializing_if = "Option::is_none")]
   pub image_refs_max: Option<u16>,
   #[serde(skip_serializing_if = "Option::is_none")]
   pub has_fixed_editing_aspect_ratio: Option<bool>,
@@ -544,6 +546,7 @@ impl From<OmniGenImageModelDetails> for ListImageModelsModelDetails {
       negative_text_prompt_supported: v.negative_text_prompt_supported,
       negative_text_prompt_max_length: v.negative_text_prompt_max_length,
       image_refs_supported: v.image_refs_supported,
+      image_edit_supported: v.image_edit_supported,
       image_refs_max: v.image_refs_max,
       has_fixed_editing_aspect_ratio: v.has_fixed_editing_aspect_ratio,
       aspect_ratio_options: v.aspect_ratio_options.map(|items| items.into_iter().map(Into::into).collect()),

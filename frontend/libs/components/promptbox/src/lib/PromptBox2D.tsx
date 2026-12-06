@@ -296,7 +296,7 @@ export const PromptBox2D = ({
       await Promise.resolve(
         onGenerateClick(prompt, {
           aspectRatio,
-          resolution,
+          resolution: selectedImageModel?.canChangeResolution === false ? undefined : resolution,
           images: referenceImages,
           selectedProvider: selectedProvider,
         }),
