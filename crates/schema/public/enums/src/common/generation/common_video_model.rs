@@ -47,6 +47,8 @@ pub enum CommonVideoModel {
 
   #[serde(rename = "kling_3p0_pro")]
   Kling3p0Pro,
+  #[serde(rename = "kling_4p0")]
+  Kling4p0,
 
   #[serde(rename = "happy_horse_1p0")]
   HappyHorse1p0,
@@ -173,6 +175,7 @@ impl CommonVideoModel {
       Self::Kling2p6Pro => CommonModelType::Kling2p6Pro,
       Self::Kling3p0Standard => CommonModelType::Kling3p0Standard,
       Self::Kling3p0Pro => CommonModelType::Kling3p0Pro,
+      Self::Kling4p0 => CommonModelType::Kling4p0,
       Self::HappyHorse1p0 => CommonModelType::HappyHorse1p0,
       Self::Wan3p0 => CommonModelType::Wan3p0,
       Self::Wan3p0Prime => CommonModelType::Wan3p0Prime,
@@ -231,6 +234,7 @@ mod tests {
     assert_serialization(CommonVideoModel::Kling2p6Pro, "kling_2p6_pro");
     assert_serialization(CommonVideoModel::Kling3p0Standard, "kling_3p0_standard");
     assert_serialization(CommonVideoModel::Kling3p0Pro, "kling_3p0_pro");
+    assert_serialization(CommonVideoModel::Kling4p0, "kling_4p0");
     assert_serialization(CommonVideoModel::HappyHorse1p0, "happy_horse_1p0");
     assert_serialization(CommonVideoModel::Wan3p0, "wan_3p0");
     assert_serialization(CommonVideoModel::Wan3p0Prime, "wan_3p0_prime");
@@ -282,6 +286,7 @@ mod tests {
       ("kling_2p6_pro", CommonVideoModel::Kling2p6Pro),
       ("kling_3p0_standard", CommonVideoModel::Kling3p0Standard),
       ("kling_3p0_pro", CommonVideoModel::Kling3p0Pro),
+      ("kling_4p0", CommonVideoModel::Kling4p0),
       ("happy_horse_1p0", CommonVideoModel::HappyHorse1p0),
       ("wan_3p0", CommonVideoModel::Wan3p0),
       ("wan_3p0_prime", CommonVideoModel::Wan3p0Prime),
@@ -340,6 +345,7 @@ mod tests {
       CommonVideoModel::Kling2p6Pro,
       CommonVideoModel::Kling3p0Standard,
       CommonVideoModel::Kling3p0Pro,
+      CommonVideoModel::Kling4p0,
       CommonVideoModel::HappyHorse1p0,
       CommonVideoModel::Wan3p0,
       CommonVideoModel::Wan3p0Prime,
@@ -397,6 +403,7 @@ mod tests {
       (CommonVideoModel::Kling2p6Pro, CommonModelType::Kling2p6Pro),
       (CommonVideoModel::Kling3p0Standard, CommonModelType::Kling3p0Standard),
       (CommonVideoModel::Kling3p0Pro, CommonModelType::Kling3p0Pro),
+      (CommonVideoModel::Kling4p0, CommonModelType::Kling4p0),
       (CommonVideoModel::HappyHorse1p0, CommonModelType::HappyHorse1p0),
       (CommonVideoModel::Wan3p0, CommonModelType::Wan3p0),
       (CommonVideoModel::Wan3p0Prime, CommonModelType::Wan3p0Prime),

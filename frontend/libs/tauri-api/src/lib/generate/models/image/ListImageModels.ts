@@ -34,6 +34,7 @@ export interface OmniGenImageModelDetails {
   negative_text_prompt_supported?: boolean;
   negative_text_prompt_max_length?: number;
   image_refs_supported?: boolean;
+  image_edit_supported?: boolean;
   image_refs_max?: number;
   has_fixed_editing_aspect_ratio?: boolean;
   aspect_ratio_options?: string[];

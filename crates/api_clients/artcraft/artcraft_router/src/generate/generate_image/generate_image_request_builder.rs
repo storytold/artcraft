@@ -1,3 +1,4 @@
+use crate::generate::generate_image::providers::fal::gpt_image_2p6_and_seedream_5p5::build_gpt_image_2p6_or_seedream_5p5;
 use crate::generate::generate_image::providers::midjourney::build::build_midjourney;
 use crate::api::router_aspect_ratio::RouterAspectRatio;
 use crate::api::router_image_model::RouterImageModel;
@@ -114,6 +115,7 @@ impl GenerateImageRequestBuilder {
   /// `GenerateVideoRequestBuilder::build2`.
   pub fn build2(self) -> Result<ImageGenerationDraftOrRequest, ArtcraftRouterError> {
     match (self.provider, self.model) {
+      (RouterProvider::Artcraft | RouterProvider::Fal, RouterImageModel::GptImage2p6Flare | RouterImageModel::GptImage2p6Sunburst | RouterImageModel::Seedream5p5) => build_gpt_image_2p6_or_seedream_5p5(self),
       (RouterProvider::Midjourney, RouterImageModel::Midjourney7 | RouterImageModel::Midjourney7Niji | RouterImageModel::Midjourney8) => build_midjourney(self),
       (RouterProvider::Artcraft, RouterImageModel::Flux1Dev) => build_artcraft_flux_1_dev(self),
       (RouterProvider::Artcraft, RouterImageModel::Flux1Schnell) => build_artcraft_flux_1_schnell(self),

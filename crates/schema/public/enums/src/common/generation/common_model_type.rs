@@ -58,6 +58,10 @@ pub enum CommonModelType {
   GptImage2p5Flare,
   #[serde(rename = "gpt_image_2p5_sunburst")]
   GptImage2p5Sunburst,
+  #[serde(rename = "gpt_image_2p6_flare")]
+  GptImage2p6Flare,
+  #[serde(rename = "gpt_image_2p6_sunburst")]
+  GptImage2p6Sunburst,
   // Generic grok image model without a version
   #[serde(rename = "grok_image")]
   GrokImage,
@@ -90,6 +94,8 @@ pub enum CommonModelType {
   Seedream4p5,
   #[serde(rename = "seedream_5_lite")]
   Seedream5Lite,
+  #[serde(rename = "seedream_5p5")]
+  Seedream5p5,
   /// Seedream 5.0 Pro as routed via kinovi
   #[serde(rename = "seedream_5p0_pro")]
   Seedream5p0Pro,
@@ -161,6 +167,8 @@ pub enum CommonModelType {
   Kling3p0Standard,
   #[serde(rename = "kling_3p0_pro")]
   Kling3p0Pro,
+  #[serde(rename = "kling_4p0")]
+  Kling4p0,
   #[serde(rename = "happy_horse_1p0")]
   HappyHorse1p0,
 
@@ -313,6 +321,8 @@ impl CommonModelType {
       Self::GptImage2 => "gpt_image_2",
       Self::GptImage2p5Flare => "gpt_image_2p5_flare",
       Self::GptImage2p5Sunburst => "gpt_image_2p5_sunburst",
+      Self::GptImage2p6Flare => "gpt_image_2p6_flare",
+      Self::GptImage2p6Sunburst => "gpt_image_2p6_sunburst",
       Self::GrokImage => "grok_image",
       Self::GrokImagineImage => "grok_imagine_image",
       Self::GrokImagineImageQuality => "grok_imagine_image_q",
@@ -327,6 +337,7 @@ impl CommonModelType {
       Self::Seedream4 => "seedream_4",
       Self::Seedream4p5 => "seedream_4p5",
       Self::Seedream5Lite => "seedream_5_lite",
+      Self::Seedream5p5 => "seedream_5p5",
       Self::Seedream5p0Pro => "seedream_5p0_pro",
       Self::Seedream5p0ProUltra => "seedream_5p0_pro_u",
       Self::Midjourney => "midjourney",
@@ -354,6 +365,7 @@ impl CommonModelType {
       Self::Kling2p6Pro => "kling_2p6_pro",
       Self::Kling3p0Standard => "kling_3p0_standard",
       Self::Kling3p0Pro => "kling_3p0_pro",
+      Self::Kling4p0 => "kling_4p0",
       Self::HappyHorse1p0 => "happy_horse_1p0",
       Self::Wan3p0 => "wan_3p0",
       Self::Wan3p0Prime => "wan_3p0_prime",
@@ -438,6 +450,8 @@ impl CommonModelType {
       "gpt_image_2" => Ok(Self::GptImage2),
       "gpt_image_2p5_flare" => Ok(Self::GptImage2p5Flare),
       "gpt_image_2p5_sunburst" => Ok(Self::GptImage2p5Sunburst),
+      "gpt_image_2p6_flare" => Ok(Self::GptImage2p6Flare),
+      "gpt_image_2p6_sunburst" => Ok(Self::GptImage2p6Sunburst),
       "grok_image" => Ok(Self::GrokImage),
       "grok_imagine_image" => Ok(Self::GrokImagineImage),
       "grok_imagine_image_q" => Ok(Self::GrokImagineImageQuality),
@@ -452,6 +466,7 @@ impl CommonModelType {
       "seedream_4" => Ok(Self::Seedream4),
       "seedream_4p5" => Ok(Self::Seedream4p5),
       "seedream_5_lite" => Ok(Self::Seedream5Lite),
+      "seedream_5p5" => Ok(Self::Seedream5p5),
       "seedream_5p0_pro" => Ok(Self::Seedream5p0Pro),
       "seedream_5p0_pro_u" => Ok(Self::Seedream5p0ProUltra),
       "midjourney" => Ok(Self::Midjourney),
@@ -479,6 +494,7 @@ impl CommonModelType {
       "kling_2p6_pro" => Ok(Self::Kling2p6Pro),
       "kling_3p0_standard" => Ok(Self::Kling3p0Standard),
       "kling_3p0_pro" => Ok(Self::Kling3p0Pro),
+      "kling_4p0" => Ok(Self::Kling4p0),
       "happy_horse_1p0" => Ok(Self::HappyHorse1p0),
       "wan_3p0" => Ok(Self::Wan3p0),
       "wan_3p0_prime" => Ok(Self::Wan3p0Prime),
@@ -567,6 +583,8 @@ impl CommonModelType {
       Self::GptImage2,
       Self::GptImage2p5Flare,
       Self::GptImage2p5Sunburst,
+      Self::GptImage2p6Flare,
+      Self::GptImage2p6Sunburst,
       Self::GrokImage,
       Self::GrokImagineImage,
       Self::GrokImagineImageQuality,
@@ -581,6 +599,7 @@ impl CommonModelType {
       Self::Seedream4,
       Self::Seedream4p5,
       Self::Seedream5Lite,
+      Self::Seedream5p5,
       Self::Seedream5p0Pro,
       Self::Seedream5p0ProUltra,
       Self::Midjourney,
@@ -608,6 +627,7 @@ impl CommonModelType {
       Self::Kling2p6Pro,
       Self::Kling3p0Standard,
       Self::Kling3p0Pro,
+      Self::Kling4p0,
       Self::HappyHorse1p0,
       Self::Wan3p0,
       Self::Wan3p0Prime,
@@ -693,6 +713,8 @@ impl CommonModelType {
       Self::GptImage2 => CommonModelClass::Image,
       Self::GptImage2p5Flare => CommonModelClass::Image,
       Self::GptImage2p5Sunburst => CommonModelClass::Image,
+      Self::GptImage2p6Flare => CommonModelClass::Image,
+      Self::GptImage2p6Sunburst => CommonModelClass::Image,
       Self::GrokImage => CommonModelClass::Image,
       Self::GrokImagineImage => CommonModelClass::Image,
       Self::GrokImagineImageQuality => CommonModelClass::Image,
@@ -707,6 +729,7 @@ impl CommonModelType {
       Self::Seedream4 => CommonModelClass::Image,
       Self::Seedream4p5 => CommonModelClass::Image,
       Self::Seedream5Lite => CommonModelClass::Image,
+      Self::Seedream5p5 => CommonModelClass::Image,
       Self::Seedream5p0Pro => CommonModelClass::Image,
       Self::Seedream5p0ProUltra => CommonModelClass::Image,
       Self::Midjourney => CommonModelClass::Image,
@@ -734,6 +757,7 @@ impl CommonModelType {
       Self::Kling2p6Pro => CommonModelClass::Video,
       Self::Kling3p0Standard => CommonModelClass::Video,
       Self::Kling3p0Pro => CommonModelClass::Video,
+      Self::Kling4p0 => CommonModelClass::Video,
       Self::HappyHorse1p0 => CommonModelClass::Video,
       Self::Wan3p0 => CommonModelClass::Video,
       Self::Wan3p0Prime => CommonModelClass::Video,
@@ -829,6 +853,8 @@ mod tests {
       assert_serialization(CommonModelType::GptImage2, "gpt_image_2");
       assert_serialization(CommonModelType::GptImage2p5Flare, "gpt_image_2p5_flare");
       assert_serialization(CommonModelType::GptImage2p5Sunburst, "gpt_image_2p5_sunburst");
+      assert_serialization(CommonModelType::GptImage2p6Flare, "gpt_image_2p6_flare");
+      assert_serialization(CommonModelType::GptImage2p6Sunburst, "gpt_image_2p6_sunburst");
       assert_serialization(CommonModelType::GrokImage, "grok_image");
       assert_serialization(CommonModelType::GrokImagineImage, "grok_imagine_image");
       assert_serialization(CommonModelType::GrokImagineImageQuality, "grok_imagine_image_q");
@@ -843,6 +869,7 @@ mod tests {
       assert_serialization(CommonModelType::Seedream4, "seedream_4");
       assert_serialization(CommonModelType::Seedream4p5, "seedream_4p5");
       assert_serialization(CommonModelType::Seedream5Lite, "seedream_5_lite");
+      assert_serialization(CommonModelType::Seedream5p5, "seedream_5p5");
       assert_serialization(CommonModelType::Seedream5p0Pro, "seedream_5p0_pro");
       assert_serialization(CommonModelType::Seedream5p0ProUltra, "seedream_5p0_pro_u");
       assert_serialization(CommonModelType::Midjourney, "midjourney");
@@ -869,6 +896,7 @@ mod tests {
       assert_serialization(CommonModelType::Kling2p6Pro, "kling_2p6_pro");
       assert_serialization(CommonModelType::Kling3p0Standard, "kling_3p0_standard");
       assert_serialization(CommonModelType::Kling3p0Pro, "kling_3p0_pro");
+      assert_serialization(CommonModelType::Kling4p0, "kling_4p0");
       assert_serialization(CommonModelType::HappyHorse1p0, "happy_horse_1p0");
       assert_serialization(CommonModelType::Wan3p0, "wan_3p0");
       assert_serialization(CommonModelType::Wan3p0Prime, "wan_3p0_prime");
@@ -948,6 +976,8 @@ mod tests {
       assert_eq!(CommonModelType::GptImage2.to_str(), "gpt_image_2");
       assert_eq!(CommonModelType::GptImage2p5Flare.to_str(), "gpt_image_2p5_flare");
       assert_eq!(CommonModelType::GptImage2p5Sunburst.to_str(), "gpt_image_2p5_sunburst");
+      assert_eq!(CommonModelType::GptImage2p6Flare.to_str(), "gpt_image_2p6_flare");
+      assert_eq!(CommonModelType::GptImage2p6Sunburst.to_str(), "gpt_image_2p6_sunburst");
       assert_eq!(CommonModelType::GrokImage.to_str(), "grok_image");
       assert_eq!(CommonModelType::GrokImagineImage.to_str(), "grok_imagine_image");
       assert_eq!(CommonModelType::GrokImagineImageQuality.to_str(), "grok_imagine_image_q");
@@ -962,6 +992,7 @@ mod tests {
       assert_eq!(CommonModelType::Seedream4.to_str(), "seedream_4");
       assert_eq!(CommonModelType::Seedream4p5.to_str(), "seedream_4p5");
       assert_eq!(CommonModelType::Seedream5Lite.to_str(), "seedream_5_lite");
+      assert_eq!(CommonModelType::Seedream5p5.to_str(), "seedream_5p5");
       assert_eq!(CommonModelType::Seedream5p0Pro.to_str(), "seedream_5p0_pro");
       assert_eq!(CommonModelType::Seedream5p0ProUltra.to_str(), "seedream_5p0_pro_u");
       assert_eq!(CommonModelType::Midjourney.to_str(), "midjourney");
@@ -989,6 +1020,7 @@ mod tests {
       assert_eq!(CommonModelType::Kling2p6Pro.to_str(), "kling_2p6_pro");
       assert_eq!(CommonModelType::Kling3p0Standard.to_str(), "kling_3p0_standard");
       assert_eq!(CommonModelType::Kling3p0Pro.to_str(), "kling_3p0_pro");
+      assert_eq!(CommonModelType::Kling4p0.to_str(), "kling_4p0");
       assert_eq!(CommonModelType::HappyHorse1p0.to_str(), "happy_horse_1p0");
       assert_eq!(CommonModelType::Wan3p0.to_str(), "wan_3p0");
       assert_eq!(CommonModelType::Wan3p0Prime.to_str(), "wan_3p0_prime");
@@ -1071,6 +1103,8 @@ mod tests {
       assert_eq!(CommonModelType::from_str("gpt_image_2").unwrap(), CommonModelType::GptImage2);
       assert_eq!(CommonModelType::from_str("gpt_image_2p5_flare").unwrap(), CommonModelType::GptImage2p5Flare);
       assert_eq!(CommonModelType::from_str("gpt_image_2p5_sunburst").unwrap(), CommonModelType::GptImage2p5Sunburst);
+      assert_eq!(CommonModelType::from_str("gpt_image_2p6_flare").unwrap(), CommonModelType::GptImage2p6Flare);
+      assert_eq!(CommonModelType::from_str("gpt_image_2p6_sunburst").unwrap(), CommonModelType::GptImage2p6Sunburst);
       assert_eq!(CommonModelType::from_str("grok_image").unwrap(), CommonModelType::GrokImage);
       assert_eq!(CommonModelType::from_str("grok_imagine_image").unwrap(), CommonModelType::GrokImagineImage);
       assert_eq!(CommonModelType::from_str("grok_imagine_image_q").unwrap(), CommonModelType::GrokImagineImageQuality);
@@ -1085,6 +1119,7 @@ mod tests {
       assert_eq!(CommonModelType::from_str("seedream_4").unwrap(), CommonModelType::Seedream4);
       assert_eq!(CommonModelType::from_str("seedream_4p5").unwrap(), CommonModelType::Seedream4p5);
       assert_eq!(CommonModelType::from_str("seedream_5_lite").unwrap(), CommonModelType::Seedream5Lite);
+      assert_eq!(CommonModelType::from_str("seedream_5p5").unwrap(), CommonModelType::Seedream5p5);
       assert_eq!(CommonModelType::from_str("seedream_5p0_pro").unwrap(), CommonModelType::Seedream5p0Pro);
       assert_eq!(CommonModelType::from_str("seedream_5p0_pro_u").unwrap(), CommonModelType::Seedream5p0ProUltra);
       assert_eq!(CommonModelType::from_str("midjourney").unwrap(), CommonModelType::Midjourney);
@@ -1111,6 +1146,7 @@ mod tests {
       assert_eq!(CommonModelType::from_str("kling_2p6_pro").unwrap(), CommonModelType::Kling2p6Pro);
       assert_eq!(CommonModelType::from_str("kling_3p0_standard").unwrap(), CommonModelType::Kling3p0Standard);
       assert_eq!(CommonModelType::from_str("kling_3p0_pro").unwrap(), CommonModelType::Kling3p0Pro);
+      assert_eq!(CommonModelType::from_str("kling_4p0").unwrap(), CommonModelType::Kling4p0);
       assert_eq!(CommonModelType::from_str("happy_horse_1p0").unwrap(), CommonModelType::HappyHorse1p0);
       assert_eq!(CommonModelType::from_str("wan_3p0").unwrap(), CommonModelType::Wan3p0);
       assert_eq!(CommonModelType::from_str("wan_3p0_prime").unwrap(), CommonModelType::Wan3p0Prime);
@@ -1178,7 +1214,7 @@ mod tests {
     #[test]
     fn all_variants() {
       let mut variants = CommonModelType::all_variants();
-      assert_eq!(variants.len(), 110);
+      assert_eq!(variants.len(), 114);
       // Image models
       assert_eq!(variants.pop_first(), Some(CommonModelType::Flux1Dev));
       assert_eq!(variants.pop_first(), Some(CommonModelType::Flux1Schnell));
@@ -1193,6 +1229,8 @@ mod tests {
       assert_eq!(variants.pop_first(), Some(CommonModelType::GptImage2));
       assert_eq!(variants.pop_first(), Some(CommonModelType::GptImage2p5Flare));
       assert_eq!(variants.pop_first(), Some(CommonModelType::GptImage2p5Sunburst));
+      assert_eq!(variants.pop_first(), Some(CommonModelType::GptImage2p6Flare));
+      assert_eq!(variants.pop_first(), Some(CommonModelType::GptImage2p6Sunburst));
       assert_eq!(variants.pop_first(), Some(CommonModelType::GrokImage));
       assert_eq!(variants.pop_first(), Some(CommonModelType::GrokImagineImage));
       assert_eq!(variants.pop_first(), Some(CommonModelType::GrokImagineImageQuality));
@@ -1207,6 +1245,7 @@ mod tests {
       assert_eq!(variants.pop_first(), Some(CommonModelType::Seedream4));
       assert_eq!(variants.pop_first(), Some(CommonModelType::Seedream4p5));
       assert_eq!(variants.pop_first(), Some(CommonModelType::Seedream5Lite));
+      assert_eq!(variants.pop_first(), Some(CommonModelType::Seedream5p5));
       assert_eq!(variants.pop_first(), Some(CommonModelType::Seedream5p0Pro));
       assert_eq!(variants.pop_first(), Some(CommonModelType::Seedream5p0ProUltra));
       assert_eq!(variants.pop_first(), Some(CommonModelType::Midjourney));
@@ -1233,6 +1272,7 @@ mod tests {
       assert_eq!(variants.pop_first(), Some(CommonModelType::Kling2p6Pro));
       assert_eq!(variants.pop_first(), Some(CommonModelType::Kling3p0Standard));
       assert_eq!(variants.pop_first(), Some(CommonModelType::Kling3p0Pro));
+      assert_eq!(variants.pop_first(), Some(CommonModelType::Kling4p0));
       assert_eq!(variants.pop_first(), Some(CommonModelType::HappyHorse1p0));
       assert_eq!(variants.pop_first(), Some(CommonModelType::Wan3p0));
       assert_eq!(variants.pop_first(), Some(CommonModelType::Wan3p0Prime));
@@ -1375,6 +1415,7 @@ mod tests {
       assert_eq!(CommonModelType::Veo3.get_model_class(), CommonModelClass::Video);
       assert_eq!(CommonModelType::Sora2.get_model_class(), CommonModelClass::Video);
       assert_eq!(CommonModelType::Kling3p0Pro.get_model_class(), CommonModelClass::Video);
+      assert_eq!(CommonModelType::Kling4p0.get_model_class(), CommonModelClass::Video);
       assert_eq!(CommonModelType::Seedance2p0Mini.get_model_class(), CommonModelClass::Video);
       assert_eq!(CommonModelType::Seedance2p0BytePlusMini.get_model_class(), CommonModelClass::Video);
       assert_eq!(CommonModelType::Seedance2p0BytePlusUltraMini.get_model_class(), CommonModelClass::Video);

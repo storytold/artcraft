@@ -37,8 +37,8 @@ pub async fn omni_gen_list_image_models(
   args: OmniGenListImageModelsArgs<'_>,
 ) -> Result<OmniGenImageModelsResponse, StorytellerError> {
   let path = match args.provider {
-    Some(provider) => format!("{}?provider={}", OMNI_GEN_IMAGE_MODELS_PATH, provider.as_query_value()),
-    None => OMNI_GEN_IMAGE_MODELS_PATH.to_string(),
+    Some(provider) => format!("{}?catalog_version=2&provider={}", OMNI_GEN_IMAGE_MODELS_PATH, provider.as_query_value()),
+    None => format!("{}?catalog_version=2", OMNI_GEN_IMAGE_MODELS_PATH),
   };
 
   Ok(basic_json_get_request(args.api_host, &path, args.maybe_creds).await?)
@@ -112,6 +112,8 @@ pub struct OmniGenImageModelDetails {
   pub negative_text_prompt_max_length: Option<u16>,
   #[serde(default)]
   pub image_refs_supported: Option<bool>,
+  #[serde(default)]
+  pub image_edit_supported: Option<bool>,
   #[serde(default)]
   pub image_refs_max: Option<u16>,
   #[serde(default)]

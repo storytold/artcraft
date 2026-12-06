@@ -72,11 +72,13 @@ const MAX_PROMPT_HISTORY = 20;
 
 interface Prompt3DStore {
   prompt: string;
+  aspectRatio: CommonAspectRatio | undefined;
   resolution: Resolution;
   useSystemPrompt: boolean;
   referenceImages: RefImage[];
   promptHistory: string[];
   setPrompt: (prompt: string) => void;
+  setAspectRatio: (aspectRatio: CommonAspectRatio | undefined) => void;
   setResolution: (resolution: Resolution) => void;
   setUseSystemPrompt: (value: boolean) => void;
   setReferenceImages: (images: RefImage[]) => void;
@@ -85,11 +87,13 @@ interface Prompt3DStore {
 
 export const usePrompt3DStore = create<Prompt3DStore>()((set) => ({
   prompt: "",
+  aspectRatio: undefined,
   resolution: "1k",
   useSystemPrompt: true,
   referenceImages: [],
   promptHistory: [],
   setPrompt: (prompt) => set({ prompt }),
+  setAspectRatio: (aspectRatio) => set({ aspectRatio }),
   setResolution: (resolution) => set({ resolution }),
   setUseSystemPrompt: (useSystemPrompt) => set({ useSystemPrompt }),
   setReferenceImages: (referenceImages) => set({ referenceImages }),
