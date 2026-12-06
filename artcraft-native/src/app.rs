@@ -51,19 +51,24 @@ const PROMPT_FETCHES_PER_FRAME: usize = 8;
 /// Every create page's model listing.
 const MODALITIES: [Modality; 3] = [Modality::Image, Modality::Video, Modality::Audio];
 
+fn default_language() -> String {
+  i18n::SYSTEM.to_owned()
+}
+
 /// Preferences that survive restarts.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 struct Saved {
   page: Page,
   enter_to_generate: bool,
-  language: String,
   view_mode: ViewMode,
   autoplay: bool,
   sidebar_open: bool,
   image: ImageSettings,
   video: VideoSettings,
   audio: AudioSettings,
+  #[serde(default = "default_language")]
+  language: String,
 }
 
 impl Default for Saved {
@@ -1003,4 +1008,27 @@ fn file_name_for(item: &FeedItem) -> String {
   };
   let ext = item.full_url.rsplit('.').next().filter(|e| e.len() <= 4 && e.chars().all(|c| c.is_ascii_alphanumeric())).unwrap_or(fallback);
   format!("artcraft_{}.{ext}", item.token)
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn legacy_saved_without_language_preserves_settings_and_defaults_language() {
+    let legacy_json = r#"{
+      "page": "Library",
+      "enter_to_generate": true,
+      "view_mode": "List",
+      "autoplay": false,
+      "sidebar_open": false
+    }"#;
+    let saved: Saved = serde_json::from_str(legacy_json).expect("legacy Saved JSON should deserialize");
+    assert_eq!(saved.page, Page::Library);
+    assert!(saved.enter_to_generate);
+    assert_eq!(saved.view_mode, ViewMode::List);
+    assert!(!saved.autoplay);
+    assert!(!saved.sidebar_open);
+    assert_eq!(saved.language, i18n::SYSTEM);
+  }
 }

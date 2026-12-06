@@ -28,17 +28,9 @@ pub fn home(ui: &mut Ui, signed_in: bool, requests: &mut Vec<AppRequest>) -> Opt
   ui.add_space(10.0);
   i18n::wrapped_label(ui, "Generate images, videos and audio with the best models, steer them with references and keyframes, and keep everything in your library.", |r| r.size(17.0).color(theme::MUTED));
   ui.add_space(28.0);
-  ui.horizontal(|ui| {
-    ui.spacing_mut().item_spacing.x = 16.0;
-    // In RTL, top_down(Align::Max) already causes ui.horizontal to place children right-to-left.
-    let cards = [(Page::CreateImage, Icon::Image, "Create Image", "Describe anything. See it in seconds."), (Page::CreateVideo, Icon::Video, "Create Video", "Describe a scene. See it in motion."), (Page::CreateAudio, Icon::Music, "Create Audio", "Describe a song, a sound, or a sample.")];
-    let card_w = (width - 16.0 * (cards.len() - 1) as f32) / cards.len() as f32;
-    for (page, icon, title, text) in cards {
-      if card(ui, card_w, icon, title, text) {
-        open = Some(page);
-      }
-    }
-  });
+  if let Some(page) = home_cards(ui, width, rtl).0 {
+    open = Some(page);
+  }
   if !signed_in {
     ui.add_space(24.0);
     if widgets::button(ui, Some(Icon::LogIn), i18n::t("Sign in to start"), widgets::Kind::Primary, 0.0, 44.0).clicked() {
@@ -48,7 +40,26 @@ pub fn home(ui: &mut Ui, signed_in: bool, requests: &mut Vec<AppRequest>) -> Opt
   open
 }
 
-fn card(ui: &mut Ui, width: f32, icon: Icon, title: &str, text: &str) -> bool {
+fn home_cards(ui: &mut Ui, width: f32, rtl: bool) -> (Option<Page>, Vec<Rect>) {
+  let mut open = None;
+  let mut rects = Vec::with_capacity(3);
+  let row_layout = if rtl { egui::Layout::right_to_left(egui::Align::Min) } else { egui::Layout::left_to_right(egui::Align::Min) };
+  ui.allocate_ui_with_layout(vec2(width, 180.0), row_layout, |ui| {
+    ui.spacing_mut().item_spacing.x = 16.0;
+    let cards = [(Page::CreateImage, Icon::Image, "Create Image", "Describe anything. See it in seconds."), (Page::CreateVideo, Icon::Video, "Create Video", "Describe a scene. See it in motion."), (Page::CreateAudio, Icon::Music, "Create Audio", "Describe a song, a sound, or a sample.")];
+    let card_w = (width - 16.0 * (cards.len() - 1) as f32) / cards.len() as f32;
+    for (page, icon, title, text) in cards {
+      let (clicked, rect) = card(ui, card_w, icon, title, text);
+      rects.push(rect);
+      if clicked {
+        open = Some(page);
+      }
+    }
+  });
+  (open, rects)
+}
+
+fn card(ui: &mut Ui, width: f32, icon: Icon, title: &str, text: &str) -> (bool, Rect) {
   let (rect, resp) = ui.allocate_exact_size(vec2(width, 180.0), Sense::click());
   let hovered = resp.hovered();
   let rtl = i18n::is_rtl();
@@ -64,7 +75,7 @@ fn card(ui: &mut Ui, width: f32, icon: Icon, title: &str, text: &str) -> bool {
   i18n::wrapped_label(&mut inner, text, |r| r.size(14.0).color(theme::MUTED));
   let chev_x = if rtl { rect.left() + 28.0 } else { rect.right() - 28.0 };
   icons::paint(ui.painter(), Rect::from_center_size(pos2(chev_x, rect.top() + 36.0), vec2(16.0, 16.0)), if rtl { Icon::ChevronLeft } else { Icon::ChevronRight }, if hovered { theme::INK } else { theme::FAINT });
-  resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
+  (resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked(), rect)
 }
 
 /// The Library: everything generated, newest first.
@@ -133,5 +144,39 @@ fn placeholder(ui: &mut Ui, area: Rect, title: &str, text: &str, web_url: Option
     if widgets::button(&mut child, Some(Icon::ExternalLink), i18n::t("Open in web app"), widgets::Kind::Primary, 0.0, 40.0).clicked() {
       child.ctx().open_url(egui::OpenUrl::new_tab(url));
     }
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  fn card_rects_for_lang(lang: i18n::Lang) -> Vec<Rect> {
+    let ctx = egui::Context::default();
+    theme::apply(&ctx);
+    let before = i18n::current();
+    i18n::set_current(lang);
+    let mut rects = Vec::new();
+    let mut out = ctx.run_ui(egui::RawInput { screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1200.0, 800.0))), ..Default::default() }, |ui| {
+      egui::CentralPanel::default().show_inside(ui, |ui| {
+        let rtl = i18n::is_rtl();
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_size(pos2(120.0, 56.0), vec2(960.0, 400.0))).layout(egui::Layout::top_down(i18n::align_for_text(rtl))));
+        rects = home_cards(&mut child, 960.0, rtl).1;
+      });
+    });
+    out.textures_delta.clear();
+    i18n::set_current(before);
+    rects
+  }
+
+  #[test]
+  fn home_cards_mirror_order_in_rtl() {
+    let ltr = card_rects_for_lang(i18n::Lang::English);
+    assert_eq!(ltr.len(), 3);
+    assert!(ltr[0].left() < ltr[1].left() && ltr[1].left() < ltr[2].left(), "expected LTR order Image < Video < Audio, got {ltr:?}");
+
+    let rtl = card_rects_for_lang(i18n::Lang::Hebrew);
+    assert_eq!(rtl.len(), 3);
+    assert!(rtl[0].left() > rtl[1].left() && rtl[1].left() > rtl[2].left(), "expected RTL order Image > Video > Audio, got {rtl:?}");
   }
 }
