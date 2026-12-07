@@ -166,6 +166,7 @@ export const getModelDisplayName = (
     // Other 3D mesh models
     tripo3d_h3p1: "Tripo3D H3.1",
     meshy_v6: "Meshy 6",
+    meshy_v7p1: "Meshy 7.1",
     rodin_2p5_fast: "Rodin 2.5 Fast",
 
     // World Labs
