@@ -63,7 +63,7 @@
     "react-router-dom": "^6.26.1",
     "react-virtualized": "^9.22.6",
     "tailwind-merge": "^2.2.2",
-    "terser": "^5.30.3",
+    "terser": "^5.51.4",
     "uuid": "^9.0.1",
     "webm-writer": "^1.0.0"
   },
@@ -95,7 +95,7 @@
     "prettier": "^3.2.5",
     "prettier-plugin-tailwindcss": "^0.5.12",
     "tailwindcss": "^3.4.1",
-    "terser": "^5.30.3",
+    "terser": "^5.51.4",
     "ts-jest": "^29.1.4",
     "typescript": "^5.1.6",
     "vite": "^5.4.0",
