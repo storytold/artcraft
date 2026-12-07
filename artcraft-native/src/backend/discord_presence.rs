@@ -1,30 +1,36 @@
 //! Discord Rich Presence integration for `artcraft-native`.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use discord_rich_presence::activity::{Activity, ActivityType, Assets, Timestamps};
 use discord_rich_presence::{DiscordIpc, DiscordIpcClient};
 use log::{debug, info};
 use tokio::runtime::Handle;
-use tokio::sync::watch;
+use tokio::sync::{oneshot, watch};
 
 use crate::shell::Page;
 
 const DISCORD_APP_ID: &str = "1366596912593113138";
 const DISCORD_ARTCRAFT_LOGO_SPIN: &str = "https://getartcraft.com/discord-status-icons/artcraft-a-spin-512x512.webp";
+const IPC_TIMEOUT: Duration = Duration::from_secs(5);
 const RECONNECT_DELAY: Duration = Duration::from_secs(10);
 const REFRESH_INTERVAL: Duration = Duration::from_secs(60);
+const NAV_DEBOUNCE: Duration = Duration::from_secs(1);
+const MAX_IN_FLIGHT: usize = 2;
+
+static IN_FLIGHT: AtomicUsize = AtomicUsize::new(0);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PresenceState {
   pub enabled: bool,
   pub page: Page,
-  pub started_at: i64,
+  pub started_at_ms: i64,
 }
 
 impl PresenceState {
   pub fn new(enabled: bool, page: Page) -> Self {
-    Self { enabled, page, started_at: chrono::Utc::now().timestamp() }
+    Self { enabled, page, started_at_ms: now_unix_millis() }
   }
 }
 
@@ -34,8 +40,15 @@ pub struct DiscordPresence {
 
 impl DiscordPresence {
   pub fn spawn(rt: &Handle, initial: PresenceState) -> Self {
+    Self::spawn_with(rt, initial, || Box::new(DiscordIpcClient::new(DISCORD_APP_ID)), IPC_TIMEOUT, RECONNECT_DELAY, NAV_DEBOUNCE)
+  }
+
+  fn spawn_with<F>(rt: &Handle, initial: PresenceState, make_client: F, ipc_timeout: Duration, reconnect_delay: Duration, nav_debounce: Duration) -> Self
+  where
+    F: Fn() -> Box<dyn IpcClient> + Send + Sync + 'static,
+  {
     let (tx, rx) = watch::channel(initial);
-    rt.spawn(run_loop(rx));
+    rt.spawn(run_loop(rx, make_client, ipc_timeout, reconnect_delay, nav_debounce));
     Self { tx }
   }
 
@@ -51,7 +64,134 @@ impl DiscordPresence {
   }
 }
 
-async fn run_loop(mut rx: watch::Receiver<PresenceState>) {
+trait IpcClient: Send {
+  fn connect(&mut self) -> Result<(), String>;
+  fn set_activity(&mut self, state: PresenceState) -> Result<(), String>;
+  fn clear_and_close(&mut self);
+}
+
+impl IpcClient for DiscordIpcClient {
+  fn connect(&mut self) -> Result<(), String> {
+    DiscordIpc::connect(self).map_err(|err| format!("{err:?}"))
+  }
+
+  fn set_activity(&mut self, state: PresenceState) -> Result<(), String> {
+    let details = page_details(state.page);
+    let assets = Assets::new().large_image(DISCORD_ARTCRAFT_LOGO_SPIN).large_text("https://GetArtCraft.com");
+    let activity = Activity::new()
+      .state("GetArtCraft.com")
+      .details(details)
+      .activity_type(ActivityType::Playing)
+      .timestamps(Timestamps::new().start(state.started_at_ms))
+      .assets(assets);
+    DiscordIpc::set_activity(self, activity).map_err(|err| format!("{err:?}"))
+  }
+
+  fn clear_and_close(&mut self) {
+    let _ = DiscordIpc::clear_activity(self);
+    let _ = DiscordIpc::close(self);
+  }
+}
+
+struct InFlightGuard;
+
+impl InFlightGuard {
+  fn try_acquire() -> Option<Self> {
+    IN_FLIGHT
+      .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| (n < MAX_IN_FLIGHT).then_some(n + 1))
+      .ok()
+      .map(|_| Self)
+  }
+}
+
+impl Drop for InFlightGuard {
+  fn drop(&mut self) {
+    IN_FLIGHT.fetch_sub(1, Ordering::Relaxed);
+  }
+}
+
+fn now_unix_millis() -> i64 {
+  chrono::Utc::now().timestamp_millis()
+}
+
+/// Runs a blocking Discord IPC operation on a detached OS thread so a stalled
+/// handshake or socket read never blocks Tokio's blocking pool or runtime shutdown.
+fn spawn_ipc<T, F>(op: F) -> Option<oneshot::Receiver<T>>
+where
+  T: Send + 'static,
+  F: FnOnce() -> T + Send + 'static,
+{
+  let guard = InFlightGuard::try_acquire()?;
+  let (tx, rx) = oneshot::channel();
+  if let Err(err) = std::thread::Builder::new().name("discord-ipc".into()).spawn(move || {
+    let _guard = guard;
+    let _ = tx.send(op());
+  }) {
+    debug!("Failed to spawn Discord IPC thread: {err}");
+    return None;
+  }
+  Some(rx)
+}
+
+async fn connect_with_cancel<F>(rx: &mut watch::Receiver<PresenceState>, make_client: &F, ipc_timeout: Duration) -> Option<Box<dyn IpcClient>>
+where
+  F: Fn() -> Box<dyn IpcClient> + Send + Sync + 'static,
+{
+  let mut client = make_client();
+  let ipc_rx = spawn_ipc(move || client.connect().map(|()| client))?;
+
+  tokio::select! {
+    res = tokio::time::timeout(ipc_timeout, ipc_rx) => match res {
+      Ok(Ok(Ok(client))) => {
+        info!("Connected to Discord IPC");
+        Some(client)
+      },
+      Ok(Ok(Err(err))) => {
+        debug!("Discord IPC not available: {err}");
+        None
+      },
+      Ok(Err(_)) => None,
+      Err(_) => {
+        debug!("Discord IPC connect timed out");
+        None
+      },
+    },
+    _ = rx.wait_for(|s| !s.enabled) => None,
+  }
+}
+
+async fn update_activity_with_cancel(
+  rx: &mut watch::Receiver<PresenceState>,
+  mut client: Box<dyn IpcClient>,
+  state: PresenceState,
+  ipc_timeout: Duration,
+) -> Result<Box<dyn IpcClient>, String> {
+  let Some(ipc_rx) = spawn_ipc(move || {
+    let res = client.set_activity(state);
+    res.map(|()| client)
+  }) else {
+    return Err("Discord IPC thread limit reached".into());
+  };
+
+  tokio::select! {
+    res = tokio::time::timeout(ipc_timeout, ipc_rx) => match res {
+      Ok(Ok(Ok(client))) => Ok(client),
+      Ok(Ok(Err(err))) => Err(err),
+      Ok(Err(_)) => Err("IPC thread exited".into()),
+      Err(_) => Err("Discord IPC update timed out".into()),
+    },
+    _ = rx.wait_for(|s| !s.enabled) => Err("Discord Rich Presence disabled".into()),
+  }
+}
+
+fn close_client_detached(mut client: Box<dyn IpcClient>) {
+  let _ = spawn_ipc(move || client.clear_and_close());
+}
+
+async fn run_loop<F>(mut rx: watch::Receiver<PresenceState>, make_client: F, ipc_timeout: Duration, reconnect_delay: Duration, nav_debounce: Duration)
+where
+  F: Fn() -> Box<dyn IpcClient> + Send + Sync + 'static,
+{
   loop {
     let state = *rx.borrow_and_update();
     if !state.enabled {
@@ -61,89 +201,63 @@ async fn run_loop(mut rx: watch::Receiver<PresenceState>) {
       continue;
     }
 
-    let connect_result = tokio::task::spawn_blocking(|| {
-      let mut client = DiscordIpcClient::new(DISCORD_APP_ID);
-      client.connect().map(|()| client)
-    })
-    .await;
-
-    let mut client = match connect_result {
-      Ok(Ok(client)) => {
-        info!("Connected to Discord IPC");
-        client
-      },
-      Ok(Err(err)) => {
-        debug!("Discord IPC not available: {err:?}");
-        tokio::select! {
-          res = rx.changed() => {
-            if res.is_err() { return; }
-          }
-          () = tokio::time::sleep(RECONNECT_DELAY) => {}
-        }
+    let Some(mut client) = connect_with_cancel(&mut rx, &make_client, ipc_timeout).await else {
+      if !rx.borrow().enabled {
         continue;
-      },
-      Err(_) => return,
+      }
+      tokio::select! {
+        res = rx.changed() => {
+          if res.is_err() { return; }
+        }
+        () = tokio::time::sleep(reconnect_delay) => {}
+      }
+      continue;
     };
 
     loop {
       let state = *rx.borrow_and_update();
       if !state.enabled {
-        let _ = tokio::task::spawn_blocking(move || {
-          let _ = client.clear_activity();
-          let _ = client.close();
-        })
-        .await;
+        close_client_detached(client);
         break;
       }
 
-      let update_result = tokio::task::spawn_blocking(move || {
-        let res = apply_activity(&mut client, state);
-        (client, res)
-      })
-      .await;
-
-      match update_result {
-        Ok((returned_client, Ok(()))) => {
+      match update_activity_with_cancel(&mut rx, client, state, ipc_timeout).await {
+        Ok(returned_client) => {
           client = returned_client;
         },
-        Ok((mut returned_client, Err(err))) => {
-          debug!("Discord IPC update failed: {err:?}");
-          let _ = tokio::task::spawn_blocking(move || {
-            let _ = returned_client.close();
-          })
-          .await;
-          tokio::time::sleep(RECONNECT_DELAY).await;
+        Err(err) => {
+          debug!("Discord IPC update failed: {err}");
+          if !rx.borrow().enabled {
+            break;
+          }
+          tokio::select! {
+            res = rx.changed() => {
+              if res.is_err() { return; }
+            }
+            () = tokio::time::sleep(reconnect_delay) => {}
+          }
           break;
         },
-        Err(_) => return,
       }
 
       tokio::select! {
         res = rx.changed() => {
           if res.is_err() {
-            let _ = tokio::task::spawn_blocking(move || {
-              let _ = client.clear_activity();
-              let _ = client.close();
-            }).await;
+            close_client_detached(client);
             return;
+          }
+          // Debounce rapid page switches unless the user disabled Rich Presence.
+          if rx.borrow().enabled && !nav_debounce.is_zero() {
+            tokio::select! {
+              _ = rx.wait_for(|s| !s.enabled) => {}
+              () = tokio::time::sleep(nav_debounce) => {}
+            }
           }
         }
         () = tokio::time::sleep(REFRESH_INTERVAL) => {}
       }
     }
   }
-}
-
-fn apply_activity(client: &mut DiscordIpcClient, state: PresenceState) -> Result<(), discord_rich_presence::error::Error> {
-  let details = page_details(state.page);
-  let assets = Assets::new().large_image(DISCORD_ARTCRAFT_LOGO_SPIN).large_text("https://GetArtCraft.com");
-  let activity = Activity::new()
-    .state("GetArtCraft.com")
-    .details(details)
-    .activity_type(ActivityType::Playing)
-    .timestamps(Timestamps::new().start(state.started_at))
-    .assets(assets);
-  client.set_activity(activity)
 }
 
 fn page_details(page: Page) -> &'static str {
@@ -165,7 +279,31 @@ fn page_details(page: Page) -> &'static str {
 
 #[cfg(test)]
 mod tests {
+  use std::sync::{Arc, Condvar, Mutex};
+  use std::time::Instant;
+
   use super::*;
+
+  struct HangingIpc {
+    gate: Arc<(Mutex<bool>, Condvar)>,
+  }
+
+  impl IpcClient for HangingIpc {
+    fn connect(&mut self) -> Result<(), String> {
+      let (lock, cvar) = &*self.gate;
+      let mut released = lock.lock().expect("lock");
+      while !*released {
+        released = cvar.wait(released).expect("wait");
+      }
+      Err("released".into())
+    }
+
+    fn set_activity(&mut self, _state: PresenceState) -> Result<(), String> {
+      Ok(())
+    }
+
+    fn clear_and_close(&mut self) {}
+  }
 
   #[test]
   fn every_page_has_non_empty_details() {
@@ -186,5 +324,42 @@ mod tests {
     for page in pages {
       assert!(!page_details(page).is_empty());
     }
+  }
+
+  #[test]
+  fn presence_state_uses_millisecond_timestamp() {
+    let state = PresenceState::new(true, Page::CreateImage);
+    // Millisecond Unix timestamps since 2020 are > 1.5e12 (seconds are ~1.7e9).
+    assert!(state.started_at_ms > 1_500_000_000_000);
+  }
+
+  #[test]
+  fn stalled_handshake_does_not_block_disable_or_runtime_shutdown() {
+    let gate = Arc::new((Mutex::new(false), Condvar::new()));
+    let gate_clone = gate.clone();
+
+    let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build().expect("runtime");
+    let presence = DiscordPresence::spawn_with(
+      rt.handle(),
+      PresenceState::new(true, Page::CreateImage),
+      move || Box::new(HangingIpc { gate: gate_clone.clone() }),
+      Duration::from_secs(30),
+      Duration::from_secs(30),
+      Duration::ZERO,
+    );
+
+    // Give the connect thread a moment to enter the stalled handshake.
+    std::thread::sleep(Duration::from_millis(50));
+
+    let start = Instant::now();
+    presence.update(false, Page::Library);
+    drop(presence);
+    drop(rt);
+    assert!(start.elapsed() < Duration::from_secs(2), "shutdown hung on stalled handshake");
+
+    // Release the detached thread so the test process exits cleanly.
+    let (lock, cvar) = &*gate;
+    *lock.lock().expect("lock") = true;
+    cvar.notify_all();
   }
 }

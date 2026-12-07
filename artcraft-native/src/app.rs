@@ -962,3 +962,17 @@ fn file_name_for(item: &FeedItem) -> String {
   let ext = item.full_url.rsplit('.').next().filter(|e| e.len() <= 4 && e.chars().all(|c| c.is_ascii_alphanumeric())).unwrap_or(fallback);
   format!("artcraft_{}.{ext}", item.token)
 }
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn legacy_saved_without_discord_presence_deserializes_with_defaults() {
+    let legacy = r#"{"page":"Library","enter_to_generate":true}"#;
+    let saved: Saved = serde_json::from_str(legacy).expect("legacy Saved should deserialize");
+    assert_eq!(saved.page, Page::Library);
+    assert!(saved.enter_to_generate);
+    assert!(saved.discord_presence);
+  }
+}
