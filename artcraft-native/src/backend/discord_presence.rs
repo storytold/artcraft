@@ -40,15 +40,23 @@ pub struct DiscordPresence {
 
 impl DiscordPresence {
   pub fn spawn(rt: &Handle, initial: PresenceState) -> Self {
-    Self::spawn_with(rt, initial, || Box::new(DiscordIpcClient::new(DISCORD_APP_ID)), IPC_TIMEOUT, RECONNECT_DELAY, NAV_DEBOUNCE)
+    Self::spawn_with(rt, initial, || Box::new(DiscordIpcClient::new(DISCORD_APP_ID)), IPC_TIMEOUT, RECONNECT_DELAY, NAV_DEBOUNCE, None)
   }
 
-  fn spawn_with<F>(rt: &Handle, initial: PresenceState, make_client: F, ipc_timeout: Duration, reconnect_delay: Duration, nav_debounce: Duration) -> Self
+  fn spawn_with<F>(
+    rt: &Handle,
+    initial: PresenceState,
+    make_client: F,
+    ipc_timeout: Duration,
+    reconnect_delay: Duration,
+    nav_debounce: Duration,
+    disabled_tx: Option<std::sync::mpsc::Sender<()>>,
+  ) -> Self
   where
     F: Fn() -> Box<dyn IpcClient> + Send + Sync + 'static,
   {
     let (tx, rx) = watch::channel(initial);
-    rt.spawn(run_loop(rx, make_client, ipc_timeout, reconnect_delay, nav_debounce));
+    rt.spawn(run_loop(rx, make_client, ipc_timeout, reconnect_delay, nav_debounce, disabled_tx));
     Self { tx }
   }
 
@@ -133,12 +141,13 @@ where
   Some(rx)
 }
 
-async fn connect_with_cancel<F>(rx: &mut watch::Receiver<PresenceState>, make_client: &F, ipc_timeout: Duration) -> Option<Box<dyn IpcClient>>
+async fn connect_with_cancel<F>(rx: &watch::Receiver<PresenceState>, make_client: &F, ipc_timeout: Duration) -> Option<Box<dyn IpcClient>>
 where
   F: Fn() -> Box<dyn IpcClient> + Send + Sync + 'static,
 {
   let mut client = make_client();
   let ipc_rx = spawn_ipc(move || client.connect().map(|()| client))?;
+  let mut disable_rx = rx.clone();
 
   tokio::select! {
     res = tokio::time::timeout(ipc_timeout, ipc_rx) => match res {
@@ -156,12 +165,12 @@ where
         None
       },
     },
-    _ = rx.wait_for(|s| !s.enabled) => None,
+    _ = disable_rx.wait_for(|s| !s.enabled) => None,
   }
 }
 
 async fn update_activity_with_cancel(
-  rx: &mut watch::Receiver<PresenceState>,
+  rx: &watch::Receiver<PresenceState>,
   mut client: Box<dyn IpcClient>,
   state: PresenceState,
   ipc_timeout: Duration,
@@ -172,6 +181,7 @@ async fn update_activity_with_cancel(
   }) else {
     return Err("Discord IPC thread limit reached".into());
   };
+  let mut disable_rx = rx.clone();
 
   tokio::select! {
     res = tokio::time::timeout(ipc_timeout, ipc_rx) => match res {
@@ -180,7 +190,7 @@ async fn update_activity_with_cancel(
       Ok(Err(_)) => Err("IPC thread exited".into()),
       Err(_) => Err("Discord IPC update timed out".into()),
     },
-    _ = rx.wait_for(|s| !s.enabled) => Err("Discord Rich Presence disabled".into()),
+    _ = disable_rx.wait_for(|s| !s.enabled) => Err("Discord Rich Presence disabled".into()),
   }
 }
 
@@ -188,20 +198,30 @@ fn close_client_detached(mut client: Box<dyn IpcClient>) {
   let _ = spawn_ipc(move || client.clear_and_close());
 }
 
-async fn run_loop<F>(mut rx: watch::Receiver<PresenceState>, make_client: F, ipc_timeout: Duration, reconnect_delay: Duration, nav_debounce: Duration)
+async fn run_loop<F>(
+  mut rx: watch::Receiver<PresenceState>,
+  make_client: F,
+  ipc_timeout: Duration,
+  reconnect_delay: Duration,
+  nav_debounce: Duration,
+  disabled_tx: Option<std::sync::mpsc::Sender<()>>,
+)
 where
   F: Fn() -> Box<dyn IpcClient> + Send + Sync + 'static,
 {
   loop {
     let state = *rx.borrow_and_update();
     if !state.enabled {
+      if let Some(tx) = &disabled_tx {
+        let _ = tx.send(());
+      }
       if rx.changed().await.is_err() {
         return;
       }
       continue;
     }
 
-    let Some(mut client) = connect_with_cancel(&mut rx, &make_client, ipc_timeout).await else {
+    let Some(mut client) = connect_with_cancel(&rx, &make_client, ipc_timeout).await else {
       if !rx.borrow().enabled {
         continue;
       }
@@ -221,7 +241,7 @@ where
         break;
       }
 
-      match update_activity_with_cancel(&mut rx, client, state, ipc_timeout).await {
+      match update_activity_with_cancel(&rx, client, state, ipc_timeout).await {
         Ok(returned_client) => {
           client = returned_client;
         },
@@ -279,17 +299,20 @@ fn page_details(page: Page) -> &'static str {
 
 #[cfg(test)]
 mod tests {
+  use std::sync::mpsc;
   use std::sync::{Arc, Condvar, Mutex};
   use std::time::Instant;
 
   use super::*;
 
   struct HangingIpc {
+    entered_tx: mpsc::Sender<()>,
     gate: Arc<(Mutex<bool>, Condvar)>,
   }
 
   impl IpcClient for HangingIpc {
     fn connect(&mut self) -> Result<(), String> {
+      let _ = self.entered_tx.send(());
       let (lock, cvar) = &*self.gate;
       let mut released = lock.lock().expect("lock");
       while !*released {
@@ -336,23 +359,28 @@ mod tests {
   #[test]
   fn stalled_handshake_does_not_block_disable_or_runtime_shutdown() {
     let gate = Arc::new((Mutex::new(false), Condvar::new()));
+    let (entered_tx, entered_rx) = mpsc::channel();
+    let (disabled_tx, disabled_rx) = mpsc::channel();
     let gate_clone = gate.clone();
 
     let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build().expect("runtime");
     let presence = DiscordPresence::spawn_with(
       rt.handle(),
       PresenceState::new(true, Page::CreateImage),
-      move || Box::new(HangingIpc { gate: gate_clone.clone() }),
+      move || Box::new(HangingIpc { entered_tx: entered_tx.clone(), gate: gate_clone.clone() }),
       Duration::from_secs(30),
       Duration::from_secs(30),
       Duration::ZERO,
+      Some(disabled_tx),
     );
 
-    // Give the connect thread a moment to enter the stalled handshake.
-    std::thread::sleep(Duration::from_millis(50));
+    entered_rx.recv_timeout(Duration::from_secs(2)).expect("connect should enter");
+
+    // Disabling must cancel the stalled 30s connect immediately while the runtime stays alive.
+    presence.update(false, Page::Library);
+    disabled_rx.recv_timeout(Duration::from_secs(2)).expect("loop should process disablement");
 
     let start = Instant::now();
-    presence.update(false, Page::Library);
     drop(presence);
     drop(rt);
     assert!(start.elapsed() < Duration::from_secs(2), "shutdown hung on stalled handshake");
