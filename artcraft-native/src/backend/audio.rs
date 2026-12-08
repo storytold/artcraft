@@ -231,7 +231,7 @@ impl AudioPlayer {
       return Err("no audio output".to_owned());
     };
     let sink = Player::connect_new(output.mixer());
-    let source = Decoder::new(Cursor::new(bytes)).map_err(|e| e.to_string())?;
+    let source = Decoder::builder().with_byte_len(bytes.len() as u64).with_seekable(true).with_data(Cursor::new(bytes)).build().map_err(|e| e.to_string())?;
     sink.set_volume(volume);
     sink.append(source);
     if start_at > 0.0 {
