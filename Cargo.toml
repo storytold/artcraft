@@ -128,3 +128,7 @@ walkdir = "2.4.0"
 # Windows: choco install cmake strawberryperl pkgconfiglite llvm nasm
 wreq-util = "3.0.0-rc.10"
 wreq = { version = "6.0.0-rc.28", features = ["json", "query", "form", "multipart", "cookies", "ws", "stream", "gzip", "brotli", "zstd", "deflate"] }
+
+# Rodio uses the suite’s FreeBSD audio backend.
+[patch.crates-io]
+cpal = { git = "https://github.com/storytold/cpal", rev = "46a1628163deed5c3304e042897cf061df6e6ab1" }

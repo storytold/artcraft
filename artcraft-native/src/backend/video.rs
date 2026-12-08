@@ -12,14 +12,14 @@ use std::time::{Duration, Instant};
 
 use egui::{Align2, Color32, ColorImage, FontId, Rect, Sense, TextureHandle, TextureOptions, Ui, pos2, vec2};
 use log::warn;
-use rodio::{OutputStream, OutputStreamHandle, Sink, Source};
+use rodio::{DeviceSinkBuilder, MixerDeviceSink, Player, Source};
 
 use crate::theme;
 use crate::ui::icons::{self, Icon};
 
 /// Frames are scaled down to at most this width (the lightbox never shows them larger).
 const MAX_WIDTH: u32 = 1280;
-const AUDIO_RATE: u32 = 44_100;
+const AUDIO_RATE: rodio::SampleRate = rodio::nz!(44_100);
 /// Decoded frames buffered ahead of the clock (back-pressure on `ffmpeg`).
 const FRAME_QUEUE: usize = 4;
 const CONTROLS_HEIGHT: f32 = 40.0;
@@ -48,7 +48,7 @@ pub struct VideoPlayer {
   position: f64,
   muted: bool,
   error: Option<String>,
-  output: Option<(OutputStream, OutputStreamHandle)>,
+  output: Option<MixerDeviceSink>,
 }
 
 /// One run of the decoders from a start position.
@@ -59,7 +59,7 @@ struct Stream {
   next: Option<(ColorImage, f64)>,
   ended: bool,
   children: Vec<Child>,
-  sink: Option<Sink>,
+  sink: Option<Player>,
 }
 
 impl Drop for Stream {
@@ -252,15 +252,14 @@ impl VideoPlayer {
   }
 
   /// The soundtrack as PCM into rodio (silently skipped when the clip has none).
-  fn spawn_audio(&mut self, start: f64, children: &mut Vec<Child>) -> Option<Sink> {
+  fn spawn_audio(&mut self, start: f64, children: &mut Vec<Child>) -> Option<Player> {
     let mut audio = command("ffmpeg").args(["-nostdin", "-loglevel", "error", "-ss", &format!("{start:.3}"), "-i", &self.url, "-vn", "-ac", "2", "-ar", &AUDIO_RATE.to_string(), "-f", "s16le", "-"]).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
     let mut stdout = audio.stdout.take()?;
     children.push(audio);
     if self.output.is_none() {
-      self.output = OutputStream::try_default().map_err(|e| warn!("No audio output: {e}")).ok();
+      self.output = DeviceSinkBuilder::open_default_sink().map_err(|e| warn!("No audio output: {e}")).ok();
     }
-    let (_, handle) = self.output.as_ref()?;
-    let sink = Sink::try_new(handle).ok()?;
+    let sink = Player::connect_new(self.output.as_ref()?.mixer());
     let (tx, rx) = channel::<Vec<i16>>();
     std::thread::spawn(move || {
       let mut buf = vec![0u8; 8192];
@@ -296,30 +295,30 @@ struct PcmStream {
 }
 
 impl Iterator for PcmStream {
-  type Item = i16;
+  type Item = f32;
 
-  fn next(&mut self) -> Option<i16> {
+  fn next(&mut self) -> Option<f32> {
     if self.buf.is_empty() {
       match self.rx.try_recv() {
         Ok(chunk) => self.buf.extend(chunk),
-        Err(TryRecvError::Empty) => return Some(0),
+        Err(TryRecvError::Empty) => return Some(0.0),
         Err(TryRecvError::Disconnected) => return None,
       }
     }
-    self.buf.pop_front().or(Some(0))
+    Some(f32::from(self.buf.pop_front().unwrap_or(0)) / 32768.0)
   }
 }
 
 impl Source for PcmStream {
-  fn current_frame_len(&self) -> Option<usize> {
+  fn current_span_len(&self) -> Option<usize> {
     None
   }
 
-  fn channels(&self) -> u16 {
-    2
+  fn channels(&self) -> rodio::ChannelCount {
+    rodio::nz!(2)
   }
 
-  fn sample_rate(&self) -> u32 {
+  fn sample_rate(&self) -> rodio::SampleRate {
     AUDIO_RATE
   }
 

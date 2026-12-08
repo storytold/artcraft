@@ -36,7 +36,7 @@ open = "5"
 reqwest = { workspace = true, features = ["multipart"] }
 resvg = "0.45"
 rfd = { version = "0.16", default-features = false, features = ["gtk3"] }
-rodio = { version = "0.20", default-features = false, features = ["symphonia-all"] }
+rodio = { version = "0.23", default-features = false, features = ["playback", "symphonia-all"] }
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
@@ -52,3 +52,6 @@ wry = "0.55"
 
 [dev-dependencies]
 egui_kittest = "0.36"
+
+[target.'cfg(target_os = "freebsd")'.dependencies]
+cpal = { version = "=0.18.2", features = ["pulseaudio"] }

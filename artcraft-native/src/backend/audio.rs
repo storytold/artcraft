@@ -10,7 +10,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use log::warn;
-use rodio::{Decoder, OutputStream, OutputStreamHandle, Sink, Source};
+use rodio::{Decoder, DeviceSinkBuilder, MixerDeviceSink, Player, Source};
 use tokio::sync::Semaphore;
 
 /// The webapp's reference preview volume.
@@ -26,8 +26,8 @@ pub struct AudioPlayer {
   rt: tokio::runtime::Handle,
   http: reqwest::Client,
   /// Opened on first play (and kept: closing it would stop the sound).
-  output: Option<(OutputStream, OutputStreamHandle)>,
-  sink: Option<Sink>,
+  output: Option<MixerDeviceSink>,
+  sink: Option<Player>,
   /// What's playing (or loading).
   current: Option<Clip>,
   tx: Sender<Loaded>,
@@ -205,7 +205,7 @@ impl AudioPlayer {
         },
       }
     }
-    if self.sink.as_ref().is_some_and(Sink::empty) {
+    if self.sink.as_ref().is_some_and(Player::empty) {
       self.sink = None;
       self.current = None;
     }
@@ -225,12 +225,12 @@ impl AudioPlayer {
 
   fn play_bytes(&mut self, bytes: Arc<[u8]>, volume: f32, start_at: f32) -> Result<(), String> {
     if self.output.is_none() {
-      self.output = Some(OutputStream::try_default().map_err(|e| e.to_string())?);
+      self.output = Some(DeviceSinkBuilder::open_default_sink().map_err(|e| e.to_string())?);
     }
-    let Some((_, handle)) = &self.output else {
+    let Some(output) = &self.output else {
       return Err("no audio output".to_owned());
     };
-    let sink = Sink::try_new(handle).map_err(|e| e.to_string())?;
+    let sink = Player::connect_new(output.mixer());
     let source = Decoder::new(Cursor::new(bytes)).map_err(|e| e.to_string())?;
     sink.set_volume(volume);
     sink.append(source);
@@ -259,19 +259,19 @@ fn decode_waveform(bytes: Arc<[u8]>) -> Option<Waveform> {
       return None;
     },
   };
-  let (channels, rate) = (usize::from(decoder.channels().max(1)), decoder.sample_rate().max(1));
+  let (channels, rate) = (usize::from(decoder.channels().get()), decoder.sample_rate().get());
   let window = WINDOW_FRAMES * channels;
-  let (mut windows, mut loudest, mut count) = (Vec::new(), 0_u16, 0_usize);
+  let (mut windows, mut loudest, mut count) = (Vec::new(), 0.0_f32, 0_usize);
   for sample in decoder {
-    loudest = loudest.max(sample.unsigned_abs());
+    loudest = loudest.max(sample.abs());
     count += 1;
     if count % window == 0 {
-      windows.push(f32::from(loudest));
-      loudest = 0;
+      windows.push(loudest);
+      loudest = 0.0;
     }
   }
   if count % window != 0 {
-    windows.push(f32::from(loudest));
+    windows.push(loudest);
   }
   if count == 0 {
     return None;
