@@ -335,6 +335,7 @@ fn description(id: &str) -> &'static str {
     "flux_1_dev" => "Fast, but lower quality",
     "flux_1_schnell" => "Fastest image gen, but lowest quality",
     "nano_banana" | "nano_banana_2" => "Fast instructive editing",
+    "nano_banana_3" => "Image generation and editing up to 4K",
     "nano_banana_pro" => "Powerful instructive editing",
     "gpt_image_1" => "Slow, but super smart",
     "gpt_image_1p5" => "Faster, improved",

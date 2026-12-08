@@ -59,6 +59,8 @@ pub enum GenerationModel {
   NanoBanana,
   #[serde(rename = "nano_banana_2")]
   NanoBanana2,
+  #[serde(rename = "nano_banana_3")]
+  NanoBanana3,
   #[serde(rename = "nano_banana_pro")]
   NanoBananaPro,
   #[serde(rename = "seedream_4")]

@@ -21,6 +21,7 @@ export enum CommonImageModel {
   Midjourney8 = "midjourney_8",
   NanaBanana = "nano_banana",
   NanaBanana2 = "nano_banana_2",
+  NanoBanana3 = "nano_banana_3",
   NanaBananaPro = "nano_banana_pro",
   Seedream4 = "seedream_4",
   Seedream4p5 = "seedream_4p5",

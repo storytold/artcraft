@@ -47,6 +47,8 @@ pub enum CommonImageModel {
   NanoBanana,
   #[serde(rename = "nano_banana_2")]
   NanoBanana2,
+  #[serde(rename = "nano_banana_3")]
+  NanoBanana3,
   #[serde(rename = "nano_banana_pro")]
   NanoBananaPro,
   #[serde(rename = "seedream_4")]
@@ -89,6 +91,7 @@ impl CommonImageModel {
       Self::Midjourney8 => CommonModelType::Midjourney8,
       Self::NanoBanana => CommonModelType::NanoBanana,
       Self::NanoBanana2 => CommonModelType::NanoBanana2,
+      Self::NanoBanana3 => CommonModelType::NanoBanana3,
       Self::NanoBananaPro => CommonModelType::NanoBananaPro,
       Self::Seedream4 => CommonModelType::Seedream4,
       Self::Seedream4p5 => CommonModelType::Seedream4p5,
@@ -132,6 +135,7 @@ mod tests {
       assert_serialization(CommonImageModel::Midjourney8, "midjourney_8");
       assert_serialization(CommonImageModel::NanoBanana, "nano_banana");
       assert_serialization(CommonImageModel::NanoBanana2, "nano_banana_2");
+      assert_serialization(CommonImageModel::NanoBanana3, "nano_banana_3");
       assert_serialization(CommonImageModel::NanoBananaPro, "nano_banana_pro");
       assert_serialization(CommonImageModel::Seedream4, "seedream_4");
       assert_serialization(CommonImageModel::Seedream4p5, "seedream_4p5");
@@ -164,6 +168,7 @@ mod tests {
         (CommonImageModel::Midjourney8, CommonModelType::Midjourney8),
         (CommonImageModel::NanoBanana, CommonModelType::NanoBanana),
         (CommonImageModel::NanoBanana2, CommonModelType::NanoBanana2),
+        (CommonImageModel::NanoBanana3, CommonModelType::NanoBanana3),
         (CommonImageModel::NanoBananaPro, CommonModelType::NanoBananaPro),
         (CommonImageModel::Seedream4, CommonModelType::Seedream4),
         (CommonImageModel::Seedream4p5, CommonModelType::Seedream4p5),
@@ -199,7 +204,7 @@ mod tests {
     #[test]
     fn variant_count() {
       use strum::IntoEnumIterator;
-      assert_eq!(CommonImageModel::iter().len(), 27);
+      assert_eq!(CommonImageModel::iter().len(), 28);
     }
 
     #[test]

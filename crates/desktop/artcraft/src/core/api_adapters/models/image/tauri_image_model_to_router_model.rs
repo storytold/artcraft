@@ -20,6 +20,7 @@ pub fn tauri_image_model_to_router_model(model: TauriImageModel) -> Option<Route
     TauriImageModel::GptImage2p6Sunburst => Some(RouterImageModel::GptImage2p6Sunburst), // Text-to-Image
     TauriImageModel::NanoBanana => Some(RouterImageModel::NanoBanana), // Text-to-Image
     TauriImageModel::NanoBanana2 => Some(RouterImageModel::NanoBanana2), // Text-to-Image
+    TauriImageModel::NanoBanana3 => Some(RouterImageModel::NanoBanana3), // Text-to-Image
     TauriImageModel::NanoBananaPro => Some(RouterImageModel::NanoBananaPro), // Text-to-Image
     TauriImageModel::Gemini25Flash => Some(RouterImageModel::NanoBanana), // Text-to-Image
     TauriImageModel::Seedream4 => Some(RouterImageModel::Seedream4), // Text-to-Image

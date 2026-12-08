@@ -37,8 +37,8 @@ pub async fn omni_gen_list_image_models(
   args: OmniGenListImageModelsArgs<'_>,
 ) -> Result<OmniGenImageModelsResponse, StorytellerError> {
   let path = match args.provider {
-    Some(provider) => format!("{}?catalog_version=2&provider={}", OMNI_GEN_IMAGE_MODELS_PATH, provider.as_query_value()),
-    None => format!("{}?catalog_version=2", OMNI_GEN_IMAGE_MODELS_PATH),
+    Some(provider) => format!("{}?catalog_version=3&provider={}", OMNI_GEN_IMAGE_MODELS_PATH, provider.as_query_value()),
+    None => format!("{}?catalog_version=3", OMNI_GEN_IMAGE_MODELS_PATH),
   };
 
   Ok(basic_json_get_request(args.api_host, &path, args.maybe_creds).await?)

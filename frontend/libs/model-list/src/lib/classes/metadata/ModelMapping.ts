@@ -144,6 +144,7 @@ export const getModelDisplayName = (
     gemini_25_flash: "Nano Banana",
     nano_banana: "Nano Banana",
     nano_banana_2: "Nano Banana 2",
+    nano_banana_3: "Nano Banana 3",
     nano_banana_pro: "Nano Banana Pro",
 
     // Recraft

@@ -296,6 +296,7 @@ export function CostBreakdownModal({ activeTabId }: CostBreakdownModalProps) {
     "gpt_image_2p6_sunburst",
     "nano_banana",
     "nano_banana_2",
+    "nano_banana_3",
     "nano_banana_pro",
     "seedream_4",
     "seedream_4p5",

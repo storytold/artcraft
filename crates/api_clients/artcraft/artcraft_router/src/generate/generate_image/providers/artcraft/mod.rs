@@ -16,6 +16,7 @@ pub mod midjourney_7_niji;
 pub mod midjourney_8;
 pub mod nano_banana;
 pub mod nano_banana_2;
+pub mod nano_banana_3;
 pub mod nano_banana_pro;
 pub mod qwen_edit_2511_angles;
 pub(crate) mod request_common;

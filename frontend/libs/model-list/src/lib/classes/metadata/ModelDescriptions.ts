@@ -18,6 +18,7 @@ const MODEL_DESCRIPTIONS: Record<string, string> = {
   midjourney_8: "Midjourney's latest flagship model",
   nano_banana: "Fast, versatile editing and generation",
   nano_banana_2: "Pro quality at Flash speed",
+  nano_banana_3: "Image generation and editing up to 4K",
   nano_banana_pro: "Google's flagship image model",
   seedream_4: "High-fidelity photorealistic generation",
   seedream_4p5: "ByteDance's next-gen 4K model",

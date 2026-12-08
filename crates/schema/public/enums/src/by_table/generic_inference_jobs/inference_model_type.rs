@@ -131,6 +131,8 @@ pub enum InferenceModelType {
   NanoBanana,
   #[serde(rename = "nano_banana_2")]
   NanoBanana2,
+  #[serde(rename = "nano_banana_3")]
+  NanoBanana3,
   #[serde(rename = "nano_banana_pro")]
   NanoBananaPro,
   #[serde(rename = "seedream_4")]
@@ -381,6 +383,7 @@ impl InferenceModelType {
       Self::Gemini25Flash => "gemini_25_flash",
       Self::NanoBanana => "nano_banana",
       Self::NanoBanana2 => "nano_banana_2",
+      Self::NanoBanana3 => "nano_banana_3",
       Self::NanoBananaPro => "nano_banana_pro",
       Self::Seedream4 => "seedream_4",
       Self::Seedream4p5 => "seedream_4p5",
@@ -528,6 +531,7 @@ impl InferenceModelType {
       "gemini_25_flash" => Ok(Self::Gemini25Flash),
       "nano_banana" => Ok(Self::NanoBanana),
       "nano_banana_2" => Ok(Self::NanoBanana2),
+      "nano_banana_3" => Ok(Self::NanoBanana3),
       "nano_banana_pro" => Ok(Self::NanoBananaPro),
       "seedream_4" => Ok(Self::Seedream4),
       "seedream_4p5" => Ok(Self::Seedream4p5),
@@ -679,6 +683,7 @@ impl InferenceModelType {
       Self::Gemini25Flash,
       Self::NanoBanana,
       Self::NanoBanana2,
+      Self::NanoBanana3,
       Self::NanoBananaPro,
       Self::Seedream4,
       Self::Seedream4p5,
@@ -813,6 +818,7 @@ impl InferenceModelType {
       CommonModelType::Gemini25Flash => Self::Gemini25Flash,
       CommonModelType::NanoBanana => Self::NanoBanana,
       CommonModelType::NanoBanana2 => Self::NanoBanana2,
+      CommonModelType::NanoBanana3 => Self::NanoBanana3,
       CommonModelType::NanoBananaPro => Self::NanoBananaPro,
       CommonModelType::Seedream4 => Self::Seedream4,
       CommonModelType::Seedream4p5 => Self::Seedream4p5,
@@ -970,6 +976,7 @@ mod tests {
       assert_serialization(InferenceModelType::Gemini25Flash, "gemini_25_flash");
       assert_serialization(InferenceModelType::NanoBanana, "nano_banana");
       assert_serialization(InferenceModelType::NanoBanana2, "nano_banana_2");
+      assert_serialization(InferenceModelType::NanoBanana3, "nano_banana_3");
       assert_serialization(InferenceModelType::NanoBananaPro, "nano_banana_pro");
       assert_serialization(InferenceModelType::Seedream4, "seedream_4");
       assert_serialization(InferenceModelType::Seedream4p5, "seedream_4p5");
@@ -1112,6 +1119,7 @@ mod tests {
       assert_eq!(InferenceModelType::Gemini25Flash.to_str(), "gemini_25_flash");
       assert_eq!(InferenceModelType::NanoBanana.to_str(), "nano_banana");
       assert_eq!(InferenceModelType::NanoBanana2.to_str(), "nano_banana_2");
+      assert_eq!(InferenceModelType::NanoBanana3.to_str(), "nano_banana_3");
       assert_eq!(InferenceModelType::NanoBananaPro.to_str(), "nano_banana_pro");
       assert_eq!(InferenceModelType::Seedream4.to_str(), "seedream_4");
       assert_eq!(InferenceModelType::Seedream4p5.to_str(), "seedream_4p5");
@@ -1256,6 +1264,7 @@ mod tests {
       assert_eq!(InferenceModelType::from_str("gemini_25_flash").unwrap(), InferenceModelType::Gemini25Flash);
       assert_eq!(InferenceModelType::from_str("nano_banana").unwrap(), InferenceModelType::NanoBanana);
       assert_eq!(InferenceModelType::from_str("nano_banana_2").unwrap(), InferenceModelType::NanoBanana2);
+      assert_eq!(InferenceModelType::from_str("nano_banana_3").unwrap(), InferenceModelType::NanoBanana3);
       assert_eq!(InferenceModelType::from_str("nano_banana_pro").unwrap(), InferenceModelType::NanoBananaPro);
       assert_eq!(InferenceModelType::from_str("seedream_4").unwrap(), InferenceModelType::Seedream4);
       assert_eq!(InferenceModelType::from_str("seedream_4p5").unwrap(), InferenceModelType::Seedream4p5);

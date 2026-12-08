@@ -20,6 +20,7 @@ pub fn tauri_image_model_to_generation_model(model: TauriImageModel) -> Generati
     TauriImageModel::Gemini25Flash => GenerationModel::NanoBanana,
     TauriImageModel::NanoBanana => GenerationModel::NanoBanana,
     TauriImageModel::NanoBanana2 => GenerationModel::NanoBanana2,
+    TauriImageModel::NanoBanana3 => GenerationModel::NanoBanana3,
     TauriImageModel::NanoBananaPro => GenerationModel::NanoBananaPro,
     TauriImageModel::Seedream4 => GenerationModel::Seedream4,
     TauriImageModel::Seedream4p5 => GenerationModel::Seedream4p5,

@@ -20,6 +20,7 @@ pub fn tauri_image_model_to_enums_model(model: TauriImageModel) -> Option<Common
     TauriImageModel::GptImage2p6Sunburst => Some(CommonImageModel::GptImage2p6Sunburst),
     TauriImageModel::NanoBanana => Some(CommonImageModel::NanoBanana),
     TauriImageModel::NanoBanana2 => Some(CommonImageModel::NanoBanana2),
+    TauriImageModel::NanoBanana3 => Some(CommonImageModel::NanoBanana3),
     TauriImageModel::NanoBananaPro => Some(CommonImageModel::NanoBananaPro),
     TauriImageModel::Gemini25Flash => Some(CommonImageModel::NanoBanana),
     TauriImageModel::Seedream4 => Some(CommonImageModel::Seedream4),

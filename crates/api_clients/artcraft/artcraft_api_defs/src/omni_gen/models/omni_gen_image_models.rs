@@ -12,7 +12,7 @@ use utoipa::{IntoParams, ToSchema};
 pub struct OmniGenImageModelsQuery {
   /// Which provider's models to list. Defaults to "artcraft" if absent.
   pub provider: Option<OmniGenImageModelsProvider>,
-  /// Version 2 exposes models supported by the updated Studio clients.
+  /// Version 2 exposes the expanded Studio catalog. Version 3 adds Nano Banana 3 when enabled.
   pub catalog_version: Option<u16>,
 }
 

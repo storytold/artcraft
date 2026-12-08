@@ -57,6 +57,7 @@ fn image_model_to_common_model_type(model: RouterImageModel) -> Option<CommonMod
     RouterImageModel::GptImage2p6Sunburst => Some(CommonModelType::GptImage2p6Sunburst),
     RouterImageModel::NanoBanana => Some(CommonModelType::NanoBanana),
     RouterImageModel::NanoBanana2 => Some(CommonModelType::NanoBanana2),
+    RouterImageModel::NanoBanana3 => Some(CommonModelType::NanoBanana3),
     RouterImageModel::NanoBananaPro => Some(CommonModelType::NanoBananaPro),
     RouterImageModel::Seedream4 => Some(CommonModelType::Seedream4),
     RouterImageModel::Seedream4p5 => Some(CommonModelType::Seedream4p5),

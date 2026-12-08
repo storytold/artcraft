@@ -478,8 +478,8 @@ export class OmniGenApi extends ApiManager {
     provider?: string,
   ): Promise<OmniGenImageModelsResponse> {
     const query = provider
-      ? { provider, catalog_version: "2" }
-      : { catalog_version: "2" };
+      ? { provider, catalog_version: "3" }
+      : { catalog_version: "3" };
     return this.get<OmniGenImageModelsResponse>({
       endpoint: `${this.getApiSchemeAndHost()}/v1/omni_gen/models/image`,
       query,
