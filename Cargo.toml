@@ -131,4 +131,4 @@ wreq = { version = "6.0.0-rc.28", features = ["json", "query", "form", "multipar
 
 # Rodio uses the suite’s FreeBSD audio backend.
 [patch.crates-io]
-cpal = { git = "https://github.com/storytold/cpal", rev = "6c962b1fca2f916760a5aa77166f766f0d969fb5" }
+cpal = { git = "https://github.com/storytold/cpal", rev = "ec472292dccc9969d9dfe407adc605b5e61f1e04" }
