@@ -9,7 +9,6 @@ use crate::api::image_list_ref::ImageListRef;
 use crate::api::image_ref::ImageRef;
 use crate::api::router_aspect_ratio::RouterAspectRatio;
 use crate::api::router_resolution::RouterResolution;
-use crate::api::router_video_output_format::RouterVideoOutputFormat;
 use crate::api::video_list_ref::VideoListRef;
 use crate::client::router_artcraft_client::RouterArtcraftClient;
 use crate::errors::artcraft_router_error::ArtcraftRouterError;
@@ -109,9 +108,6 @@ impl HappyWanSettings {
     }
     if has_references(builder) {
       return Err(invalid("HappyWan accepts text and keyframes in this integration"));
-    }
-    if matches!(builder.maybe_output_format, Some(RouterVideoOutputFormat::Mov)) {
-      return Err(invalid("HappyWan currently supports MP4 output"));
     }
     if let Some(prompt) = &builder.prompt {
       if prompt.chars().take(MAX_PROMPT_CHARS + 1).count() > MAX_PROMPT_CHARS {
