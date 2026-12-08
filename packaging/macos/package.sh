@@ -75,7 +75,8 @@ export MACOSX_DEPLOYMENT_TARGET=11.0
 IDENTITY="${MACOS_SIGN_IDENTITY:--}"
 mkdir -p "$CARGO_TARGET_DIR"
 WORK="$(mktemp -d "$CARGO_TARGET_DIR/macos-package-$ARCH.XXXXXX")"
-trap 'rm -rf "$WORK"' EXIT
+# Set KEEP_WORK=1 to preserve the assembled app directory for debugging on exit.
+trap 'if [ "${KEEP_WORK:-0}" = 1 ]; then echo "keeping work dir: $WORK" >&2; else rm -rf "$WORK"; fi' EXIT
 APP="$WORK/ArtCraft.app"
 # Use the artcraft-native slug deliberately while the Tauri app (artcraft) and native app coexist.
 DMG="$DIST/artcraft-native-$VERSION-macos-$ARCH.dmg"
