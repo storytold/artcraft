@@ -59,6 +59,7 @@ use crate::generate::generate_mesh::providers::fal::meshy_v6::cost::{
 use crate::generate::generate_mesh::providers::fal::meshy_v6::request::{
   FalMeshyV6ImageRequestState, FalMeshyV6TextRequestState,
 };
+use crate::generate::generate_mesh::providers::fal::meshy_v7p1::FalMeshyV7p1RequestState;
 use crate::generate::generate_mesh::providers::fal::rodin_2p5_fast::cost::{
   FalRodin2p5FastImageCostState, FalRodin2p5FastTextCostState,
 };
@@ -101,6 +102,7 @@ pub enum MeshGenerationRequest {
   FalTripo3dH3p1Multiview(FalTripo3dH3p1MultiviewRequestState),
   FalMeshyV6Text(FalMeshyV6TextRequestState),
   FalMeshyV6Image(FalMeshyV6ImageRequestState),
+  FalMeshyV7p1(FalMeshyV7p1RequestState),
   FalRodin2p5FastText(FalRodin2p5FastTextRequestState),
   FalRodin2p5FastImage(FalRodin2p5FastImageRequestState),
 }
@@ -136,6 +138,7 @@ impl MeshGenerationRequest {
       | Self::FalTripo3dH3p1Multiview(_)
       | Self::FalMeshyV6Text(_)
       | Self::FalMeshyV6Image(_)
+      | Self::FalMeshyV7p1(_)
       | Self::FalRodin2p5FastText(_)
       | Self::FalRodin2p5FastImage(_) => RouterProvider::Fal,
     }
@@ -171,6 +174,7 @@ impl MeshGenerationRequest {
       Self::FalTripo3dH3p1Multiview(request) => Ok(FalTripo3dH3p1MultiviewCostState::from_request(request).estimate_cost()),
       Self::FalMeshyV6Text(request) => Ok(FalMeshyV6TextCostState::from_request(request).estimate_cost()),
       Self::FalMeshyV6Image(request) => Ok(FalMeshyV6ImageCostState::from_request(request).estimate_cost()),
+      Self::FalMeshyV7p1(request) => Ok(request.estimate_cost()),
       Self::FalRodin2p5FastText(request) => Ok(FalRodin2p5FastTextCostState::from_request(request).estimate_cost()),
       Self::FalRodin2p5FastImage(request) => Ok(FalRodin2p5FastImageCostState::from_request(request).estimate_cost()),
     }
@@ -207,6 +211,7 @@ impl MeshGenerationRequest {
       Self::FalTripo3dH3p1Multiview(request) => request.send(client.get_fal_client_ref()?).await,
       Self::FalMeshyV6Text(request) => request.send(client.get_fal_client_ref()?).await,
       Self::FalMeshyV6Image(request) => request.send(client.get_fal_client_ref()?).await,
+      Self::FalMeshyV7p1(request) => request.send(client.get_fal_client_ref()?).await,
       Self::FalRodin2p5FastText(request) => request.send(client.get_fal_client_ref()?).await,
       Self::FalRodin2p5FastImage(request) => request.send(client.get_fal_client_ref()?).await,
     }

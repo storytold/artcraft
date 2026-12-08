@@ -46,6 +46,10 @@ pub enum RouterMeshModel {
   #[serde(rename = "meshy_v6")]
   MeshyV6,
 
+  /// Meshy 7.1: text or single-image input through fal.
+  #[serde(rename = "meshy_v7p1", alias = "meshy")]
+  MeshyV7p1,
+
   /// Hyper3D Rodin v2.5 Fast: text or image(s) input.
   #[serde(rename = "rodin_2p5_fast")]
   Rodin2p5Fast,
@@ -69,6 +73,7 @@ mod tests {
     assert_serde_round_trip(RouterMeshModel::Hunyuan3d3p1SmartTopology, "hunyuan_3d_3p1_topology");
     assert_serde_round_trip(RouterMeshModel::Tripo3dH3p1, "tripo3d_h3p1");
     assert_serde_round_trip(RouterMeshModel::MeshyV6, "meshy_v6");
+    assert_serde_round_trip(RouterMeshModel::MeshyV7p1, "meshy_v7p1");
     assert_serde_round_trip(RouterMeshModel::Rodin2p5Fast, "rodin_2p5_fast");
   }
 
@@ -87,6 +92,7 @@ mod tests {
       (RouterMeshModel::Hunyuan3d3p1SmartTopology, CommonMeshModel::Hunyuan3d3p1SmartTopology),
       (RouterMeshModel::Tripo3dH3p1, CommonMeshModel::Tripo3dH3p1),
       (RouterMeshModel::MeshyV6, CommonMeshModel::MeshyV6),
+      (RouterMeshModel::MeshyV7p1, CommonMeshModel::MeshyV7p1),
       (RouterMeshModel::Rodin2p5Fast, CommonMeshModel::Rodin2p5Fast),
     ];
     for (router_model, expected_common) in cases {

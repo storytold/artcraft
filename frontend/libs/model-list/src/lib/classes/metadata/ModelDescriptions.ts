@@ -58,6 +58,7 @@ const MODEL_DESCRIPTIONS: Record<string, string> = {
   hunyuan_3d_3p1_pro: "Hunyuan's flagship 3D quality",
   tripo3d_h3p1: "Fast, clean 3D meshes",
   meshy_v6: "Production-ready 3D assets",
+  meshy_v7p1: "3D meshes from a prompt or one image",
   // ── World / splat models ──
   marble_1p0: "Explorable 3D worlds",
   marble_1p0_draft: "Quick draft world generation",
