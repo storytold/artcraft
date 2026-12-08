@@ -1768,7 +1768,7 @@ dependencies = [
 [[package]]
 name = "cpal"
 version = "0.18.2"
-source = "git+https://github.com/storytold/cpal?rev=ec472292dccc9969d9dfe407adc605b5e61f1e04#ec472292dccc9969d9dfe407adc605b5e61f1e04"
+source = "git+https://github.com/storytold/cpal?rev=a75dc0d8110096ce65e925647a25bf90e7943047#a75dc0d8110096ce65e925647a25bf90e7943047"
 dependencies = [
  "alsa",
  "block2 0.6.2",
