@@ -198,6 +198,9 @@ pub enum InferenceModelType {
   Kling3p0Pro,
   #[serde(rename = "kling_4p0")]
   Kling4p0,
+
+  #[serde(rename = "happy_wan_1p0")]
+  HappyWan1p0,
   #[serde(rename = "happy_horse_1p0")]
   HappyHorse1p0,
 
@@ -411,6 +414,7 @@ impl InferenceModelType {
       Self::Kling3p0Standard => "kling_3p0_standard",
       Self::Kling3p0Pro => "kling_3p0_pro",
       Self::Kling4p0 => "kling_4p0",
+      Self::HappyWan1p0 => "happy_wan_1p0",
       Self::HappyHorse1p0 => "happy_horse_1p0",
       Self::Wan3p0 => "wan_3p0",
       Self::Wan3p0Prime => "wan_3p0_prime",
@@ -557,6 +561,7 @@ impl InferenceModelType {
       "kling_3p0_standard" => Ok(Self::Kling3p0Standard),
       "kling_3p0_pro" => Ok(Self::Kling3p0Pro),
       "kling_4p0" => Ok(Self::Kling4p0),
+      "happy_wan_1p0" => Ok(Self::HappyWan1p0),
       "happy_horse_1p0" => Ok(Self::HappyHorse1p0),
       "wan_3p0" => Ok(Self::Wan3p0),
       "wan_3p0_prime" => Ok(Self::Wan3p0Prime),
@@ -707,6 +712,7 @@ impl InferenceModelType {
       Self::Kling3p0Standard,
       Self::Kling3p0Pro,
       Self::Kling4p0,
+      Self::HappyWan1p0,
       Self::HappyHorse1p0,
       Self::Wan3p0,
       Self::Wan3p0Prime,
@@ -840,6 +846,7 @@ impl InferenceModelType {
       CommonModelType::Kling3p0Standard => Self::Kling3p0Standard,
       CommonModelType::Kling3p0Pro => Self::Kling3p0Pro,
       CommonModelType::Kling4p0 => Self::Kling4p0,
+      CommonModelType::HappyWan1p0 => Self::HappyWan1p0,
       CommonModelType::HappyHorse1p0 => Self::HappyHorse1p0,
       CommonModelType::Wan3p0 => Self::Wan3p0,
       CommonModelType::Wan3p0Prime => Self::Wan3p0Prime,

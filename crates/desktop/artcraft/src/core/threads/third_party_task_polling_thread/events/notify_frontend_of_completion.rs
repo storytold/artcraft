@@ -329,6 +329,7 @@ fn task_model_type_to_generation_model(model: TaskModelType) -> Option<Generatio
     TaskModelType::Kling3p0Standard => Some(GenerationModel::Kling3p0Standard),
     TaskModelType::Kling3p0Pro => Some(GenerationModel::Kling3p0Pro),
     TaskModelType::Kling4p0 => Some(GenerationModel::Kling4p0),
+    TaskModelType::HappyWan1p0 => Some(GenerationModel::HappyWan1p0),
     TaskModelType::HappyHorse1p0 => Some(GenerationModel::HappyHorse1p0),
     TaskModelType::Seedance10Lite => Some(GenerationModel::Seedance10Lite),
     TaskModelType::Seedance1p5Pro => Some(GenerationModel::Seedance1p5Pro),

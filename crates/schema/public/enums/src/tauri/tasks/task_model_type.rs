@@ -97,6 +97,9 @@ pub enum TaskModelType {
   Kling3p0Pro,
   #[serde(rename = "kling_4p0")]
   Kling4p0,
+
+  #[serde(rename = "happy_wan_1p0")]
+  HappyWan1p0,
   #[serde(rename = "happy_horse_1p0")]
   HappyHorse1p0,
   #[serde(rename = "seedance_1.0_lite")]
@@ -194,6 +197,7 @@ impl TaskModelType {
       Self::Kling3p0Standard => "kling_3p0_standard",
       Self::Kling3p0Pro => "kling_3p0_pro",
       Self::Kling4p0 => "kling_4p0",
+      Self::HappyWan1p0 => "happy_wan_1p0",
       Self::HappyHorse1p0 => "happy_horse_1p0",
       Self::Seedance10Lite => "seedance_1.0_lite",
       Self::Seedance1p5Pro => "seedance_1p5_pro",
@@ -260,6 +264,7 @@ impl TaskModelType {
       "kling_3p0_standard" => Ok(Self::Kling3p0Standard),
       "kling_3p0_pro" => Ok(Self::Kling3p0Pro),
       "kling_4p0" => Ok(Self::Kling4p0),
+      "happy_wan_1p0" => Ok(Self::HappyWan1p0),
       "happy_horse_1p0" => Ok(Self::HappyHorse1p0),
       "seedance_1.0_lite" => Ok(Self::Seedance10Lite),
       "seedance_1p5_pro" => Ok(Self::Seedance1p5Pro),
@@ -329,6 +334,7 @@ impl TaskModelType {
       Self::Kling3p0Standard,
       Self::Kling3p0Pro,
       Self::Kling4p0,
+      Self::HappyWan1p0,
       Self::HappyHorse1p0,
       Self::Seedance10Lite,
       Self::Seedance1p5Pro,
@@ -404,6 +410,7 @@ mod tests {
       assert_serialization(TaskModelType::Kling3p0Standard, "kling_3p0_standard");
       assert_serialization(TaskModelType::Kling3p0Pro, "kling_3p0_pro");
       assert_serialization(TaskModelType::Kling4p0, "kling_4p0");
+      assert_serialization(TaskModelType::HappyWan1p0, "happy_wan_1p0");
       assert_serialization(TaskModelType::HappyHorse1p0, "happy_horse_1p0");
       assert_serialization(TaskModelType::Seedance10Lite, "seedance_1.0_lite");
       assert_serialization(TaskModelType::Seedance1p5Pro, "seedance_1p5_pro");
@@ -603,6 +610,7 @@ mod tests {
       assert_eq!(variants.pop_first(), Some(TaskModelType::Kling3p0Standard));
       assert_eq!(variants.pop_first(), Some(TaskModelType::Kling3p0Pro));
       assert_eq!(variants.pop_first(), Some(TaskModelType::Kling4p0));
+      assert_eq!(variants.pop_first(), Some(TaskModelType::HappyWan1p0));
       assert_eq!(variants.pop_first(), Some(TaskModelType::HappyHorse1p0));
       assert_eq!(variants.pop_first(), Some(TaskModelType::Seedance10Lite));
       assert_eq!(variants.pop_first(), Some(TaskModelType::Seedance1p5Pro));

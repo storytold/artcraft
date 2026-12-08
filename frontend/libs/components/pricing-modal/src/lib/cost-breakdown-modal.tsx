@@ -304,6 +304,7 @@ export function CostBreakdownModal({ activeTabId }: CostBreakdownModalProps) {
     "kling_3p0_standard",
     "kling_3p0_pro",
     "kling_4p0",
+    "happy_wan_1p0",
     "seedance_1p5_pro",
     "seedance_2p0",
     "marble_0p1_mini",

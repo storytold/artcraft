@@ -348,6 +348,7 @@ fn description(id: &str) -> &'static str {
     "grok_video" | "grok_imagine_video" => "Fastest video model",
     "sora_2" => "Smart video model",
     "kling_4p0" => "Up to 30 seconds in 4K",
+    "happy_wan_1p0" => "Up to 45 seconds with synchronized audio",
     "veo_3" => "Slow, high-quality model",
     "suno_music" => "Full songs from a text prompt",
     "suno_remix" => "Remix an existing track",

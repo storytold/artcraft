@@ -108,6 +108,7 @@ impl TaskEnqueueSuccess{
       Some(GenerationModel::Kling3p0Standard) => Some(TaskModelType::Kling3p0Standard),
       Some(GenerationModel::Kling3p0Pro) => Some(TaskModelType::Kling3p0Pro),
       Some(GenerationModel::Kling4p0) => Some(TaskModelType::Kling4p0),
+      Some(GenerationModel::HappyWan1p0) => Some(TaskModelType::HappyWan1p0),
       Some(GenerationModel::HappyHorse1p0) => Some(TaskModelType::HappyHorse1p0),
       Some(GenerationModel::Seedance10Lite) => Some(TaskModelType::Seedance10Lite),
       Some(GenerationModel::Seedance1p5Pro) => Some(TaskModelType::Seedance1p5Pro),

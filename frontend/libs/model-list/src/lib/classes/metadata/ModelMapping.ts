@@ -111,6 +111,7 @@ export const getModelDisplayName = (
 
     // Happy Horse (Alibaba wanvideo)
     happy_horse_1p0: "Happy Horse 1.0",
+    happy_wan_1p0: "HappyWan 1.0",
 
     // MiniMax (Hailuo)
     minimax_h3: "MiniMax H3",
