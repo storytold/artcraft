@@ -17,7 +17,7 @@ use crate::generate::generate_image::providers::artcraft::build_common::build_ar
 use crate::generate::generate_image::providers::artcraft::request_common::send_artcraft_omni_image_request;
 
 pub const MAX_REFERENCE_IMAGES: usize = 14;
-const NANO_BANANA_3_GROSS_MARGIN_PERCENT: u64 = 5;
+const NANO_BANANA_3_RETAIL_PERCENT: u64 = 105;
 
 #[derive(Clone, Debug)]
 pub struct ArtcraftReplicateNanoBananaRequest {
@@ -108,10 +108,11 @@ impl ReplicateNanoBananaSettings {
   }
 
   pub fn retail_credits(&self) -> u64 {
-    match self.model {
-      RouterImageModel::NanoBanana3 => self.supplier_hundredths_of_cent.div_ceil(100 - NANO_BANANA_3_GROSS_MARGIN_PERCENT),
-      _ => (self.supplier_hundredths_of_cent * 115).div_ceil(10_000),
-    }
+    let retail_percent = match self.model {
+      RouterImageModel::NanoBanana3 => NANO_BANANA_3_RETAIL_PERCENT,
+      _ => 115,
+    };
+    (self.supplier_hundredths_of_cent * retail_percent).div_ceil(10_000)
   }
 }
 
