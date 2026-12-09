@@ -56,6 +56,8 @@ fn video_model_to_common_model_type(model: RouterVideoModel) -> Option<CommonMod
     RouterVideoModel::Kling2p6Pro => Some(CommonModelType::Kling2p6Pro),
     RouterVideoModel::Kling3p0Standard => Some(CommonModelType::Kling3p0Standard),
     RouterVideoModel::Kling3p0Pro => Some(CommonModelType::Kling3p0Pro),
+    RouterVideoModel::Kling4p0 => Some(CommonModelType::Kling4p0),
+    RouterVideoModel::HappyWan1p0 => Some(CommonModelType::HappyWan1p0),
     RouterVideoModel::Seedance10Lite => Some(CommonModelType::Seedance10Lite),
     RouterVideoModel::Seedance1p5Pro => Some(CommonModelType::Seedance1p5Pro),
     RouterVideoModel::Seedance2p0 => Some(CommonModelType::Seedance2p0),

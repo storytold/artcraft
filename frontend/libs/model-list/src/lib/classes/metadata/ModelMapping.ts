@@ -66,6 +66,8 @@ export const getModelDisplayName = (
     gpt_image_2: "GPT Image 2",
     gpt_image_2p5_flare: "GPT Image 2.5 Flare",
     gpt_image_2p5_sunburst: "GPT Image 2.5 Sunburst",
+    gpt_image_2p6_flare: "GPT Image 2.6 Flare",
+    gpt_image_2p6_sunburst: "GPT Image 2.6 Sunburst",
     sora_2: "Sora 2",
     sora_2_pro: "Sora 2 Pro",
 
@@ -77,6 +79,7 @@ export const getModelDisplayName = (
     kling_2p6_pro: "Kling 2.6 Pro",
     kling_3p0_standard: "Kling 3.0 Standard",
     kling_3p0_pro: "Kling 3.0 Pro",
+    kling_4p0: "Kling 4.0",
     // Kling — dot-normalized aliases (backend sends e.g. "kling_1.6_pro", normalizeModelKey converts . → _)
     kling_1_6_pro: "Kling 1.6 Pro",
     kling_2_1_pro: "Kling 2.1 Pro",
@@ -108,6 +111,7 @@ export const getModelDisplayName = (
 
     // Happy Horse (Alibaba wanvideo)
     happy_horse_1p0: "Happy Horse 1.0",
+    happy_wan_1p0: "HappyWan 1.0 (Wan 4.0)",
 
     // MiniMax (Hailuo)
     minimax_h3: "MiniMax H3",
@@ -118,6 +122,7 @@ export const getModelDisplayName = (
     seedream_5_lite: "Seedream 5 Lite",
     seedream_5p0_pro: "Seedream 5.0 Pro",
     seedream_5p0_pro_u: "Seedream 5.0 Pro Ultra",
+    seedream_5p5: "Seedream 5.5",
     seededit_3: "SeedEdit 3",
 
     // Audio — Suno
@@ -139,6 +144,8 @@ export const getModelDisplayName = (
     gemini_25_flash: "Nano Banana",
     nano_banana: "Nano Banana",
     nano_banana_2: "Nano Banana 2",
+    nano_banana_2p1: "Nano Banana 2.1",
+    nano_banana_3: "Nano Banana 3",
     nano_banana_pro: "Nano Banana Pro",
 
     // Recraft

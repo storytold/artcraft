@@ -193,16 +193,21 @@ pub enum ListImageModelsImageModel {
   GrokImagineImage,
   GptImage2p5Flare,
   GptImage2p5Sunburst,
+  GptImage2p6Flare,
+  GptImage2p6Sunburst,
   GrokImagineImageQuality,
   Midjourney7,
   Midjourney7Niji,
   Midjourney8,
   NanoBanana,
   NanoBanana2,
+  NanoBanana2p1,
+  NanoBanana3,
   NanoBananaPro,
   Seedream4,
   Seedream4p5,
   Seedream5Lite,
+  Seedream5p5,
   QwenEdit2511Angles,
   Flux2LoraAngles,
   Unknown(String),
@@ -220,6 +225,8 @@ impl From<ApiClientImageModel> for ListImageModelsImageModel {
       ApiClientImageModel::GptImage2 => Self::GptImage2,
       ApiClientImageModel::GptImage2p5Flare => Self::GptImage2p5Flare,
       ApiClientImageModel::GptImage2p5Sunburst => Self::GptImage2p5Sunburst,
+      ApiClientImageModel::GptImage2p6Flare => Self::GptImage2p6Flare,
+      ApiClientImageModel::GptImage2p6Sunburst => Self::GptImage2p6Sunburst,
       ApiClientImageModel::GrokImagineImage => Self::GrokImagineImage,
       ApiClientImageModel::GrokImagineImageQuality => Self::GrokImagineImageQuality,
       ApiClientImageModel::Midjourney7 => Self::Midjourney7,
@@ -227,10 +234,13 @@ impl From<ApiClientImageModel> for ListImageModelsImageModel {
       ApiClientImageModel::Midjourney8 => Self::Midjourney8,
       ApiClientImageModel::NanoBanana => Self::NanoBanana,
       ApiClientImageModel::NanoBanana2 => Self::NanoBanana2,
+      ApiClientImageModel::NanoBanana2p1 => Self::NanoBanana2p1,
+      ApiClientImageModel::NanoBanana3 => Self::NanoBanana3,
       ApiClientImageModel::NanoBananaPro => Self::NanoBananaPro,
       ApiClientImageModel::Seedream4 => Self::Seedream4,
       ApiClientImageModel::Seedream4p5 => Self::Seedream4p5,
       ApiClientImageModel::Seedream5Lite => Self::Seedream5Lite,
+      ApiClientImageModel::Seedream5p5 => Self::Seedream5p5,
       ApiClientImageModel::QwenEdit2511Angles => Self::QwenEdit2511Angles,
       ApiClientImageModel::Flux2LoraAngles => Self::Flux2LoraAngles,
       ApiClientImageModel::Unknown(other) => Self::Unknown(other),
@@ -250,6 +260,8 @@ impl From<ListImageModelsImageModel> for String {
       ListImageModelsImageModel::GptImage2 => "gpt_image_2".to_string(),
       ListImageModelsImageModel::GptImage2p5Flare => "gpt_image_2p5_flare".to_string(),
       ListImageModelsImageModel::GptImage2p5Sunburst => "gpt_image_2p5_sunburst".to_string(),
+      ListImageModelsImageModel::GptImage2p6Flare => "gpt_image_2p6_flare".to_string(),
+      ListImageModelsImageModel::GptImage2p6Sunburst => "gpt_image_2p6_sunburst".to_string(),
       ListImageModelsImageModel::GrokImagineImage => "grok_imagine_image".to_string(),
       ListImageModelsImageModel::GrokImagineImageQuality => "grok_imagine_image_q".to_string(),
       ListImageModelsImageModel::Midjourney7 => "midjourney_7".to_string(),
@@ -257,10 +269,13 @@ impl From<ListImageModelsImageModel> for String {
       ListImageModelsImageModel::Midjourney8 => "midjourney_8".to_string(),
       ListImageModelsImageModel::NanoBanana => "nano_banana".to_string(),
       ListImageModelsImageModel::NanoBanana2 => "nano_banana_2".to_string(),
+      ListImageModelsImageModel::NanoBanana2p1 => "nano_banana_2p1".to_string(),
+      ListImageModelsImageModel::NanoBanana3 => "nano_banana_3".to_string(),
       ListImageModelsImageModel::NanoBananaPro => "nano_banana_pro".to_string(),
       ListImageModelsImageModel::Seedream4 => "seedream_4".to_string(),
       ListImageModelsImageModel::Seedream4p5 => "seedream_4p5".to_string(),
       ListImageModelsImageModel::Seedream5Lite => "seedream_5_lite".to_string(),
+      ListImageModelsImageModel::Seedream5p5 => "seedream_5p5".to_string(),
       ListImageModelsImageModel::QwenEdit2511Angles => "qwen_edit_2511_angles".to_string(),
       ListImageModelsImageModel::Flux2LoraAngles => "flux_2_lora_angles".to_string(),
       ListImageModelsImageModel::Unknown(other) => other,
@@ -495,6 +510,8 @@ pub struct ListImageModelsModelDetails {
   #[serde(skip_serializing_if = "Option::is_none")]
   pub image_refs_supported: Option<bool>,
   #[serde(skip_serializing_if = "Option::is_none")]
+  pub image_edit_supported: Option<bool>,
+  #[serde(skip_serializing_if = "Option::is_none")]
   pub image_refs_max: Option<u16>,
   #[serde(skip_serializing_if = "Option::is_none")]
   pub has_fixed_editing_aspect_ratio: Option<bool>,
@@ -535,6 +552,7 @@ impl From<OmniGenImageModelDetails> for ListImageModelsModelDetails {
       negative_text_prompt_supported: v.negative_text_prompt_supported,
       negative_text_prompt_max_length: v.negative_text_prompt_max_length,
       image_refs_supported: v.image_refs_supported,
+      image_edit_supported: v.image_edit_supported,
       image_refs_max: v.image_refs_max,
       has_fixed_editing_aspect_ratio: v.has_fixed_editing_aspect_ratio,
       aspect_ratio_options: v.aspect_ratio_options.map(|items| items.into_iter().map(Into::into).collect()),
@@ -559,8 +577,10 @@ mod catalog_parity_tests {
   use serde_json::json;
 
   #[test]
-  fn gpt_image_2p5_quality_tiers_survive_the_desktop_listing_boundary() {
-    for model in ["gpt_image_2p5_flare", "gpt_image_2p5_sunburst"] {
+  fn gpt_image_quality_tiers_survive_the_desktop_listing_boundary() {
+    for model in [
+      "gpt_image_2p5_flare", "gpt_image_2p5_sunburst", "gpt_image_2p6_flare", "gpt_image_2p6_sunburst",
+    ] {
       let source = json!({
         "model": model,
         "quality_options": ["auto", "max", "xhigh", "high", "medium", "low", "future_quality"],

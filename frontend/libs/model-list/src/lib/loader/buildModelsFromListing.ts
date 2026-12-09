@@ -5,7 +5,7 @@ import { GenerationProvider } from "@storyteller/api-enums";
 // (`IMAGE_MODELS` / `VIDEO_MODELS`) only contribute what the API does not
 // return:
 //   - presentation (selectorName/Description/Badges, tags, progressBarTime)
-//   - page-subsetting flags (canTextToImage, canEditImages, canEditAngles, …)
+//   - fallback page-subsetting flags (canTextToImage, canEditImages, canEditAngles, …)
 //   - desktop-native provider knowledge (`providers`)
 //   - models the backend registry doesn't know (switch_x, inpaint models, …)
 //
@@ -27,6 +27,8 @@ import { CommonAspectRatio } from "../classes/properties/CommonAspectRatio.js";
 import { CommonResolution } from "../classes/properties/CommonResolution.js";
 import { CommonQuality } from "../classes/properties/CommonQuality.js";
 import { MODEL_ID_PREFIX_CREATORS } from "../classes/metadata/ModelCreatorIconForId.js";
+import { ModelTag } from "../classes/metadata/ModelTag.js";
+import { getModelDescription } from "../classes/metadata/ModelDescriptions.js";
 
 // Admin testing variants are deliberately unavailable in desktop.
 const ADMIN_ONLY_MODELS = new Set(["minimax_h3_turbo", "minimax_h3_ultra"]);
@@ -53,6 +55,7 @@ export interface ListingModelBase {
 
 export interface ListingImageModel extends ListingModelBase {
   image_refs_supported?: boolean | null;
+  image_edit_supported?: boolean | null;
   image_refs_max?: number | null;
 }
 
@@ -183,14 +186,14 @@ const mergedImageModel = (
 
     // Presentation — the omni image API has no display fields yet.
     selectorName: o?.selectorName ?? fullName,
-    selectorDescription: o?.selectorDescription ?? "",
+    selectorDescription: o?.selectorDescription ?? getModelDescription(tauriId),
     selectorBadges: o?.selectorBadges ?? [],
-    tags: o?.tags ?? [],
+    tags: o?.tags ?? (m.image_edit_supported ? [ModelTag.InstructiveEdit] : []),
     progressBarTime: o?.progressBarTime,
 
-    // Page-subsetting flags — frontend-owned concepts.
+    // Page-subsetting flags with an explicit editing capability when available.
     canTextToImage: o ? o.canTextToImage : m.text_prompt_supported !== false,
-    canEditImages: o?.canEditImages ?? false,
+    canEditImages: m.image_edit_supported ?? o?.canEditImages ?? false,
     usesInpaintingMask: o?.usesInpaintingMask ?? false,
     editingIsInpainting: o?.editingIsInpainting ?? false,
     canEditAngles: o?.canEditAngles ?? false,

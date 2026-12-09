@@ -1,3 +1,4 @@
+use crate::generate::generate_image::providers::fal::gpt_image_2p6_and_seedream_5p5::GptImage2p6OrSeedream5p5Request;
 use crate::generate::generate_image::providers::midjourney::request::MidjourneyRequestState;
 use crate::generate::generate_image::providers::midjourney::cost::MidjourneyCostState;
 use crate::api::router_provider::RouterProvider;
@@ -35,6 +36,7 @@ use crate::generate::generate_image::providers::artcraft::nano_banana::cost::Art
 use crate::generate::generate_image::providers::artcraft::nano_banana::request::ArtcraftNanoBananaRequestState;
 use crate::generate::generate_image::providers::artcraft::nano_banana_2::cost::ArtcraftNanoBanana2CostState;
 use crate::generate::generate_image::providers::artcraft::nano_banana_2::request::ArtcraftNanoBanana2RequestState;
+use crate::generate::generate_image::providers::artcraft::replicate_nano_banana::ArtcraftReplicateNanoBananaRequest;
 use crate::generate::generate_image::providers::artcraft::nano_banana_pro::cost::ArtcraftNanoBananaProCostState;
 use crate::generate::generate_image::providers::artcraft::nano_banana_pro::request::ArtcraftNanoBananaProRequestState;
 use crate::generate::generate_image::providers::artcraft::qwen_edit_2511_angles::cost::ArtcraftQwenEdit2511AnglesCostState;
@@ -94,6 +96,7 @@ use crate::generate::generate_image::providers::kinovi::seedream_5p0_pro::reques
 
 #[derive(Clone, Debug)]
 pub enum ImageGenerationRequest {
+  GptImage2p6OrSeedream5p5(GptImage2p6OrSeedream5p5Request),
   MidjourneyRequest(MidjourneyRequestState),
   // ── Artcraft provider (omni-gen image endpoint) ──
   ArtcraftFlux1Dev(ArtcraftFlux1DevRequestState),
@@ -107,6 +110,7 @@ pub enum ImageGenerationRequest {
   ArtcraftGptImage2p5Sunburst(ArtcraftGptImage2p5SunburstRequestState),
   ArtcraftNanoBanana(ArtcraftNanoBananaRequestState),
   ArtcraftNanoBanana2(ArtcraftNanoBanana2RequestState),
+  ArtcraftReplicateNanoBanana(ArtcraftReplicateNanoBananaRequest),
   ArtcraftNanoBananaPro(ArtcraftNanoBananaProRequestState),
   ArtcraftSeedream4(ArtcraftSeedream4RequestState),
   ArtcraftSeedream4p5(ArtcraftSeedream4p5RequestState),
@@ -148,6 +152,7 @@ pub enum ImageGenerationRequest {
 impl ImageGenerationRequest {
   pub fn get_provider(&self) -> RouterProvider {
     match self {
+      Self::GptImage2p6OrSeedream5p5(request) => request.provider(),
       Self::MidjourneyRequest(_) => RouterProvider::Midjourney,
       Self::ArtcraftFlux1Dev(_) => RouterProvider::Artcraft,
       Self::ArtcraftFlux1Schnell(_) => RouterProvider::Artcraft,
@@ -160,6 +165,7 @@ impl ImageGenerationRequest {
       Self::ArtcraftGptImage2p5Sunburst(_) => RouterProvider::Artcraft,
       Self::ArtcraftNanoBanana(_) => RouterProvider::Artcraft,
       Self::ArtcraftNanoBanana2(_) => RouterProvider::Artcraft,
+      Self::ArtcraftReplicateNanoBanana(_) => RouterProvider::Artcraft,
       Self::ArtcraftNanoBananaPro(_) => RouterProvider::Artcraft,
       Self::ArtcraftSeedream4(_) => RouterProvider::Artcraft,
       Self::ArtcraftSeedream4p5(_) => RouterProvider::Artcraft,
@@ -199,6 +205,7 @@ impl ImageGenerationRequest {
 
   pub fn estimate_cost(&self) -> Result<ImageGenerationCostEstimate, ArtcraftRouterError> {
     match self {
+      Self::GptImage2p6OrSeedream5p5(request) => Ok(request.estimate_cost()),
       Self::MidjourneyRequest(request) => Ok(MidjourneyCostState::from_request(request).estimate_cost()),
       // ── Artcraft ──
       Self::ArtcraftFlux1Dev(request) => {
@@ -234,6 +241,7 @@ impl ImageGenerationRequest {
       Self::ArtcraftNanoBanana2(request) => {
         Ok(ArtcraftNanoBanana2CostState::from_request(request).estimate_cost())
       }
+      Self::ArtcraftReplicateNanoBanana(request) => Ok(request.estimate_cost()),
       Self::ArtcraftNanoBananaPro(request) => {
         Ok(ArtcraftNanoBananaProCostState::from_request(request).estimate_cost())
       }
@@ -296,6 +304,7 @@ impl ImageGenerationRequest {
 
   pub async fn send_request(&self, client: &RouterClient) -> Result<GenerateImageResponse, ArtcraftRouterError> {
     match self {
+      Self::GptImage2p6OrSeedream5p5(request) => request.send(client).await,
       Self::MidjourneyRequest(request) => request.send(client.get_midjourney_client_ref()?).await,
       // ── Artcraft (omni-gen image endpoint) ──
       Self::ArtcraftFlux1Dev(request) => {
@@ -339,6 +348,10 @@ impl ImageGenerationRequest {
         request.send(artcraft_client).await
       }
       Self::ArtcraftNanoBanana2(request) => {
+        let artcraft_client = client.get_artcraft_client_ref()?;
+        request.send(artcraft_client).await
+      }
+      Self::ArtcraftReplicateNanoBanana(request) => {
         let artcraft_client = client.get_artcraft_client_ref()?;
         request.send(artcraft_client).await
       }

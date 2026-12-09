@@ -15,6 +15,8 @@ pub fn tauri_video_model_to_generation_model(model: TauriVideoModel) -> Generati
     TauriVideoModel::Kling2p5TurboPro => GenerationModel::Kling2p5TurboPro,
     TauriVideoModel::Kling2p6Pro => GenerationModel::Kling2p6Pro,
     TauriVideoModel::Kling3p0Pro => GenerationModel::Kling3p0Pro,
+    TauriVideoModel::Kling4p0 => GenerationModel::Kling4p0,
+    TauriVideoModel::HappyWan1p0 => GenerationModel::HappyWan1p0,
     TauriVideoModel::Kling3p0Standard => GenerationModel::Kling3p0Standard,
     TauriVideoModel::Seedance10Lite => GenerationModel::Seedance10Lite,
     TauriVideoModel::Seedance1p5Pro => GenerationModel::Seedance1p5Pro,

@@ -47,6 +47,10 @@ pub enum GenerationModel {
   GptImage2p5Flare,
   #[serde(rename = "gpt_image_2p5_sunburst")]
   GptImage2p5Sunburst,
+  #[serde(rename = "gpt_image_2p6_flare")]
+  GptImage2p6Flare,
+  #[serde(rename = "gpt_image_2p6_sunburst")]
+  GptImage2p6Sunburst,
   #[serde(rename = "grok_image")]
   GrokImage,
   #[serde(rename = "gemini_25_flash")]
@@ -55,6 +59,10 @@ pub enum GenerationModel {
   NanoBanana,
   #[serde(rename = "nano_banana_2")]
   NanoBanana2,
+  #[serde(rename = "nano_banana_2p1")]
+  NanoBanana2p1,
+  #[serde(rename = "nano_banana_3")]
+  NanoBanana3,
   #[serde(rename = "nano_banana_pro")]
   NanoBananaPro,
   #[serde(rename = "seedream_4")]
@@ -63,6 +71,8 @@ pub enum GenerationModel {
   Seedream4p5,
   #[serde(rename = "seedream_5_lite")]
   Seedream5Lite,
+  #[serde(rename = "seedream_5p5")]
+  Seedream5p5,
 
   #[serde(rename = "qwen_edit_2511_angles")]
   QwenEdit2511Angles,
@@ -115,6 +125,11 @@ pub enum GenerationModel {
   Kling3p0Standard,
   #[serde(rename = "kling_3p0_pro")]
   Kling3p0Pro,
+  #[serde(rename = "kling_4p0")]
+  Kling4p0,
+
+  #[serde(rename = "happy_wan_1p0")]
+  HappyWan1p0,
   #[serde(rename = "happy_horse_1p0")]
   HappyHorse1p0,
   #[serde(rename = "recraft_3")]

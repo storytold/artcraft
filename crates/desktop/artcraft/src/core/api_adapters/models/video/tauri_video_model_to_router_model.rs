@@ -14,6 +14,8 @@ pub fn tauri_video_model_to_router_model(model: TauriVideoModel) -> RouterVideoM
     TauriVideoModel::Kling2p5TurboPro => RouterVideoModel::Kling2p5TurboPro,
     TauriVideoModel::Kling2p6Pro => RouterVideoModel::Kling2p6Pro,
     TauriVideoModel::Kling3p0Pro => RouterVideoModel::Kling3p0Pro,
+    TauriVideoModel::Kling4p0 => RouterVideoModel::Kling4p0,
+    TauriVideoModel::HappyWan1p0 => RouterVideoModel::HappyWan1p0,
     TauriVideoModel::Kling3p0Standard => RouterVideoModel::Kling3p0Standard,
     TauriVideoModel::Seedance10Lite => RouterVideoModel::Seedance10Lite,
     TauriVideoModel::Seedance1p5Pro => RouterVideoModel::Seedance1p5Pro,

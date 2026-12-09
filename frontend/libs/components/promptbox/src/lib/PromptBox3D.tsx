@@ -144,6 +144,7 @@ export const PromptBox3D = ({
   const promptHistory = usePrompt3DStore((s) => s.promptHistory);
   const pushPromptHistory = usePrompt3DStore((s) => s.pushPromptHistory);
   const useSystemPrompt = usePrompt3DStore((s) => s.useSystemPrompt);
+  const setEstimateAspectRatio = usePrompt3DStore((s) => s.setAspectRatio);
   const resolution = usePrompt3DStore((s) => s.resolution);
   const setResolution = usePrompt3DStore((s) => s.setResolution);
   const [isEnqueueing, setIsEnqueueing] = useState(false);
@@ -208,6 +209,16 @@ export const PromptBox3D = ({
   const [commonAspectRatio, setCommonAspectRatio] = useState<
     CommonAspectRatio | undefined
   >(undefined);
+
+  const aspectRatio = selectedImageModel?.supportsNewAspectRatio()
+    ? commonAspectRatio && selectedImageModel.aspectRatios.includes(commonAspectRatio)
+      ? commonAspectRatio
+      : selectedImageModel.defaultAspectRatio
+    : getCurrentAspectRatio();
+
+  useEffect(() => {
+    setEstimateAspectRatio(aspectRatio);
+  }, [aspectRatio, setEstimateAspectRatio]);
 
   // Drives both the API request payload (commonAspectRatio) and the 3D
   // editor letterbox in one shot. Auto* ratios have no fixed shape, so
@@ -405,11 +416,6 @@ export const PromptBox3D = ({
         ...referenceTokens,
       ];
 
-      const aspectRatio =
-        selectedImageModel.supportsNewAspectRatio() && commonAspectRatio
-          ? commonAspectRatio
-          : getCurrentAspectRatio();
-
       const request: OmniGenImageRequest = {
         model: selectedImageModel.id,
         prompt: prompt,
@@ -475,15 +481,12 @@ export const PromptBox3D = ({
 
         console.log("snapshotResult", snapshotResult);
 
-        const aspectRatio =
-          selectedImageModel?.supportsNewAspectRatio() && commonAspectRatio
-            ? commonAspectRatio
-            : getCurrentAspectRatio();
-
         const request: GenerateImageRequest = {
           model: selectedImageModel,
           scene_image_media_token: snapshotResult.data!,
-          image_media_tokens: referenceImages.map((image) => image.mediaToken),
+          image_media_tokens: referenceImages
+            .map((image) => image.mediaToken)
+            .filter(Boolean),
           enable_system_prompt: useSystemPrompt,
           prompt: prompt,
           batch_size: 1,
@@ -557,7 +560,7 @@ export const PromptBox3D = ({
     }
   };
 
-  const getCurrentAspectRatio = (): CommonAspectRatio => {
+  function getCurrentAspectRatio(): CommonAspectRatio {
     switch (cameraAspectRatio) {
       case CameraAspectRatio.HORIZONTAL_3_2:
         return CommonAspectRatio.Wide;
@@ -568,11 +571,11 @@ export const PromptBox3D = ({
       default:
         return CommonAspectRatio.Square;
     }
-  };
+  }
 
   const getCurrentResolution = (): CommonResolution | undefined => {
-    const selected = resolutionList.find((item) => item.selected);
-    switch (selected?.label) {
+    if (selectedImageModel?.canChangeResolution === false) return undefined;
+    switch (resolution) {
       case "1k":
         return CommonResolution.OneK;
       case "2k":

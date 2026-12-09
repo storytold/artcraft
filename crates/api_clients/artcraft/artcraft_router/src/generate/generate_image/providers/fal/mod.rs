@@ -16,3 +16,4 @@ pub mod qwen_edit_2511_angles;
 pub mod seedream_4;
 pub mod seedream_4p5;
 pub mod seedream_5_lite;
+pub mod gpt_image_2p6_and_seedream_5p5;

@@ -188,6 +188,7 @@ export interface OmniGenImageModelInfo {
   quality_options: string[] | null;
   default_quality: string | null;
   image_refs_supported: boolean | null;
+  image_edit_supported?: boolean | null;
   image_refs_max: number | null;
   has_fixed_editing_aspect_ratio: boolean | null;
   text_prompt_supported: boolean | null;
@@ -476,7 +477,9 @@ export class OmniGenApi extends ApiManager {
   public async getImageModels(
     provider?: string,
   ): Promise<OmniGenImageModelsResponse> {
-    const query = provider ? { provider } : undefined;
+    const query = provider
+      ? { provider, catalog_version: "3" }
+      : { catalog_version: "3" };
     return this.get<OmniGenImageModelsResponse>({
       endpoint: `${this.getApiSchemeAndHost()}/v1/omni_gen/models/image`,
       query,
@@ -486,7 +489,9 @@ export class OmniGenApi extends ApiManager {
   public async getVideoModels(
     provider?: string,
   ): Promise<OmniGenVideoModelsResponse> {
-    const query = provider ? { provider } : undefined;
+    const query = provider
+      ? { provider, catalog_version: "3" }
+      : { catalog_version: "3" };
     return this.get<OmniGenVideoModelsResponse>({
       endpoint: `${this.getApiSchemeAndHost()}/v1/omni_gen/models/video`,
       query,

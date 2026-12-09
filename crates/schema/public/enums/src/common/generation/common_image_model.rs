@@ -6,7 +6,7 @@ use strum::EnumCount;
 use strum::EnumIter;
 
 /// Image models available for generation.
-/// Mirrors artcraft_router::api::router_image_model::RouterImageModel.
+/// Also used by the ArtCraft router.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[cfg_attr(test, derive(EnumIter, EnumCount))]
 #[serde(rename_all = "snake_case")]
@@ -29,6 +29,10 @@ pub enum CommonImageModel {
   GptImage2p5Flare,
   #[serde(rename = "gpt_image_2p5_sunburst")]
   GptImage2p5Sunburst,
+  #[serde(rename = "gpt_image_2p6_flare")]
+  GptImage2p6Flare,
+  #[serde(rename = "gpt_image_2p6_sunburst")]
+  GptImage2p6Sunburst,
   #[serde(rename = "grok_imagine_image")]
   GrokImagineImage,
   #[serde(rename = "grok_imagine_image_q")]
@@ -43,6 +47,10 @@ pub enum CommonImageModel {
   NanoBanana,
   #[serde(rename = "nano_banana_2")]
   NanoBanana2,
+  #[serde(rename = "nano_banana_2p1")]
+  NanoBanana2p1,
+  #[serde(rename = "nano_banana_3")]
+  NanoBanana3,
   #[serde(rename = "nano_banana_pro")]
   NanoBananaPro,
   #[serde(rename = "seedream_4")]
@@ -51,6 +59,8 @@ pub enum CommonImageModel {
   Seedream4p5,
   #[serde(rename = "seedream_5_lite")]
   Seedream5Lite,
+  #[serde(rename = "seedream_5p5")]
+  Seedream5p5,
   #[serde(rename = "seedream_5p0_pro")]
   Seedream5p0Pro,
   #[serde(rename = "seedream_5p0_pro_u")]
@@ -74,6 +84,8 @@ impl CommonImageModel {
       Self::GptImage2 => CommonModelType::GptImage2,
       Self::GptImage2p5Flare => CommonModelType::GptImage2p5Flare,
       Self::GptImage2p5Sunburst => CommonModelType::GptImage2p5Sunburst,
+      Self::GptImage2p6Flare => CommonModelType::GptImage2p6Flare,
+      Self::GptImage2p6Sunburst => CommonModelType::GptImage2p6Sunburst,
       Self::GrokImagineImage => CommonModelType::GrokImagineImage,
       Self::GrokImagineImageQuality => CommonModelType::GrokImagineImageQuality,
       Self::Midjourney7 => CommonModelType::Midjourney7,
@@ -81,10 +93,13 @@ impl CommonImageModel {
       Self::Midjourney8 => CommonModelType::Midjourney8,
       Self::NanoBanana => CommonModelType::NanoBanana,
       Self::NanoBanana2 => CommonModelType::NanoBanana2,
+      Self::NanoBanana2p1 => CommonModelType::NanoBanana2p1,
+      Self::NanoBanana3 => CommonModelType::NanoBanana3,
       Self::NanoBananaPro => CommonModelType::NanoBananaPro,
       Self::Seedream4 => CommonModelType::Seedream4,
       Self::Seedream4p5 => CommonModelType::Seedream4p5,
       Self::Seedream5Lite => CommonModelType::Seedream5Lite,
+      Self::Seedream5p5 => CommonModelType::Seedream5p5,
       Self::Seedream5p0Pro => CommonModelType::Seedream5p0Pro,
       Self::Seedream5p0ProUltra => CommonModelType::Seedream5p0ProUltra,
       Self::QwenEdit2511Angles => CommonModelType::QwenEdit2511Angles,
@@ -114,6 +129,8 @@ mod tests {
       assert_serialization(CommonImageModel::GptImage2, "gpt_image_2");
       assert_serialization(CommonImageModel::GptImage2p5Flare, "gpt_image_2p5_flare");
       assert_serialization(CommonImageModel::GptImage2p5Sunburst, "gpt_image_2p5_sunburst");
+      assert_serialization(CommonImageModel::GptImage2p6Flare, "gpt_image_2p6_flare");
+      assert_serialization(CommonImageModel::GptImage2p6Sunburst, "gpt_image_2p6_sunburst");
       assert_serialization(CommonImageModel::GrokImagineImage, "grok_imagine_image");
       assert_serialization(CommonImageModel::GrokImagineImageQuality, "grok_imagine_image_q");
       assert_serialization(CommonImageModel::Midjourney7, "midjourney_7");
@@ -121,10 +138,13 @@ mod tests {
       assert_serialization(CommonImageModel::Midjourney8, "midjourney_8");
       assert_serialization(CommonImageModel::NanoBanana, "nano_banana");
       assert_serialization(CommonImageModel::NanoBanana2, "nano_banana_2");
+      assert_serialization(CommonImageModel::NanoBanana2p1, "nano_banana_2p1");
+      assert_serialization(CommonImageModel::NanoBanana3, "nano_banana_3");
       assert_serialization(CommonImageModel::NanoBananaPro, "nano_banana_pro");
       assert_serialization(CommonImageModel::Seedream4, "seedream_4");
       assert_serialization(CommonImageModel::Seedream4p5, "seedream_4p5");
       assert_serialization(CommonImageModel::Seedream5Lite, "seedream_5_lite");
+      assert_serialization(CommonImageModel::Seedream5p5, "seedream_5p5");
       assert_serialization(CommonImageModel::Seedream5p0Pro, "seedream_5p0_pro");
       assert_serialization(CommonImageModel::Seedream5p0ProUltra, "seedream_5p0_pro_u");
       assert_serialization(CommonImageModel::QwenEdit2511Angles, "qwen_edit_2511_angles");
@@ -143,6 +163,8 @@ mod tests {
         (CommonImageModel::GptImage2, CommonModelType::GptImage2),
         (CommonImageModel::GptImage2p5Flare, CommonModelType::GptImage2p5Flare),
         (CommonImageModel::GptImage2p5Sunburst, CommonModelType::GptImage2p5Sunburst),
+        (CommonImageModel::GptImage2p6Flare, CommonModelType::GptImage2p6Flare),
+        (CommonImageModel::GptImage2p6Sunburst, CommonModelType::GptImage2p6Sunburst),
         (CommonImageModel::GrokImagineImage, CommonModelType::GrokImagineImage),
         (CommonImageModel::GrokImagineImageQuality, CommonModelType::GrokImagineImageQuality),
         (CommonImageModel::Midjourney7, CommonModelType::Midjourney7),
@@ -150,10 +172,13 @@ mod tests {
         (CommonImageModel::Midjourney8, CommonModelType::Midjourney8),
         (CommonImageModel::NanoBanana, CommonModelType::NanoBanana),
         (CommonImageModel::NanoBanana2, CommonModelType::NanoBanana2),
+        (CommonImageModel::NanoBanana2p1, CommonModelType::NanoBanana2p1),
+        (CommonImageModel::NanoBanana3, CommonModelType::NanoBanana3),
         (CommonImageModel::NanoBananaPro, CommonModelType::NanoBananaPro),
         (CommonImageModel::Seedream4, CommonModelType::Seedream4),
         (CommonImageModel::Seedream4p5, CommonModelType::Seedream4p5),
         (CommonImageModel::Seedream5Lite, CommonModelType::Seedream5Lite),
+        (CommonImageModel::Seedream5p5, CommonModelType::Seedream5p5),
         (CommonImageModel::Seedream5p0Pro, CommonModelType::Seedream5p0Pro),
         (CommonImageModel::Seedream5p0ProUltra, CommonModelType::Seedream5p0ProUltra),
         (CommonImageModel::QwenEdit2511Angles, CommonModelType::QwenEdit2511Angles),
@@ -184,7 +209,7 @@ mod tests {
     #[test]
     fn variant_count() {
       use strum::IntoEnumIterator;
-      assert_eq!(CommonImageModel::iter().len(), 24);
+      assert_eq!(CommonImageModel::iter().len(), 29);
     }
 
     #[test]

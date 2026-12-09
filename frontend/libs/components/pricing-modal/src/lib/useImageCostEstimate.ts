@@ -40,24 +40,31 @@ export function useImageCostEstimate(
   // TextToImage store
   const imageAspectRatio = usePromptImageStore((s) => s.commonAspectRatio);
   const imageResolution = usePromptImageStore((s) => s.commonResolution);
-  const imageReferenceImages = usePromptImageStore((s) => s.referenceImages);
+  const imageReferenceCount = usePromptImageStore(
+    (s) => s.referenceImages.filter((image) => image.mediaToken).length,
+  );
   const imageGenerationCount = usePromptImageStore((s) => s.generationCount);
   const imageQuality = usePromptImageStore((s) => s.commonQuality);
 
   // Canvas2D store
   const prompt2DAspectRatio = usePrompt2DStore((s) => s.aspectRatio);
   const prompt2DResolution = usePrompt2DStore((s) => s.resolution);
-  const prompt2DReferenceImages = usePrompt2DStore((s) => s.referenceImages);
+  const prompt2DReferenceCount = usePrompt2DStore(
+    (s) => s.referenceImages.filter((image) => image.mediaToken).length,
+  );
   const prompt2DGenerationCount = usePrompt2DStore((s) => s.generationCount);
 
   // Stage3D store
+  const prompt3DAspectRatio = usePrompt3DStore((s) => s.aspectRatio);
   const prompt3DResolution = usePrompt3DStore((s) => s.resolution);
-  const prompt3DReferenceImages = usePrompt3DStore((s) => s.referenceImages);
+  const prompt3DReferenceCount = usePrompt3DStore(
+    (s) => s.referenceImages.filter((image) => image.mediaToken).length,
+  );
 
   // ImageEditor store
   const editAspectRatio = usePromptEditStore((s) => s.aspectRatio);
   const editResolution = usePromptEditStore((s) => s.resolution);
-  const editReferenceImages = usePromptEditStore((s) => s.referenceImages);
+  const editReferenceCount = usePromptEditStore((s) => s.referenceImages.length);
 
   useEffect(() => {
     if (!IMAGE_PAGES.has(activePage) || !selectedModel) {
@@ -79,25 +86,25 @@ export function useImageCostEstimate(
         aspectRatioStr = imageModel.supportsNewAspectRatio() ? imageAspectRatio : undefined;
         resolutionStr = imageModel.supportsNewResolution() ? imageResolution : undefined;
         qualityStr = imageModel.resolveQuality(imageQuality);
-        referenceImageCount = imageModel.canUseImagePrompt
-          ? imageReferenceImages.filter((image) => image.mediaToken.length > 0).length : 0;
+        referenceImageCount = imageModel.canUseImagePrompt ? imageReferenceCount : 0;
         generationCount = imageGenerationCount;
         break;
       case ModelPage.Canvas2D:
         legacyAspectRatioStr = prompt2DAspectRatio;
-        resolutionStr = prompt2DResolution;
-        referenceImageCount = prompt2DReferenceImages.length + 1;
+        resolutionStr = imageModel.canChangeResolution ? prompt2DResolution : undefined;
+        referenceImageCount = prompt2DReferenceCount + 1;
         generationCount = prompt2DGenerationCount;
         break;
       case ModelPage.Stage3D:
-        resolutionStr = prompt3DResolution;
-        referenceImageCount = prompt3DReferenceImages.length + 1;
+        aspectRatioStr = prompt3DAspectRatio;
+        resolutionStr = imageModel.canChangeResolution ? prompt3DResolution : undefined;
+        referenceImageCount = prompt3DReferenceCount + 1;
         generationCount = 1;
         break;
       case ModelPage.ImageEditor:
         legacyAspectRatioStr = editAspectRatio;
         resolutionStr = editResolution;
-        referenceImageCount = editReferenceImages.length + 1;
+        referenceImageCount = editReferenceCount + 1;
         generationCount = 1;
         break;
       case ModelPage.Angles:
@@ -158,18 +165,19 @@ export function useImageCostEstimate(
     selectedProvider,
     imageAspectRatio,
     imageResolution,
-    imageReferenceImages.length,
+    imageReferenceCount,
     imageGenerationCount,
     imageQuality,
     prompt2DAspectRatio,
     prompt2DResolution,
-    prompt2DReferenceImages.length,
+    prompt2DReferenceCount,
     prompt2DGenerationCount,
+    prompt3DAspectRatio,
     prompt3DResolution,
-    prompt3DReferenceImages.length,
+    prompt3DReferenceCount,
     editAspectRatio,
     editResolution,
-    editReferenceImages.length,
+    editReferenceCount,
   ]);
 
   return { isLoading };
