@@ -12,328 +12,54 @@ use strum::EnumCount;
 
 use crate::common::generation::common_model_type::CommonModelType;
 
-/// Used in the `generic_inference_jobs` table in `VARCHAR(32)` field `maybe_model_type`.
-///
-/// Our "generic inference" pipeline supports a wide variety of ML models and other media.
-/// Each inference "model type" identified by the following enum variants, though some pipelines
-/// may use multiple models or no model (and may report NULL).
-///
-/// These types are present in the HTTP API and database columns as serialized here.
-///
-/// `InferenceModelType` is a **superset** of [`CommonModelType`]: every variant in
-/// `CommonModelType` has a 1:1 mapping here (see [`from_common_model_type`]). The legacy
-/// variants at the top of the enum (`ComfyUi`, `RvcV2`, …) only exist on this side.
-///
-/// YOU CAN ADD NEW VALUES, BUT DO NOT CHANGE EXISTING VALUES WITHOUT A MIGRATION STRATEGY.
-#[derive(EnumIter)]
-#[cfg_attr(test, derive(EnumCount))]
-#[derive(Clone, Copy, Eq, PartialEq, Hash, Ord, PartialOrd, Deserialize, Serialize)]
-pub enum InferenceModelType {
-  // ---------------------------------------------------------------------------
-  // Legacy / inference-pipeline-only variants. These predate CommonModelType
-  // and have no counterpart there.
-  // ---------------------------------------------------------------------------
+define_generation_model_type! {
+  /// Used in the `generic_inference_jobs` table in `VARCHAR(32)` field `maybe_model_type`.
+  ///
+  /// Our "generic inference" pipeline supports a wide variety of ML models and other media.
+  /// Each inference "model type" identified by the following enum variants, though some pipelines
+  /// may use multiple models or no model (and may report NULL).
+  ///
+  /// These types are present in the HTTP API and database columns as serialized here.
+  ///
+  /// `InferenceModelType` is a **superset** of [`CommonModelType`]: every variant in
+  /// `CommonModelType` has a 1:1 mapping here (see [`from_common_model_type`]). The legacy
+  /// variants at the top of the enum (`ComfyUi`, `RvcV2`, …) only exist on this side.
+  ///
+  /// YOU CAN ADD NEW VALUES, BUT DO NOT CHANGE EXISTING VALUES WITHOUT A MIGRATION STRATEGY.
+  #[derive(EnumIter)]
+  #[cfg_attr(test, derive(EnumCount))]
+  #[derive(Clone, Copy, Eq, PartialEq, Hash, Ord, PartialOrd, Deserialize, Serialize)]
+  InferenceModelType {
+    // ---------------------------------------------------------------------------
+    // Legacy / inference-pipeline-only variants. These predate CommonModelType
+    // and have no counterpart there.
+    // ---------------------------------------------------------------------------
 
-  // TODO(bt,2024-07-15): This is too generic. We probably need "StorytellerStudio", "LivePortrait", etc.
-  #[serde(rename = "comfy_ui")]
-  ComfyUi,
+    // TODO(bt,2024-07-15): This is too generic. We probably need "StorytellerStudio", "LivePortrait", etc.
+    ComfyUi = "comfy_ui",
 
-  #[serde(rename = "rvc_v2")]
-  RvcV2,
-  // NB: sad_talker does use user-supplied models, so there is no "model token"
-  #[serde(rename = "sad_talker")]
-  SadTalker,
-  #[serde(rename = "so_vits_svc")]
-  SoVitsSvc,
-  // TODO: Does this need to be "legacy_tacotron2" ?
+    RvcV2 = "rvc_v2",
+    // NB: sad_talker does use user-supplied models, so there is no "model token"
+    SadTalker = "sad_talker",
+    SoVitsSvc = "so_vits_svc",
+    // TODO: Does this need to be "legacy_tacotron2" ?
 
-  #[serde(rename = "seed_vc")]
-  SeedVc,
+    SeedVc = "seed_vc",
 
-  /// NB: This is for Sora GPT 4o image gen
-  #[serde(rename = "image_gen_api")]
-  ImageGenApi,
+    /// NB: This is for Sora GPT 4o image gen
+    ImageGenApi = "image_gen_api",
 
-  #[serde(rename = "tacotron2")]
-  Tacotron2,
-  #[serde(rename = "vits")]
-  Vits,
-  #[serde(rename = "vall_e_x")]
-  VallEX,
-  #[serde(rename = "rerender_a_video")]
-  RerenderAVideo,
-  #[serde(rename = "stable_diffusion")]
-  StableDiffusion,
-  #[serde(rename = "mocap_net")]
-  MocapNet,
-  #[serde(rename = "styletts2")]
-  StyleTTS2,
-  /// A job that turns "FBX" game engine files into "GLTF" files (Bevy-compatible).
-  #[serde(rename = "convert_fbx_gltf")]
-  ConvertFbxToGltf,
-  #[serde(rename = "bvh_to_workflow")]
-  BvhToWorkflow,
-
-  // ---------------------------------------------------------------------------
-  // Mirror of `CommonModelType`. Names and serialized strings must stay in
-  // lock-step with that enum so `from_common_model_type` is trivially 1:1.
-  // When you add a new variant to `CommonModelType`, the match in
-  // `from_common_model_type` below will fail to compile until you mirror it
-  // here.
-  // ---------------------------------------------------------------------------
-
-  // Image models
-  #[serde(rename = "flux_1_dev")]
-  Flux1Dev,
-  #[serde(rename = "flux_1_schnell")]
-  Flux1Schnell,
-  #[serde(rename = "flux_dev_juggernaut")]
-  FluxDevJuggernaut,
-  #[serde(rename = "flux_pro_1")]
-  FluxPro1,
-  #[serde(rename = "flux_pro_1p1")]
-  FluxPro11,
-  #[serde(rename = "flux_pro_1p1_ultra")]
-  FluxPro11Ultra,
-  #[serde(rename = "flux_pro_kontext_max")]
-  FluxProKontextMax,
-  #[serde(rename = "flux_2_lora_angles")]
-  Flux2LoraAngles,
-  #[serde(rename = "gpt_image_1")]
-  GptImage1,
-  #[serde(rename = "gpt_image_1p5")]
-  GptImage1p5,
-  #[serde(rename = "gpt_image_2")]
-  GptImage2,
-  #[serde(rename = "gpt_image_2p5_flare")]
-  GptImage2p5Flare,
-  #[serde(rename = "gpt_image_2p5_sunburst")]
-  GptImage2p5Sunburst,
-  #[serde(rename = "gpt_image_2p6_flare")]
-  GptImage2p6Flare,
-  #[serde(rename = "gpt_image_2p6_sunburst")]
-  GptImage2p6Sunburst,
-  #[serde(rename = "grok_image")]
-  GrokImage,
-  #[serde(rename = "grok_imagine_image")]
-  GrokImagineImage,
-  #[serde(rename = "grok_imagine_image_q")]
-  GrokImagineImageQuality,
-  #[serde(rename = "recraft_3")]
-  Recraft3,
-  #[serde(rename = "seededit_3")]
-  SeedEdit3,
-  #[serde(rename = "qwen")]
-  Qwen,
-  #[serde(rename = "qwen_edit_2511_angles")]
-  QwenEdit2511Angles,
-  #[serde(rename = "gemini_25_flash")]
-  Gemini25Flash,
-  #[serde(rename = "nano_banana")]
-  NanoBanana,
-  #[serde(rename = "nano_banana_2")]
-  NanoBanana2,
-  #[serde(rename = "nano_banana_2p1")]
-  NanoBanana2p1,
-  #[serde(rename = "nano_banana_3")]
-  NanoBanana3,
-  #[serde(rename = "nano_banana_pro")]
-  NanoBananaPro,
-  #[serde(rename = "seedream_4")]
-  Seedream4,
-  #[serde(rename = "seedream_4p5")]
-  Seedream4p5,
-  #[serde(rename = "seedream_5_lite")]
-  Seedream5Lite,
-  #[serde(rename = "seedream_5p5")]
-  Seedream5p5,
-  #[serde(rename = "seedream_5p0_pro")]
-  Seedream5p0Pro,
-  #[serde(rename = "seedream_5p0_pro_u")]
-  Seedream5p0ProUltra,
-  #[serde(rename = "midjourney")]
-  Midjourney,
-  #[serde(rename = "midjourney_v6")]
-  MidjourneyV6,
-  #[serde(rename = "midjourney_v6p1")]
-  MidjourneyV6p1,
-  #[serde(rename = "midjourney_v6p1_raw")]
-  MidjourneyV6p1Raw,
-  #[serde(rename = "midjourney_v7")]
-  MidjourneyV7,
-  #[serde(rename = "midjourney_v7_draft")]
-  MidjourneyV7Draft,
-  #[serde(rename = "midjourney_v7_draft_raw")]
-  MidjourneyV7DraftRaw,
-  #[serde(rename = "midjourney_v7_raw")]
-  MidjourneyV7Raw,
-  /// Midjourney v7 as routed via kinovi
-  #[serde(rename = "midjourney_7")]
-  Midjourney7,
-  /// Midjourney v7 niji as routed via kinovi
-  #[serde(rename = "midjourney_7_niji")]
-  Midjourney7Niji,
-  /// Midjourney v8 as routed via kinovi
-  #[serde(rename = "midjourney_8")]
-  Midjourney8,
-
-  // Video models
-  #[serde(rename = "grok_video")]
-  GrokVideo,
-  #[serde(rename = "grok_imagine_video")]
-  GrokImagineVideo,
-  #[serde(rename = "grok_imagine_video_1p5")]
-  GrokImagineVideo1p5,
-  #[serde(rename = "flux_3")]
-  Flux3,
-  #[serde(rename = "flux_3_draft")]
-  Flux3Draft,
-  #[serde(rename = "kling_1p6_pro")]
-  Kling16Pro,
-  #[serde(rename = "kling_2p1_pro")]
-  Kling21Pro,
-  #[serde(rename = "kling_2p1_master")]
-  Kling21Master,
-  #[serde(rename = "kling_2p5_turbo_pro")]
-  Kling2p5TurboPro,
-  #[serde(rename = "kling_2p6_pro")]
-  Kling2p6Pro,
-  #[serde(rename = "kling_3p0_standard")]
-  Kling3p0Standard,
-  #[serde(rename = "kling_3p0_pro")]
-  Kling3p0Pro,
-  #[serde(rename = "kling_4p0")]
-  Kling4p0,
-
-  #[serde(rename = "happy_wan_1p0")]
-  HappyWan1p0,
-  #[serde(rename = "happy_horse_1p0")]
-  HappyHorse1p0,
-
-  #[serde(rename = "wan_3p0")]
-  Wan3p0,
-
-  #[serde(rename = "wan_3p0_prime")]
-  Wan3p0Prime,
-  #[serde(rename = "minimax_h3")]
-  MinimaxH3,
-  #[serde(rename = "minimax_h3_turbo")]
-  MinimaxH3Turbo,
-  #[serde(rename = "minimax_h3_ultra")]
-  MinimaxH3Ultra,
-  #[serde(rename = "seedance_1p0_lite")]
-  Seedance10Lite,
-  #[serde(rename = "seedance_1p0_pro")]
-  Seedance10Pro,
-  #[serde(rename = "seedance_1p5_pro")]
-  Seedance1p5Pro,
-  #[serde(rename = "seedance_2p0")]
-  Seedance2p0,
-  #[serde(rename = "seedance_2p0_fast")]
-  Seedance2p0Fast,
-  #[serde(rename = "seedance_2p0_bp")]
-  Seedance2p0BytePlus,
-  #[serde(rename = "seedance_2p0_bp_fast")]
-  Seedance2p0BytePlusFast,
-  #[deprecated(note = "Never launched and unroutable; kept only so historical database rows keep decoding")]
-  #[serde(rename = "seedance_2p0_u")]
-  Seedance2p0Ultra,
-  #[deprecated(note = "Never launched and unroutable; kept only so historical database rows keep decoding")]
-  #[serde(rename = "seedance_2p0_u_fast")]
-  Seedance2p0UltraFast,
-  #[serde(rename = "seedance_2p0_bpu")]
-  Seedance2p0BytePlusUltra,
-  #[serde(rename = "seedance_2p0_bpu_fast")]
-  Seedance2p0BytePlusUltraFast,
-  #[serde(rename = "seedance_2p0_mini")]
-  Seedance2p0Mini,
-  #[serde(rename = "seedance_2p0_bp_mini")]
-  Seedance2p0BytePlusMini,
-  #[serde(rename = "seedance_2p0_bpu_mini")]
-  Seedance2p0BytePlusUltraMini,
-  #[serde(rename = "seedance_2p5_preview")]
-  Seedance2p5Preview,
-  #[serde(rename = "seedance_2p5")]
-  Seedance2p5,
-  #[serde(rename = "seedance_2p5_u")]
-  Seedance2p5Ultra,
-  #[serde(rename = "sora_2")]
-  Sora2,
-  #[serde(rename = "sora_2_pro")]
-  Sora2Pro,
-  #[serde(rename = "veo_2")]
-  Veo2,
-  #[serde(rename = "veo_3")]
-  Veo3,
-  #[serde(rename = "veo_3_fast")]
-  Veo3Fast,
-  #[serde(rename = "veo_3p1")]
-  Veo3p1,
-  #[serde(rename = "veo_3p1_fast")]
-  Veo3p1Fast,
-  #[serde(rename = "veo_3p1_lite")]
-  Veo3p1Lite,
-  #[serde(rename = "vidu_q3")]
-  ViduQ3,
-  #[serde(rename = "vidu_q3_turbo")]
-  ViduQ3Turbo,
-
-  // Audio models
-  #[serde(rename = "suno_music")]
-  SunoMusic,
-  #[serde(rename = "suno_remix")]
-  SunoRemix,
-  #[serde(rename = "suno_sounds")]
-  SunoSounds,
-  #[serde(rename = "suno_sample")]
-  SunoSample,
-  #[serde(rename = "seed_audio_1p0")]
-  SeedAudio1p0,
-
-  #[serde(rename = "preview_model")]
-  PreviewModel,
-  #[serde(rename = "preview_model_fast")]
-  PreviewModelFast,
-  #[serde(rename = "switch_x")]
-  SwitchX,
-
-  // 3D Object generation models
-  #[serde(rename = "hunyuan_3d_2p0")]
-  Hunyuan3d2_0,
-  #[serde(rename = "hunyuan_3d_2p1")]
-  Hunyuan3d2_1,
-  #[serde(rename = "hunyuan_3d_3")]
-  Hunyuan3d3,
-  #[serde(rename = "hunyuan_3d_3p1_pro")]
-  Hunyuan3d3_1Pro,
-  #[serde(rename = "hunyuan_3d_3p1_rapid")]
-  Hunyuan3d3_1Rapid,
-  #[serde(rename = "hunyuan_3d_3p1_part")]
-  Hunyuan3d3_1Part,
-  #[serde(rename = "hunyuan_3d_3p1_topology")]
-  Hunyuan3d3_1SmartTopology,
-  #[serde(rename = "tripo3d_h3p1")]
-  Tripo3dH3_1,
-  #[serde(rename = "meshy_v6")]
-  MeshyV6,
-  #[serde(rename = "rodin_2p5_fast")]
-  Rodin2_5Fast,
-
-  // Splat generation models (World Labs)
-  #[serde(rename = "marble_0p1_mini")]
-  Marble0p1Mini,
-  #[serde(rename = "marble_0p1_plus")]
-  Marble0p1Plus,
-  #[serde(rename = "marble_1p0")]
-  Marble1p0,
-  #[serde(rename = "marble_1p0_draft")]
-  Marble1p0Draft,
-  #[serde(rename = "marble_1p1")]
-  Marble1p1,
-  #[serde(rename = "marble_1p1_plus")]
-  Marble1p1Plus,
-  #[serde(rename = "triposplat")]
-  TripoSplat,
+    Tacotron2 = "tacotron2",
+    Vits = "vits",
+    VallEX = "vall_e_x",
+    RerenderAVideo = "rerender_a_video",
+    StableDiffusion = "stable_diffusion",
+    MocapNet = "mocap_net",
+    StyleTTS2 = "styletts2",
+    /// A job that turns "FBX" game engine files into "GLTF" files (Bevy-compatible).
+    ConvertFbxToGltf = "convert_fbx_gltf",
+    BvhToWorkflow = "bvh_to_workflow",
+  }
 }
 
 // TODO(bt, 2022-12-21): This desperately needs MySQL integration tests!
@@ -342,155 +68,6 @@ impl_mysql_enum_coders!(InferenceModelType);
 
 /// NB: Legacy API for older code.
 impl InferenceModelType {
-  pub fn to_str(&self) -> &'static str {
-    match self {
-      // Legacy variants
-      Self::RvcV2 => "rvc_v2",
-      Self::SadTalker => "sad_talker",
-      Self::SoVitsSvc => "so_vits_svc",
-      Self::Tacotron2 => "tacotron2",
-      Self::Vits => "vits",
-      Self::VallEX => "vall_e_x",
-      Self::RerenderAVideo => "rerender_a_video",
-      Self::StableDiffusion => "stable_diffusion",
-      Self::ImageGenApi => "image_gen_api",
-      Self::SeedVc => "seed_vc",
-      Self::MocapNet => "mocap_net",
-      Self::StyleTTS2 => "styletts2",
-      Self::ComfyUi => "comfy_ui",
-      Self::ConvertFbxToGltf => "convert_fbx_gltf",
-      Self::BvhToWorkflow => "bvh_to_workflow",
-
-      // Image models (mirror of CommonModelType)
-      Self::Flux1Dev => "flux_1_dev",
-      Self::Flux1Schnell => "flux_1_schnell",
-      Self::FluxDevJuggernaut => "flux_dev_juggernaut",
-      Self::FluxPro1 => "flux_pro_1",
-      Self::FluxPro11 => "flux_pro_1p1",
-      Self::FluxPro11Ultra => "flux_pro_1p1_ultra",
-      Self::FluxProKontextMax => "flux_pro_kontext_max",
-      Self::Flux2LoraAngles => "flux_2_lora_angles",
-      Self::GptImage1 => "gpt_image_1",
-      Self::GptImage1p5 => "gpt_image_1p5",
-      Self::GptImage2 => "gpt_image_2",
-      Self::GptImage2p5Flare => "gpt_image_2p5_flare",
-      Self::GptImage2p5Sunburst => "gpt_image_2p5_sunburst",
-      Self::GptImage2p6Flare => "gpt_image_2p6_flare",
-      Self::GptImage2p6Sunburst => "gpt_image_2p6_sunburst",
-      Self::GrokImage => "grok_image",
-      Self::GrokImagineImage => "grok_imagine_image",
-      Self::GrokImagineImageQuality => "grok_imagine_image_q",
-      Self::Recraft3 => "recraft_3",
-      Self::SeedEdit3 => "seededit_3",
-      Self::Qwen => "qwen",
-      Self::QwenEdit2511Angles => "qwen_edit_2511_angles",
-      Self::Gemini25Flash => "gemini_25_flash",
-      Self::NanoBanana => "nano_banana",
-      Self::NanoBanana2 => "nano_banana_2",
-      Self::NanoBanana2p1 => "nano_banana_2p1",
-      Self::NanoBanana3 => "nano_banana_3",
-      Self::NanoBananaPro => "nano_banana_pro",
-      Self::Seedream4 => "seedream_4",
-      Self::Seedream4p5 => "seedream_4p5",
-      Self::Seedream5Lite => "seedream_5_lite",
-      Self::Seedream5p5 => "seedream_5p5",
-      Self::Seedream5p0Pro => "seedream_5p0_pro",
-      Self::Seedream5p0ProUltra => "seedream_5p0_pro_u",
-      Self::Midjourney => "midjourney",
-      Self::MidjourneyV6 => "midjourney_v6",
-      Self::MidjourneyV6p1 => "midjourney_v6p1",
-      Self::MidjourneyV6p1Raw => "midjourney_v6p1_raw",
-      Self::MidjourneyV7 => "midjourney_v7",
-      Self::MidjourneyV7Draft => "midjourney_v7_draft",
-      Self::MidjourneyV7DraftRaw => "midjourney_v7_draft_raw",
-      Self::MidjourneyV7Raw => "midjourney_v7_raw",
-      Self::Midjourney7 => "midjourney_7",
-      Self::Midjourney7Niji => "midjourney_7_niji",
-      Self::Midjourney8 => "midjourney_8",
-
-      // Video models
-      Self::GrokVideo => "grok_video",
-      Self::GrokImagineVideo => "grok_imagine_video",
-      Self::GrokImagineVideo1p5 => "grok_imagine_video_1p5",
-      Self::Flux3 => "flux_3",
-      Self::Flux3Draft => "flux_3_draft",
-      Self::Kling16Pro => "kling_1p6_pro",
-      Self::Kling21Pro => "kling_2p1_pro",
-      Self::Kling21Master => "kling_2p1_master",
-      Self::Kling2p5TurboPro => "kling_2p5_turbo_pro",
-      Self::Kling2p6Pro => "kling_2p6_pro",
-      Self::Kling3p0Standard => "kling_3p0_standard",
-      Self::Kling3p0Pro => "kling_3p0_pro",
-      Self::Kling4p0 => "kling_4p0",
-      Self::HappyWan1p0 => "happy_wan_1p0",
-      Self::HappyHorse1p0 => "happy_horse_1p0",
-      Self::Wan3p0 => "wan_3p0",
-      Self::Wan3p0Prime => "wan_3p0_prime",
-      Self::MinimaxH3 => "minimax_h3",
-      Self::MinimaxH3Turbo => "minimax_h3_turbo",
-      Self::MinimaxH3Ultra => "minimax_h3_ultra",
-      Self::Seedance10Lite => "seedance_1p0_lite",
-      Self::Seedance10Pro => "seedance_1p0_pro",
-      Self::Seedance1p5Pro => "seedance_1p5_pro",
-      Self::Seedance2p0 => "seedance_2p0",
-      Self::Seedance2p0Fast => "seedance_2p0_fast",
-      Self::Seedance2p0BytePlus => "seedance_2p0_bp",
-      Self::Seedance2p0BytePlusFast => "seedance_2p0_bp_fast",
-      Self::Seedance2p0Ultra => "seedance_2p0_u",
-      Self::Seedance2p0UltraFast => "seedance_2p0_u_fast",
-      Self::Seedance2p0BytePlusUltra => "seedance_2p0_bpu",
-      Self::Seedance2p0BytePlusUltraFast => "seedance_2p0_bpu_fast",
-      Self::Seedance2p0Mini => "seedance_2p0_mini",
-      Self::Seedance2p0BytePlusMini => "seedance_2p0_bp_mini",
-      Self::Seedance2p0BytePlusUltraMini => "seedance_2p0_bpu_mini",
-      Self::Seedance2p5Preview => "seedance_2p5_preview",
-      Self::Seedance2p5 => "seedance_2p5",
-      Self::Seedance2p5Ultra => "seedance_2p5_u",
-      Self::Sora2 => "sora_2",
-      Self::Sora2Pro => "sora_2_pro",
-      Self::Veo2 => "veo_2",
-      Self::Veo3 => "veo_3",
-      Self::Veo3Fast => "veo_3_fast",
-      Self::Veo3p1 => "veo_3p1",
-      Self::Veo3p1Fast => "veo_3p1_fast",
-      Self::Veo3p1Lite => "veo_3p1_lite",
-      Self::ViduQ3 => "vidu_q3",
-      Self::ViduQ3Turbo => "vidu_q3_turbo",
-
-      // Audio models
-      Self::SunoMusic => "suno_music",
-      Self::SunoRemix => "suno_remix",
-      Self::SunoSounds => "suno_sounds",
-      Self::SunoSample => "suno_sample",
-      Self::SeedAudio1p0 => "seed_audio_1p0",
-
-      Self::PreviewModel => "preview_model",
-      Self::PreviewModelFast => "preview_model_fast",
-      Self::SwitchX => "switch_x",
-
-      // 3D Object generation models
-      Self::Hunyuan3d2_0 => "hunyuan_3d_2p0",
-      Self::Hunyuan3d2_1 => "hunyuan_3d_2p1",
-      Self::Hunyuan3d3 => "hunyuan_3d_3",
-      Self::Hunyuan3d3_1Pro => "hunyuan_3d_3p1_pro",
-      Self::Hunyuan3d3_1Rapid => "hunyuan_3d_3p1_rapid",
-      Self::Hunyuan3d3_1Part => "hunyuan_3d_3p1_part",
-      Self::Hunyuan3d3_1SmartTopology => "hunyuan_3d_3p1_topology",
-      Self::Tripo3dH3_1 => "tripo3d_h3p1",
-      Self::MeshyV6 => "meshy_v6",
-      Self::Rodin2_5Fast => "rodin_2p5_fast",
-
-      // Splat generation models (World Labs)
-      Self::Marble0p1Mini => "marble_0p1_mini",
-      Self::Marble0p1Plus => "marble_0p1_plus",
-      Self::Marble1p0 => "marble_1p0",
-      Self::Marble1p0Draft => "marble_1p0_draft",
-      Self::Marble1p1 => "marble_1p1",
-      Self::Marble1p1Plus => "marble_1p1_plus",
-      Self::TripoSplat => "triposplat",
-    }
-  }
-
   pub fn from_str(value: &str) -> Result<Self, String> {
     Self::deserialize(StrDeserializer::<DeserializeError>::new(value))
       .map_err(|_| format!("invalid value: {:?}", value))
@@ -502,8 +79,7 @@ impl InferenceModelType {
 
   /// Infallibly map a [`CommonModelType`] to its [`InferenceModelType`]
   /// counterpart. The mapping is exhaustively 1:1 by variant name; when a
-  /// new variant is added to `CommonModelType`, this match will fail to
-  /// compile until you mirror the variant here too.
+  /// new shared variant is added, this match requires a corresponding arm.
   pub fn from_common_model_type(common: CommonModelType) -> Self {
     match common {
       // Image models
