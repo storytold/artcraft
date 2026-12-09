@@ -17,6 +17,7 @@ use crate::generate::generate_image::providers::artcraft::build_common::build_ar
 use crate::generate::generate_image::providers::artcraft::request_common::send_artcraft_omni_image_request;
 
 pub const MAX_REFERENCE_IMAGES: usize = 14;
+const NANO_BANANA_3_GROSS_MARGIN_PERCENT: u64 = 5;
 
 #[derive(Clone, Debug)]
 pub struct ArtcraftReplicateNanoBananaRequest {
@@ -28,6 +29,7 @@ pub struct ArtcraftReplicateNanoBananaRequest {
 pub struct ReplicateNanoBananaSettings {
   pub resolution: &'static str,
   pub aspect_ratio: &'static str,
+  model: RouterImageModel,
   supplier_hundredths_of_cent: u64,
 }
 
@@ -102,11 +104,14 @@ impl ReplicateNanoBananaSettings {
       Some(RouterAspectRatio::WideTwentyOneByNine) => "21:9",
       _ => return Err(invalid("Unsupported aspect ratio for this Nano Banana model")),
     };
-    Ok(Self { resolution, aspect_ratio, supplier_hundredths_of_cent })
+    Ok(Self { resolution, aspect_ratio, model: builder.model, supplier_hundredths_of_cent })
   }
 
   pub fn retail_credits(&self) -> u64 {
-    (self.supplier_hundredths_of_cent * 115).div_ceil(10_000)
+    match self.model {
+      RouterImageModel::NanoBanana3 => self.supplier_hundredths_of_cent.div_ceil(100 - NANO_BANANA_3_GROSS_MARGIN_PERCENT),
+      _ => (self.supplier_hundredths_of_cent * 115).div_ceil(10_000),
+    }
   }
 }
 
@@ -155,11 +160,11 @@ mod tests {
 
   #[test]
   fn both_replicate_models_quote_their_per_resolution_price() {
-    for model in [RouterImageModel::NanoBanana2p1, RouterImageModel::NanoBanana3] {
+    for (model, four_k_credits) in [(RouterImageModel::NanoBanana2p1, 14), (RouterImageModel::NanoBanana3, 12)] {
       for (resolution, credits) in [
         (RouterResolution::OneK, 4),
         (RouterResolution::TwoK, 6),
-        (RouterResolution::FourK, 14),
+        (RouterResolution::FourK, four_k_credits),
       ] {
         let builder = GenerateImageRequestBuilder {
           model,
