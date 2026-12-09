@@ -28,7 +28,7 @@ import {
   usePromptVideoStore,
   usePromptEditStore,
 } from "@storyteller/ui-promptbox";
-import { Model } from "@storyteller/model-list";
+import { formatResolution, ImageModel, Model } from "@storyteller/model-list";
 import { useCurrency } from "./use-currency";
 import { useVideoCostEstimate } from "./useVideoCostEstimate";
 import { useImageCostEstimate } from "./useImageCostEstimate";
@@ -171,7 +171,10 @@ export function CostBreakdownModal({ activeTabId }: CostBreakdownModalProps) {
         };
       case ModelPage.TextToImage:
         return {
-          resolution: promptImage.resolution,
+          resolution:
+            selectedModel instanceof ImageModel && selectedModel.supportsNewResolution()
+              ? promptImage.commonResolution ?? selectedModel.defaultResolution
+              : promptImage.resolution,
           generationCount: promptImage.generationCount,
           label: "Images",
         };
@@ -233,8 +236,7 @@ export function CostBreakdownModal({ activeTabId }: CostBreakdownModalProps) {
     : creditsPerGeneration * storeData.generationCount;
 
   // Convert credits to USD first (1 credit = $0.01), then to selected currency
-  const usdAmount = (totalCredits ?? 0) * 0.01;
-  const formattedPrice = formatPrice(usdAmount);
+  const formattedPrice = totalCredits == null ? "—" : formatPrice(totalCredits * 0.01);
 
   // Select options formatted for the Select component
   const selectOptions = currencyOptions.map((o) => ({
@@ -369,7 +371,7 @@ export function CostBreakdownModal({ activeTabId }: CostBreakdownModalProps) {
                 <div className="flex justify-between items-center">
                   <span className="text-base-fg/60">Resolution</span>
                   <span className="text-base-fg font-medium uppercase">
-                    {storeData.resolution}
+                    {formatResolution(storeData.resolution)}
                   </span>
                 </div>
               )}
