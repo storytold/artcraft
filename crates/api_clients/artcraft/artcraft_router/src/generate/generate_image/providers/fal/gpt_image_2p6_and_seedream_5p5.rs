@@ -212,6 +212,84 @@ mod tests {
   use tokens::tokens::media_files::MediaFileToken;
 
   #[test]
+  fn gpt_image_preserves_ratio_and_quality_in_the_quote_and_payload() {
+    use RouterAspectRatio as Ratio;
+    use RouterQuality as Quality;
+
+    for (ratio, width, height) in [
+      (Ratio::WideFourByThree, 1024, 768),
+      (Ratio::TallThreeByFour, 768, 1024),
+      (Ratio::WideSixteenByNine, 1920, 1072),
+      (Ratio::TallNineBySixteen, 1072, 1920),
+    ] {
+      let mut previous_cost = 0;
+      for (quality, label) in [(Quality::Low, "low"), (Quality::Medium, "medium"), (Quality::Max, "max")] {
+        let result = request(GenerateImageRequestBuilder {
+          aspect_ratio: Some(ratio),
+          quality: Some(quality),
+          ..builder(RouterImageModel::GptImage2p6Flare)
+        });
+        assert!(matches!(result.provider(), RouterProvider::Fal));
+        let cost = result.estimate_cost().cost_in_credits.unwrap();
+        assert!(cost > previous_cost);
+        previous_cost = cost;
+        let Request::Fal { payload, .. } = result.request else { panic!("expected Fal payload") };
+        assert_eq!(payload["quality"], label);
+        assert_eq!(payload["image_size"], json!({ "width": width, "height": height }));
+      }
+    }
+  }
+
+  #[test]
+  fn seedream_respects_output_budget_across_landscape_and_portrait() {
+    use RouterAspectRatio as Ratio;
+    use RouterResolution as Res;
+
+    for (resolution, expected_cost, dimensions) in [
+      (Res::OneK, 3, [(1280, 720), (720, 1280), (1280, 960), (960, 1280), (1024, 1024)]),
+      (Res::TwoK, 6, [(2560, 1440), (1440, 2560), (2304, 1728), (1728, 2304), (2048, 2048)]),
+      (Res::FourK, 12, [(3840, 2160), (2160, 3840), (3312, 2480), (2480, 3312), (2880, 2880)]),
+    ] {
+      let ratios = [Ratio::WideSixteenByNine, Ratio::TallNineBySixteen, Ratio::WideFourByThree, Ratio::TallThreeByFour, Ratio::Square];
+      for (ratio, (width, height)) in ratios.into_iter().zip(dimensions) {
+        let result = request(GenerateImageRequestBuilder {
+          resolution: Some(resolution),
+          aspect_ratio: Some(ratio),
+          ..builder(RouterImageModel::Seedream5p5)
+        });
+        assert_eq!(result.estimate_cost().cost_in_credits, Some(expected_cost));
+        let Request::Fal { payload, .. } = result.request else { panic!("expected Fal payload") };
+        assert_eq!(payload["image_size"], json!({ "width": width, "height": height }));
+      }
+    }
+  }
+
+  #[test]
+  fn image_validation_rejects_options_only_the_other_provider_accepts() {
+    let model = RouterImageModel::GptImage2p6Sunburst;
+    for params in [
+      GenerateImageRequestBuilder { prompt: Some(" ".into()), ..builder(model) },
+      GenerateImageRequestBuilder { prompt: Some("é".repeat(32_001)), ..builder(model) },
+      GenerateImageRequestBuilder { resolution: Some(RouterResolution::FourK), ..builder(model) },
+      GenerateImageRequestBuilder { aspect_ratio: Some(RouterAspectRatio::WideTwentyOneByNine), ..builder(model) },
+    ] {
+      assert!(matches!(params.build2(), Err(ArtcraftRouterError::InvalidInput(_))));
+    }
+
+    let artcraft_urls = GenerateImageRequestBuilder {
+      provider: RouterProvider::Artcraft,
+      image_inputs: Some(ImageListRef::Urls(vec!["https://example.com/reference.png".into()])),
+      ..builder(model)
+    };
+    assert!(matches!(artcraft_urls.build2(), Err(ArtcraftRouterError::Client(ClientError::ArtcraftOnlySupportsMediaTokens))));
+    let fal_tokens = GenerateImageRequestBuilder {
+      image_inputs: Some(ImageListRef::MediaFileTokens(vec![MediaFileToken::generate()])),
+      ..builder(model)
+    };
+    assert!(matches!(fal_tokens.build2(), Err(ArtcraftRouterError::Client(ClientError::FalOnlySupportsUrls))));
+  }
+
+  #[test]
   fn image_models_select_their_own_text_and_edit_endpoints() {
     for (model, prefix) in [(RouterImageModel::GptImage2p6Flare, "openai/gpt-image-2.6/flare"), (RouterImageModel::GptImage2p6Sunburst, "openai/gpt-image-2.6/sunburst"), (RouterImageModel::Seedream5p5, "bytedance/seedream/v5.5")] {
       let text = request(builder(model));

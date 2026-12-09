@@ -133,8 +133,8 @@ impl Kling4p0Request {
 
 fn ratio(ratio: Option<RouterAspectRatio>) -> Result<&'static str, ArtcraftRouterError> {
   match ratio {
-    None | Some(RouterAspectRatio::Auto | RouterAspectRatio::WideSixteenByNine) => Ok("16:9"),
-    Some(RouterAspectRatio::TallNineBySixteen) => Ok("9:16"),
+    None | Some(RouterAspectRatio::Auto | RouterAspectRatio::Wide | RouterAspectRatio::WideSixteenByNine) => Ok("16:9"),
+    Some(RouterAspectRatio::Tall | RouterAspectRatio::TallNineBySixteen) => Ok("9:16"),
     Some(RouterAspectRatio::Square) => Ok("1:1"),
     Some(RouterAspectRatio::WideFourByThree) => Ok("4:3"),
     Some(RouterAspectRatio::TallThreeByFour) => Ok("3:4"),
@@ -178,6 +178,52 @@ mod tests {
   use super::*;
   use crate::api::router_video_model::RouterVideoModel;
   use tokens::tokens::media_files::MediaFileToken;
+
+  #[test]
+  fn text_video_uses_requested_catalog_ratios_and_720p_quote() {
+    use RouterAspectRatio as Ratio;
+    for (ratio, expected) in [
+      (Ratio::Wide, "16:9"),
+      (Ratio::Tall, "9:16"),
+      (Ratio::Square, "1:1"),
+      (Ratio::WideFourByThree, "4:3"),
+      (Ratio::TallThreeByFour, "3:4"),
+      (Ratio::WideTwentyOneByNine, "21:9"),
+    ] {
+      let result = request(GenerateVideoRequestBuilder {
+        aspect_ratio: Some(ratio),
+        resolution: Some(RouterResolution::SevenTwentyP),
+        ..builder()
+      });
+      assert!(matches!(result.provider(), RouterProvider::Fal));
+      assert!(result.estimate_cost().cost_in_credits < request(builder()).estimate_cost().cost_in_credits);
+      let Request::Fal { payload, .. } = result.request else { panic!("expected Fal payload") };
+      assert_eq!(payload["aspect_ratio"], expected);
+      assert_eq!(payload["resolution"], "720p");
+    }
+  }
+
+  #[test]
+  fn rejects_options_kling_does_not_send_to_the_provider() {
+    for params in [
+      GenerateVideoRequestBuilder { video_batch_count: Some(2), ..builder() },
+      GenerateVideoRequestBuilder { duration_seconds: Some(31), ..builder() },
+      GenerateVideoRequestBuilder { resolution: Some(RouterResolution::FourEightyP), ..builder() },
+      GenerateVideoRequestBuilder { prompt: Some("é".repeat(26_001)), ..builder() },
+      GenerateVideoRequestBuilder { prompt: None, ..builder() },
+      GenerateVideoRequestBuilder { aspect_ratio: Some(RouterAspectRatio::TallTwoByThree), ..builder() },
+      GenerateVideoRequestBuilder { reference_images: Some(ImageListRef::Urls(vec!["https://example.com/reference.png".into()])), ..builder() },
+    ] {
+      assert!(matches!(params.build2(), Err(ArtcraftRouterError::InvalidInput(_))));
+    }
+
+    let frame = GenerateVideoRequestBuilder {
+      start_frame: Some(ImageRef::Url("https://example.com/start.png".into())),
+      end_frame: Some(ImageRef::MediaFileToken(MediaFileToken::generate())),
+      ..builder()
+    };
+    assert!(matches!(frame.build2(), Err(ArtcraftRouterError::Client(ClientError::FalOnlySupportsUrls))));
+  }
 
   #[test]
   fn text_mode_uses_the_text_endpoint_and_requested_duration() {

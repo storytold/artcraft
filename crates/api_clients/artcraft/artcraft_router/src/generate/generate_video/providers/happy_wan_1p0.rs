@@ -206,6 +206,9 @@ mod tests {
     for builder in [
       GenerateVideoRequestBuilder { duration_seconds: Some(46), ..Default::default() },
       GenerateVideoRequestBuilder { video_batch_count: Some(2), ..Default::default() },
+      GenerateVideoRequestBuilder { resolution: Some(RouterResolution::FourK), ..Default::default() },
+      GenerateVideoRequestBuilder { aspect_ratio: Some(RouterAspectRatio::WideTwentyOneByNine), ..Default::default() },
+      GenerateVideoRequestBuilder { prompt: Some("é".repeat(MAX_PROMPT_CHARS + 1)), ..Default::default() },
       GenerateVideoRequestBuilder {
         end_frame: Some(ImageRef::MediaFileToken(MediaFileToken::generate())),
         ..Default::default()
@@ -216,6 +219,29 @@ mod tests {
       },
     ] {
       assert!(HappyWanSettings::from_builder(&builder).is_err());
+    }
+  }
+
+  #[test]
+  fn keyframe_quotes_keep_orientation_and_refund_policy() {
+    let start_frame = MediaFileToken::generate();
+    for (ratio, wire_ratio) in [
+      (RouterAspectRatio::Tall, CommonAspectRatio::TallNineBySixteen),
+      (RouterAspectRatio::Square, CommonAspectRatio::Square),
+    ] {
+      let VideoGenerationDraftOrRequest::Request(VideoGenerationRequest::ArtcraftHappyWan1p0(request)) =
+        build_happy_wan_1p0(GenerateVideoRequestBuilder {
+          aspect_ratio: Some(ratio),
+          start_frame: Some(ImageRef::MediaFileToken(start_frame.clone())),
+          ..Default::default()
+        }).unwrap()
+      else { panic!("expected an ArtCraft HappyWan request"); };
+
+      assert_eq!(request.request.aspect_ratio, Some(wire_ratio));
+      assert_eq!(request.request.start_frame_image_media_token.as_ref(), Some(&start_frame));
+      let quote = request.estimate_cost();
+      assert!(quote.cost_in_credits.unwrap() > 0);
+      assert_eq!(quote.failures_are_refunded, Some(true));
     }
   }
 

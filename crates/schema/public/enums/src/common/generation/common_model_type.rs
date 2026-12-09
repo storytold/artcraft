@@ -2,12 +2,13 @@
 // enum's own coders, variant lists, and tests; suppress the lint file-wide.
 #![allow(deprecated)]
 
+use serde::de::value::{Error as DeserializeError, StrDeserializer};
+use serde::Deserialize;
 use std::collections::BTreeSet;
+use strum::{EnumIter, IntoEnumIterator};
 
 #[cfg(test)]
 use strum::EnumCount;
-#[cfg(test)]
-use strum::EnumIter;
 use utoipa::ToSchema;
 
 use crate::common::generation::common_model_class::CommonModelClass;
@@ -27,7 +28,8 @@ pub const MAX_LENGTH: usize = 24;
 ///
 /// NB: This will be used by a variety of tables (MySQL and sqlite)!
 /// Keep the max length to 24 characters.
-#[cfg_attr(test, derive(EnumIter, EnumCount))]
+#[derive(EnumIter)]
+#[cfg_attr(test, derive(EnumCount))]
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Ord, PartialOrd, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum CommonModelType {
@@ -445,271 +447,12 @@ impl CommonModelType {
   }
 
   pub fn from_str(job_status: &str) -> Result<Self, String> {
-    match job_status {
-      // Image models
-      "flux_1_dev" => Ok(Self::Flux1Dev),
-      "flux_1_schnell" => Ok(Self::Flux1Schnell),
-      "flux_dev_juggernaut" => Ok(Self::FluxDevJuggernaut),
-      "flux_pro_1" => Ok(Self::FluxPro1),
-      "flux_pro_1p1" => Ok(Self::FluxPro11),
-      "flux_pro_1p1_ultra" => Ok(Self::FluxPro11Ultra),
-      "flux_pro_kontext_max" => Ok(Self::FluxProKontextMax),
-      "flux_2_lora_angles" => Ok(Self::Flux2LoraAngles),
-      "gpt_image_1" => Ok(Self::GptImage1),
-      "gpt_image_1p5" => Ok(Self::GptImage1p5),
-      "gpt_image_2" => Ok(Self::GptImage2),
-      "gpt_image_2p5_flare" => Ok(Self::GptImage2p5Flare),
-      "gpt_image_2p5_sunburst" => Ok(Self::GptImage2p5Sunburst),
-      "gpt_image_2p6_flare" => Ok(Self::GptImage2p6Flare),
-      "gpt_image_2p6_sunburst" => Ok(Self::GptImage2p6Sunburst),
-      "grok_image" => Ok(Self::GrokImage),
-      "grok_imagine_image" => Ok(Self::GrokImagineImage),
-      "grok_imagine_image_q" => Ok(Self::GrokImagineImageQuality),
-      "recraft_3" => Ok(Self::Recraft3),
-      "seededit_3" => Ok(Self::SeedEdit3),
-      "qwen" => Ok(Self::Qwen),
-      "qwen_edit_2511_angles" => Ok(Self::QwenEdit2511Angles),
-      "gemini_25_flash" => Ok(Self::Gemini25Flash),
-      "nano_banana" => Ok(Self::NanoBanana),
-      "nano_banana_2" => Ok(Self::NanoBanana2),
-      "nano_banana_2p1" => Ok(Self::NanoBanana2p1),
-      "nano_banana_3" => Ok(Self::NanoBanana3),
-      "nano_banana_pro" => Ok(Self::NanoBananaPro),
-      "seedream_4" => Ok(Self::Seedream4),
-      "seedream_4p5" => Ok(Self::Seedream4p5),
-      "seedream_5_lite" => Ok(Self::Seedream5Lite),
-      "seedream_5p5" => Ok(Self::Seedream5p5),
-      "seedream_5p0_pro" => Ok(Self::Seedream5p0Pro),
-      "seedream_5p0_pro_u" => Ok(Self::Seedream5p0ProUltra),
-      "midjourney" => Ok(Self::Midjourney),
-      "midjourney_v6" => Ok(Self::MidjourneyV6),
-      "midjourney_v6p1" => Ok(Self::MidjourneyV6p1),
-      "midjourney_v6p1_raw" => Ok(Self::MidjourneyV6p1Raw),
-      "midjourney_v7" => Ok(Self::MidjourneyV7),
-      "midjourney_v7_draft" => Ok(Self::MidjourneyV7Draft),
-      "midjourney_v7_draft_raw" => Ok(Self::MidjourneyV7DraftRaw),
-      "midjourney_v7_raw" => Ok(Self::MidjourneyV7Raw),
-      "midjourney_7" => Ok(Self::Midjourney7),
-      "midjourney_7_niji" => Ok(Self::Midjourney7Niji),
-      "midjourney_8" => Ok(Self::Midjourney8),
-
-      // Video models
-      "grok_video" => Ok(Self::GrokVideo),
-      "grok_imagine_video" => Ok(Self::GrokImagineVideo),
-      "grok_imagine_video_1p5" => Ok(Self::GrokImagineVideo1p5),
-      "flux_3" => Ok(Self::Flux3),
-      "flux_3_draft" => Ok(Self::Flux3Draft),
-      "kling_1p6_pro" => Ok(Self::Kling16Pro),
-      "kling_2p1_pro" => Ok(Self::Kling21Pro),
-      "kling_2p1_master" => Ok(Self::Kling21Master),
-      "kling_2p5_turbo_pro" => Ok(Self::Kling2p5TurboPro),
-      "kling_2p6_pro" => Ok(Self::Kling2p6Pro),
-      "kling_3p0_standard" => Ok(Self::Kling3p0Standard),
-      "kling_3p0_pro" => Ok(Self::Kling3p0Pro),
-      "kling_4p0" => Ok(Self::Kling4p0),
-      "happy_wan_1p0" => Ok(Self::HappyWan1p0),
-      "happy_horse_1p0" => Ok(Self::HappyHorse1p0),
-      "wan_3p0" => Ok(Self::Wan3p0),
-      "wan_3p0_prime" => Ok(Self::Wan3p0Prime),
-      "minimax_h3" => Ok(Self::MinimaxH3),
-      "minimax_h3_turbo" => Ok(Self::MinimaxH3Turbo),
-      "minimax_h3_ultra" => Ok(Self::MinimaxH3Ultra),
-      "seedance_1p0_lite" => Ok(Self::Seedance10Lite),
-      "seedance_1p0_pro" => Ok(Self::Seedance10Pro),
-      "seedance_1p5_pro" => Ok(Self::Seedance1p5Pro),
-      "seedance_2p0" => Ok(Self::Seedance2p0),
-      "seedance_2p0_fast" => Ok(Self::Seedance2p0Fast),
-      "seedance_2p0_bp" => Ok(Self::Seedance2p0BytePlus),
-      "seedance_2p0_bp_fast" => Ok(Self::Seedance2p0BytePlusFast),
-      "seedance_2p0_u" => Ok(Self::Seedance2p0Ultra),
-      "seedance_2p0_u_fast" => Ok(Self::Seedance2p0UltraFast),
-      "seedance_2p0_bpu" => Ok(Self::Seedance2p0BytePlusUltra),
-      "seedance_2p0_bpu_fast" => Ok(Self::Seedance2p0BytePlusUltraFast),
-      "seedance_2p0_mini" => Ok(Self::Seedance2p0Mini),
-      "seedance_2p0_bp_mini" => Ok(Self::Seedance2p0BytePlusMini),
-      "seedance_2p0_bpu_mini" => Ok(Self::Seedance2p0BytePlusUltraMini),
-      "seedance_2p5_preview" => Ok(Self::Seedance2p5Preview),
-      "seedance_2p5" => Ok(Self::Seedance2p5),
-      "seedance_2p5_u" => Ok(Self::Seedance2p5Ultra),
-      "sora_2" => Ok(Self::Sora2),
-      "sora_2_pro" => Ok(Self::Sora2Pro),
-      "veo_2" => Ok(Self::Veo2),
-      "veo_3" => Ok(Self::Veo3),
-      "veo_3_fast" => Ok(Self::Veo3Fast),
-      "veo_3p1" => Ok(Self::Veo3p1),
-      "veo_3p1_fast" => Ok(Self::Veo3p1Fast),
-      "veo_3p1_lite" => Ok(Self::Veo3p1Lite),
-      "vidu_q3" => Ok(Self::ViduQ3),
-      "vidu_q3_turbo" => Ok(Self::ViduQ3Turbo),
-
-      // Audio models
-      "suno_music" => Ok(Self::SunoMusic),
-      "suno_remix" => Ok(Self::SunoRemix),
-      "suno_sounds" => Ok(Self::SunoSounds),
-      "suno_sample" => Ok(Self::SunoSample),
-      "seed_audio_1p0" => Ok(Self::SeedAudio1p0),
-
-      "preview_model" => Ok(Self::PreviewModel),
-      "preview_model_fast" => Ok(Self::PreviewModelFast),
-      "switch_x" => Ok(Self::SwitchX),
-
-      // 3D Object generation models
-      "hunyuan_3d_2p0" => Ok(Self::Hunyuan3d2_0),
-      "hunyuan_3d_2p1" => Ok(Self::Hunyuan3d2_1),
-      "hunyuan_3d_3" => Ok(Self::Hunyuan3d3),
-      "hunyuan_3d_3p1_pro" => Ok(Self::Hunyuan3d3_1Pro),
-      "hunyuan_3d_3p1_rapid" => Ok(Self::Hunyuan3d3_1Rapid),
-      "hunyuan_3d_3p1_part" => Ok(Self::Hunyuan3d3_1Part),
-      "hunyuan_3d_3p1_topology" => Ok(Self::Hunyuan3d3_1SmartTopology),
-      "tripo3d_h3p1" => Ok(Self::Tripo3dH3_1),
-      "meshy_v6" => Ok(Self::MeshyV6),
-      "rodin_2p5_fast" => Ok(Self::Rodin2_5Fast),
-
-      // Splat generation models (World Labs)
-      "marble_0p1_mini" => Ok(Self::Marble0p1Mini),
-      "marble_0p1_plus" => Ok(Self::Marble0p1Plus),
-      "marble_1p0" => Ok(Self::Marble1p0),
-      "marble_1p0_draft" => Ok(Self::Marble1p0Draft),
-      "marble_1p1" => Ok(Self::Marble1p1),
-      "marble_1p1_plus" => Ok(Self::Marble1p1Plus),
-      "triposplat" => Ok(Self::TripoSplat),
-
-      _ => Err(format!("invalid model_type: {:?}", job_status)),
-    }
+    Self::deserialize(StrDeserializer::<DeserializeError>::new(job_status))
+      .map_err(|_| format!("invalid model_type: {:?}", job_status))
   }
 
   pub fn all_variants() -> BTreeSet<Self> {
-    // NB: BTreeSet is sorted
-    // NB: BTreeSet::from() isn't const, but not worth using LazyStatic, etc.
-    BTreeSet::from([
-      // Image models
-      Self::Flux1Dev,
-      Self::Flux1Schnell,
-      Self::FluxDevJuggernaut,
-      Self::FluxPro1,
-      Self::FluxPro11,
-      Self::FluxPro11Ultra,
-      Self::FluxProKontextMax,
-      Self::Flux2LoraAngles,
-      Self::GptImage1,
-      Self::GptImage1p5,
-      Self::GptImage2,
-      Self::GptImage2p5Flare,
-      Self::GptImage2p5Sunburst,
-      Self::GptImage2p6Flare,
-      Self::GptImage2p6Sunburst,
-      Self::GrokImage,
-      Self::GrokImagineImage,
-      Self::GrokImagineImageQuality,
-      Self::Recraft3,
-      Self::SeedEdit3,
-      Self::Qwen,
-      Self::QwenEdit2511Angles,
-      Self::Gemini25Flash,
-      Self::NanoBanana,
-      Self::NanoBanana2,
-      Self::NanoBanana2p1,
-      Self::NanoBanana3,
-      Self::NanoBananaPro,
-      Self::Seedream4,
-      Self::Seedream4p5,
-      Self::Seedream5Lite,
-      Self::Seedream5p5,
-      Self::Seedream5p0Pro,
-      Self::Seedream5p0ProUltra,
-      Self::Midjourney,
-      Self::MidjourneyV6,
-      Self::MidjourneyV6p1,
-      Self::MidjourneyV6p1Raw,
-      Self::MidjourneyV7,
-      Self::MidjourneyV7Draft,
-      Self::MidjourneyV7DraftRaw,
-      Self::MidjourneyV7Raw,
-      Self::Midjourney7,
-      Self::Midjourney7Niji,
-      Self::Midjourney8,
-
-      // Video models
-      Self::GrokVideo,
-      Self::GrokImagineVideo,
-      Self::GrokImagineVideo1p5,
-      Self::Flux3,
-      Self::Flux3Draft,
-      Self::Kling16Pro,
-      Self::Kling21Pro,
-      Self::Kling21Master,
-      Self::Kling2p5TurboPro,
-      Self::Kling2p6Pro,
-      Self::Kling3p0Standard,
-      Self::Kling3p0Pro,
-      Self::Kling4p0,
-      Self::HappyWan1p0,
-      Self::HappyHorse1p0,
-      Self::Wan3p0,
-      Self::Wan3p0Prime,
-      Self::MinimaxH3,
-      Self::MinimaxH3Turbo,
-      Self::MinimaxH3Ultra,
-      Self::Seedance10Lite,
-      Self::Seedance10Pro,
-      Self::Seedance1p5Pro,
-      Self::Seedance2p0,
-      Self::Seedance2p0Fast,
-      Self::Seedance2p0BytePlus,
-      Self::Seedance2p0BytePlusFast,
-      Self::Seedance2p0Ultra,
-      Self::Seedance2p0UltraFast,
-      Self::Seedance2p0BytePlusUltra,
-      Self::Seedance2p0BytePlusUltraFast,
-      Self::Seedance2p0Mini,
-      Self::Seedance2p0BytePlusMini,
-      Self::Seedance2p0BytePlusUltraMini,
-      Self::Seedance2p5Preview,
-      Self::Seedance2p5,
-      Self::Seedance2p5Ultra,
-      Self::Sora2,
-      Self::Sora2Pro,
-      Self::Veo2,
-      Self::Veo3,
-      Self::Veo3Fast,
-      Self::Veo3p1,
-      Self::Veo3p1Fast,
-      Self::Veo3p1Lite,
-      Self::ViduQ3,
-      Self::ViduQ3Turbo,
-
-      // Audio models
-      Self::SunoMusic,
-      Self::SunoRemix,
-      Self::SunoSounds,
-      Self::SunoSample,
-      Self::SeedAudio1p0,
-
-      Self::PreviewModel,
-      Self::PreviewModelFast,
-      Self::SwitchX,
-
-      // 3D Object generation models
-      Self::Hunyuan3d2_0,
-      Self::Hunyuan3d2_1,
-      Self::Hunyuan3d3,
-      Self::Hunyuan3d3_1Pro,
-      Self::Hunyuan3d3_1Rapid,
-      Self::Hunyuan3d3_1Part,
-      Self::Hunyuan3d3_1SmartTopology,
-      Self::Tripo3dH3_1,
-      Self::MeshyV6,
-      Self::Rodin2_5Fast,
-
-      // Splat generation models (World Labs)
-      Self::Marble0p1Mini,
-      Self::Marble0p1Plus,
-      Self::Marble1p0,
-      Self::Marble1p0Draft,
-      Self::Marble1p1,
-      Self::Marble1p1Plus,
-      Self::TripoSplat,
-    ])
+    Self::iter().collect()
   }
 
   /// Returns the broad model class for this model type.

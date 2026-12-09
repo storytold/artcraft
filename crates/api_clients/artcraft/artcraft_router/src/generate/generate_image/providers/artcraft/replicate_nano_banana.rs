@@ -120,6 +120,40 @@ mod tests {
   use crate::test_helpers::base_nano_banana_2_image_request;
 
   #[test]
+  fn catalog_aspect_ratios_match_replicate_and_reference_limits() {
+    use tokens::tokens::media_files::MediaFileToken;
+
+    let mut builder = GenerateImageRequestBuilder {
+      model: RouterImageModel::NanoBanana3,
+      image_inputs: Some(ImageListRef::MediaFileTokens(vec![MediaFileToken::generate(); MAX_REFERENCE_IMAGES])),
+      ..base_nano_banana_2_image_request()
+    };
+    for (ratio, expected) in [
+      (RouterAspectRatio::Auto, "match_input_image"),
+      (RouterAspectRatio::WideThreeByTwo, "3:2"),
+      (RouterAspectRatio::TallTwoByThree, "2:3"),
+      (RouterAspectRatio::WideFourByThree, "4:3"),
+      (RouterAspectRatio::TallThreeByFour, "3:4"),
+      (RouterAspectRatio::WideFiveByFour, "5:4"),
+      (RouterAspectRatio::TallFourByFive, "4:5"),
+      (RouterAspectRatio::Wide, "16:9"),
+      (RouterAspectRatio::Tall, "9:16"),
+      (RouterAspectRatio::WideTwentyOneByNine, "21:9"),
+    ] {
+      builder.aspect_ratio = Some(ratio);
+      assert_eq!(ReplicateNanoBananaSettings::from_builder(&builder).unwrap().aspect_ratio, expected);
+    }
+    builder.aspect_ratio = Some(RouterAspectRatio::Auto);
+    builder.resolution = Some(RouterResolution::HalfK);
+    assert!(matches!(builder.clone().build2(), Err(ArtcraftRouterError::InvalidInput(_))));
+    builder.resolution = None;
+    builder.image_inputs = Some(ImageListRef::MediaFileTokens(vec![MediaFileToken::generate(); MAX_REFERENCE_IMAGES + 1]));
+    assert!(matches!(builder.clone().build2(), Err(ArtcraftRouterError::InvalidInput(_))));
+    builder.image_inputs = Some(ImageListRef::Urls(vec!["https://example.com/reference.png".into()]));
+    assert!(matches!(builder.build2(), Err(ArtcraftRouterError::Client(ClientError::ArtcraftOnlySupportsMediaTokens))));
+  }
+
+  #[test]
   fn both_replicate_models_quote_their_per_resolution_price() {
     for model in [RouterImageModel::NanoBanana2p1, RouterImageModel::NanoBanana3] {
       for (resolution, credits) in [
