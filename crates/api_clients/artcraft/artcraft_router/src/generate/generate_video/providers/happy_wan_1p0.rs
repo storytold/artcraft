@@ -26,9 +26,8 @@ pub const MAX_DURATION_SECONDS: u16 = 45;
 pub const DEFAULT_DURATION_SECONDS: u16 = 5;
 pub const MAX_PROMPT_CHARS: usize = 25_000;
 
-// Kinovi Standard, USD hundredths of a cent per output second (480p/720p/1080p).
-// https://kinovi.ai/happywan-api#pricing
-const SUPPLIER_RATES: [u64; 3] = [381, 761, 1521];
+// Kinovi standard per-second rates in hundredths of a US cent.
+const SUPPLIER_RATES: [u64; 3] = [380, 760, 1520];
 const RETAIL_MARKUP_PERCENT: u64 = 115;
 
 #[derive(Clone, Debug)]
@@ -37,8 +36,6 @@ pub struct HappyWan1p0Request {
   settings: HappyWanSettings,
 }
 
-/// The same settings and pricing are used for desktop estimates, API quotes,
-/// wallet debits, and the fixed-duration request sent to Kinovi.
 #[derive(Clone, Debug)]
 pub struct HappyWanSettings {
   pub duration_seconds: u16,
@@ -191,9 +188,9 @@ mod tests {
   #[test]
   fn fixed_duration_pricing_uses_one_retail_rounding_step() {
     for (resolution, supplier, retail) in [
-      (RouterResolution::FourEightyP, 20, 22),
-      (RouterResolution::SevenTwentyP, 39, 44),
-      (RouterResolution::TenEightyP, 77, 88),
+      (RouterResolution::FourEightyP, 19, 22),
+      (RouterResolution::SevenTwentyP, 38, 44),
+      (RouterResolution::TenEightyP, 76, 88),
     ] {
       let settings = HappyWanSettings::from_builder(&GenerateVideoRequestBuilder {
         resolution: Some(resolution),

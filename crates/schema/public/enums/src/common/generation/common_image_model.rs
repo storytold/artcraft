@@ -47,6 +47,8 @@ pub enum CommonImageModel {
   NanoBanana,
   #[serde(rename = "nano_banana_2")]
   NanoBanana2,
+  #[serde(rename = "nano_banana_2p1")]
+  NanoBanana2p1,
   #[serde(rename = "nano_banana_3")]
   NanoBanana3,
   #[serde(rename = "nano_banana_pro")]
@@ -91,6 +93,7 @@ impl CommonImageModel {
       Self::Midjourney8 => CommonModelType::Midjourney8,
       Self::NanoBanana => CommonModelType::NanoBanana,
       Self::NanoBanana2 => CommonModelType::NanoBanana2,
+      Self::NanoBanana2p1 => CommonModelType::NanoBanana2p1,
       Self::NanoBanana3 => CommonModelType::NanoBanana3,
       Self::NanoBananaPro => CommonModelType::NanoBananaPro,
       Self::Seedream4 => CommonModelType::Seedream4,
@@ -135,6 +138,7 @@ mod tests {
       assert_serialization(CommonImageModel::Midjourney8, "midjourney_8");
       assert_serialization(CommonImageModel::NanoBanana, "nano_banana");
       assert_serialization(CommonImageModel::NanoBanana2, "nano_banana_2");
+      assert_serialization(CommonImageModel::NanoBanana2p1, "nano_banana_2p1");
       assert_serialization(CommonImageModel::NanoBanana3, "nano_banana_3");
       assert_serialization(CommonImageModel::NanoBananaPro, "nano_banana_pro");
       assert_serialization(CommonImageModel::Seedream4, "seedream_4");
@@ -168,6 +172,7 @@ mod tests {
         (CommonImageModel::Midjourney8, CommonModelType::Midjourney8),
         (CommonImageModel::NanoBanana, CommonModelType::NanoBanana),
         (CommonImageModel::NanoBanana2, CommonModelType::NanoBanana2),
+        (CommonImageModel::NanoBanana2p1, CommonModelType::NanoBanana2p1),
         (CommonImageModel::NanoBanana3, CommonModelType::NanoBanana3),
         (CommonImageModel::NanoBananaPro, CommonModelType::NanoBananaPro),
         (CommonImageModel::Seedream4, CommonModelType::Seedream4),
@@ -204,7 +209,7 @@ mod tests {
     #[test]
     fn variant_count() {
       use strum::IntoEnumIterator;
-      assert_eq!(CommonImageModel::iter().len(), 28);
+      assert_eq!(CommonImageModel::iter().len(), 29);
     }
 
     #[test]

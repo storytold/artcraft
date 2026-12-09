@@ -83,6 +83,7 @@ impl TaskEnqueueSuccess{
       Some(GenerationModel::Gemini25Flash) => Some(TaskModelType::Gemini25Flash),
       Some(GenerationModel::NanoBanana) => Some(TaskModelType::NanoBanana),
       Some(GenerationModel::NanoBanana2) => Some(TaskModelType::NanoBanana2),
+      Some(GenerationModel::NanoBanana2p1) => Some(TaskModelType::NanoBanana2p1),
       Some(GenerationModel::NanoBanana3) => Some(TaskModelType::NanoBanana3),
       Some(GenerationModel::NanoBananaPro) => Some(TaskModelType::NanoBananaPro),
       Some(GenerationModel::GptImage1) => Some(TaskModelType::GptImage1),

@@ -308,6 +308,7 @@ fn task_model_type_to_generation_model(model: TaskModelType) -> Option<Generatio
     TaskModelType::GptImage2p6Sunburst => Some(GenerationModel::GptImage2p6Sunburst),
     TaskModelType::NanoBanana => Some(GenerationModel::NanoBanana),
     TaskModelType::NanoBanana2 => Some(GenerationModel::NanoBanana2),
+    TaskModelType::NanoBanana2p1 => Some(GenerationModel::NanoBanana2p1),
     TaskModelType::NanoBanana3 => Some(GenerationModel::NanoBanana3),
     TaskModelType::NanoBananaPro => Some(GenerationModel::NanoBananaPro),
     TaskModelType::Seedream4 => Some(GenerationModel::Seedream4),

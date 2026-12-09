@@ -3,9 +3,11 @@ use enums::common::generation::common_image_model::CommonImageModel;
 
 use crate::api::image_list_ref::ImageListRef;
 use crate::api::router_aspect_ratio::RouterAspectRatio;
+use crate::api::router_image_model::RouterImageModel;
 use crate::api::router_resolution::RouterResolution;
 use crate::client::router_artcraft_client::RouterArtcraftClient;
 use crate::errors::artcraft_router_error::ArtcraftRouterError;
+use crate::errors::client_error::ClientError;
 use crate::generate::generate_image::generate_image_request_builder::GenerateImageRequestBuilder;
 use crate::generate::generate_image::generate_image_response::GenerateImageResponse;
 use crate::generate::generate_image::image_generation_cost_estimate::ImageGenerationCostEstimate;
@@ -17,30 +19,37 @@ use crate::generate::generate_image::providers::artcraft::request_common::send_a
 pub const MAX_REFERENCE_IMAGES: usize = 14;
 
 #[derive(Clone, Debug)]
-pub struct ArtcraftNanoBanana3Request {
+pub struct ArtcraftReplicateNanoBananaRequest {
   request: OmniGenImageCostAndGenerateRequest,
-  settings: NanoBanana3Settings,
+  settings: ReplicateNanoBananaSettings,
 }
 
-/// Supported Replicate inputs and the retail quote for one image.
 #[derive(Clone, Debug)]
-pub struct NanoBanana3Settings {
+pub struct ReplicateNanoBananaSettings {
   pub resolution: &'static str,
   pub aspect_ratio: &'static str,
   supplier_hundredths_of_cent: u64,
 }
 
-pub fn build_artcraft_nano_banana_3(
+pub fn build_artcraft_replicate_nano_banana(
   builder: GenerateImageRequestBuilder,
 ) -> Result<ImageGenerationDraftOrRequest, ArtcraftRouterError> {
-  let settings = NanoBanana3Settings::from_builder(&builder)?;
-  let request = build_artcraft_omni_image_request(builder, CommonImageModel::NanoBanana3)?;
+  let model = match builder.model {
+    RouterImageModel::NanoBanana2p1 => CommonImageModel::NanoBanana2p1,
+    RouterImageModel::NanoBanana3 => CommonImageModel::NanoBanana3,
+    model => return Err(ArtcraftRouterError::UnsupportedModel(format!("{model:?}"))),
+  };
+  if matches!(&builder.image_inputs, Some(ImageListRef::Urls(urls)) if !urls.is_empty()) {
+    return Err(ClientError::ArtcraftOnlySupportsMediaTokens.into());
+  }
+  let settings = ReplicateNanoBananaSettings::from_builder(&builder)?;
+  let request = build_artcraft_omni_image_request(builder, model)?;
   Ok(ImageGenerationDraftOrRequest::Request(
-    ImageGenerationRequest::ArtcraftNanoBanana3(ArtcraftNanoBanana3Request { request, settings }),
+    ImageGenerationRequest::ArtcraftReplicateNanoBanana(ArtcraftReplicateNanoBananaRequest { request, settings }),
   ))
 }
 
-impl ArtcraftNanoBanana3Request {
+impl ArtcraftReplicateNanoBananaRequest {
   pub fn estimate_cost(&self) -> ImageGenerationCostEstimate {
     let credits = self.settings.retail_credits();
     ImageGenerationCostEstimate {
@@ -59,10 +68,10 @@ impl ArtcraftNanoBanana3Request {
   }
 }
 
-impl NanoBanana3Settings {
+impl ReplicateNanoBananaSettings {
   pub fn from_builder(builder: &GenerateImageRequestBuilder) -> Result<Self, ArtcraftRouterError> {
     if builder.image_batch_count.unwrap_or(1) != 1 {
-      return Err(invalid("Nano Banana 3 produces one image per request"));
+      return Err(invalid("These Nano Banana models produce one image per request"));
     }
     let input_count = match &builder.image_inputs {
       Some(ImageListRef::MediaFileTokens(tokens)) => tokens.len(),
@@ -70,15 +79,14 @@ impl NanoBanana3Settings {
       None => 0,
     };
     if input_count > MAX_REFERENCE_IMAGES {
-      return Err(invalid("Nano Banana 3 accepts up to 14 reference images"));
+      return Err(invalid("These Nano Banana models accept up to 14 reference images"));
     }
-    // Replicate's listed USD prices are $0.0336, $0.0504, and $0.1134.
-    // https://replicate.com/google/nano-banana-3
+    // Both Replicate models charge the same rates in hundredths of a US cent.
     let (resolution, supplier_hundredths_of_cent) = match builder.resolution {
       None | Some(RouterResolution::OneK) => ("1K", 336),
       Some(RouterResolution::TwoK) => ("2K", 504),
       Some(RouterResolution::FourK) => ("4K", 1134),
-      _ => return Err(invalid("Nano Banana 3 supports 1K, 2K, and 4K")),
+      _ => return Err(invalid("These Nano Banana models support 1K, 2K, and 4K")),
     };
     let aspect_ratio = match builder.aspect_ratio {
       None | Some(RouterAspectRatio::Auto) if input_count > 0 => "match_input_image",
@@ -92,7 +100,7 @@ impl NanoBanana3Settings {
       Some(RouterAspectRatio::Wide | RouterAspectRatio::WideSixteenByNine) => "16:9",
       Some(RouterAspectRatio::Tall | RouterAspectRatio::TallNineBySixteen) => "9:16",
       Some(RouterAspectRatio::WideTwentyOneByNine) => "21:9",
-      _ => return Err(invalid("Unsupported aspect ratio for Nano Banana 3")),
+      _ => return Err(invalid("Unsupported aspect ratio for this Nano Banana model")),
     };
     Ok(Self { resolution, aspect_ratio, supplier_hundredths_of_cent })
   }
@@ -112,23 +120,29 @@ mod tests {
   use crate::test_helpers::base_nano_banana_2_image_request;
 
   #[test]
-  fn nano_banana_3_quotes_each_published_price_with_the_standard_markup() {
-    for (resolution, credits) in [
-      (RouterResolution::OneK, 4),
-      (RouterResolution::TwoK, 6),
-      (RouterResolution::FourK, 14),
-    ] {
-      let settings = NanoBanana3Settings::from_builder(&GenerateImageRequestBuilder {
-        resolution: Some(resolution),
-        ..base_nano_banana_2_image_request()
-      }).unwrap();
-      assert_eq!(settings.retail_credits(), credits);
+  fn both_replicate_models_quote_their_per_resolution_price() {
+    for model in [RouterImageModel::NanoBanana2p1, RouterImageModel::NanoBanana3] {
+      for (resolution, credits) in [
+        (RouterResolution::OneK, 4),
+        (RouterResolution::TwoK, 6),
+        (RouterResolution::FourK, 14),
+      ] {
+        let builder = GenerateImageRequestBuilder {
+          model,
+          resolution: Some(resolution),
+          ..base_nano_banana_2_image_request()
+        };
+        assert_eq!(
+          builder.build2().unwrap().estimate_cost().unwrap().cost_in_credits,
+          Some(credits)
+        );
+      }
     }
   }
 
   #[test]
-  fn nano_banana_3_settings_reject_batch_counts_that_cannot_be_fulfilled() {
+  fn replicate_nano_banana_rejects_multiple_outputs() {
     let request = GenerateImageRequestBuilder { image_batch_count: Some(2), ..base_nano_banana_2_image_request() };
-    assert!(NanoBanana3Settings::from_builder(&request).is_err());
+    assert!(ReplicateNanoBananaSettings::from_builder(&request).is_err());
   }
 }

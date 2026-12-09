@@ -33,6 +33,8 @@ pub enum TaskModelType {
   NanoBanana,
   #[serde(rename = "nano_banana_2")]
   NanoBanana2,
+  #[serde(rename = "nano_banana_2p1")]
+  NanoBanana2p1,
   #[serde(rename = "nano_banana_3")]
   NanoBanana3,
   #[serde(rename = "nano_banana_pro")]
@@ -168,6 +170,7 @@ impl TaskModelType {
       Self::Gemini25Flash => "gemini_25_flash",
       Self::NanoBanana => "nano_banana",
       Self::NanoBanana2 => "nano_banana_2",
+      Self::NanoBanana2p1 => "nano_banana_2p1",
       Self::NanoBanana3 => "nano_banana_3",
       Self::NanoBananaPro => "nano_banana_pro",
       Self::GptImage1 => "gpt_image_1",
@@ -236,6 +239,7 @@ impl TaskModelType {
       "gemini_25_flash" => Ok(Self::Gemini25Flash),
       "nano_banana" => Ok(Self::NanoBanana),
       "nano_banana_2" => Ok(Self::NanoBanana2),
+      "nano_banana_2p1" => Ok(Self::NanoBanana2p1),
       "nano_banana_3" => Ok(Self::NanoBanana3),
       "nano_banana_pro" => Ok(Self::NanoBananaPro),
       "gpt_image_1" => Ok(Self::GptImage1),
@@ -307,6 +311,7 @@ impl TaskModelType {
       Self::Gemini25Flash,
       Self::NanoBanana,
       Self::NanoBanana2,
+      Self::NanoBanana2p1,
       Self::NanoBanana3,
       Self::NanoBananaPro,
       Self::GptImage1,
@@ -384,6 +389,7 @@ mod tests {
       assert_serialization(TaskModelType::Gemini25Flash, "gemini_25_flash");
       assert_serialization(TaskModelType::NanoBanana, "nano_banana");
       assert_serialization(TaskModelType::NanoBanana2, "nano_banana_2");
+      assert_serialization(TaskModelType::NanoBanana2p1, "nano_banana_2p1");
       assert_serialization(TaskModelType::NanoBanana3, "nano_banana_3");
       assert_serialization(TaskModelType::NanoBananaPro, "nano_banana_pro");
       assert_serialization(TaskModelType::GptImage1, "gpt_image_1");
@@ -451,6 +457,7 @@ mod tests {
       assert_eq!(TaskModelType::Gemini25Flash.to_str(), "gemini_25_flash");
       assert_eq!(TaskModelType::NanoBanana.to_str(), "nano_banana");
       assert_eq!(TaskModelType::NanoBanana2.to_str(), "nano_banana_2");
+      assert_eq!(TaskModelType::NanoBanana2p1.to_str(), "nano_banana_2p1");
       assert_eq!(TaskModelType::NanoBanana3.to_str(), "nano_banana_3");
       assert_eq!(TaskModelType::NanoBananaPro.to_str(), "nano_banana_pro");
       assert_eq!(TaskModelType::GptImage1.to_str(), "gpt_image_1");
@@ -514,6 +521,7 @@ mod tests {
       assert_eq!(TaskModelType::from_str("gemini_25_flash").unwrap(), TaskModelType::Gemini25Flash);
       assert_eq!(TaskModelType::from_str("nano_banana").unwrap(), TaskModelType::NanoBanana);
       assert_eq!(TaskModelType::from_str("nano_banana_2").unwrap(), TaskModelType::NanoBanana2);
+      assert_eq!(TaskModelType::from_str("nano_banana_2p1").unwrap(), TaskModelType::NanoBanana2p1);
       assert_eq!(TaskModelType::from_str("nano_banana_3").unwrap(), TaskModelType::NanoBanana3);
       assert_eq!(TaskModelType::from_str("nano_banana_pro").unwrap(), TaskModelType::NanoBananaPro);
       assert_eq!(TaskModelType::from_str("gpt_image_1").unwrap(), TaskModelType::GptImage1);
@@ -575,7 +583,7 @@ mod tests {
     #[test]
     fn all_variants() {
       let mut variants = TaskModelType::all_variants();
-      assert_eq!(variants.len(), 60);
+      assert_eq!(variants.len(), 61);
       // Image models
       assert_eq!(variants.pop_first(), Some(TaskModelType::Flux1Dev));
       assert_eq!(variants.pop_first(), Some(TaskModelType::Flux1Schnell));
@@ -587,6 +595,7 @@ mod tests {
       assert_eq!(variants.pop_first(), Some(TaskModelType::Gemini25Flash));
       assert_eq!(variants.pop_first(), Some(TaskModelType::NanoBanana));
       assert_eq!(variants.pop_first(), Some(TaskModelType::NanoBanana2));
+      assert_eq!(variants.pop_first(), Some(TaskModelType::NanoBanana2p1));
       assert_eq!(variants.pop_first(), Some(TaskModelType::NanoBanana3));
       assert_eq!(variants.pop_first(), Some(TaskModelType::NanoBananaPro));
       assert_eq!(variants.pop_first(), Some(TaskModelType::GptImage1));

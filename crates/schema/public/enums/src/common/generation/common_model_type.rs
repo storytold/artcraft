@@ -86,6 +86,8 @@ pub enum CommonModelType {
   NanoBanana,
   #[serde(rename = "nano_banana_2")]
   NanoBanana2,
+  #[serde(rename = "nano_banana_2p1")]
+  NanoBanana2p1,
   #[serde(rename = "nano_banana_3")]
   NanoBanana3,
   #[serde(rename = "nano_banana_pro")]
@@ -338,6 +340,7 @@ impl CommonModelType {
       Self::Gemini25Flash => "gemini_25_flash",
       Self::NanoBanana => "nano_banana",
       Self::NanoBanana2 => "nano_banana_2",
+      Self::NanoBanana2p1 => "nano_banana_2p1",
       Self::NanoBanana3 => "nano_banana_3",
       Self::NanoBananaPro => "nano_banana_pro",
       Self::Seedream4 => "seedream_4",
@@ -469,6 +472,7 @@ impl CommonModelType {
       "gemini_25_flash" => Ok(Self::Gemini25Flash),
       "nano_banana" => Ok(Self::NanoBanana),
       "nano_banana_2" => Ok(Self::NanoBanana2),
+      "nano_banana_2p1" => Ok(Self::NanoBanana2p1),
       "nano_banana_3" => Ok(Self::NanoBanana3),
       "nano_banana_pro" => Ok(Self::NanoBananaPro),
       "seedream_4" => Ok(Self::Seedream4),
@@ -604,6 +608,7 @@ impl CommonModelType {
       Self::Gemini25Flash,
       Self::NanoBanana,
       Self::NanoBanana2,
+      Self::NanoBanana2p1,
       Self::NanoBanana3,
       Self::NanoBananaPro,
       Self::Seedream4,
@@ -736,6 +741,7 @@ impl CommonModelType {
       Self::Gemini25Flash => CommonModelClass::Image,
       Self::NanoBanana => CommonModelClass::Image,
       Self::NanoBanana2 => CommonModelClass::Image,
+      Self::NanoBanana2p1 => CommonModelClass::Image,
       Self::NanoBanana3 => CommonModelClass::Image,
       Self::NanoBananaPro => CommonModelClass::Image,
       Self::Seedream4 => CommonModelClass::Image,
@@ -878,6 +884,7 @@ mod tests {
       assert_serialization(CommonModelType::Gemini25Flash, "gemini_25_flash");
       assert_serialization(CommonModelType::NanoBanana, "nano_banana");
       assert_serialization(CommonModelType::NanoBanana2, "nano_banana_2");
+      assert_serialization(CommonModelType::NanoBanana2p1, "nano_banana_2p1");
       assert_serialization(CommonModelType::NanoBanana3, "nano_banana_3");
       assert_serialization(CommonModelType::NanoBananaPro, "nano_banana_pro");
       assert_serialization(CommonModelType::Seedream4, "seedream_4");
@@ -1002,6 +1009,7 @@ mod tests {
       assert_eq!(CommonModelType::Gemini25Flash.to_str(), "gemini_25_flash");
       assert_eq!(CommonModelType::NanoBanana.to_str(), "nano_banana");
       assert_eq!(CommonModelType::NanoBanana2.to_str(), "nano_banana_2");
+      assert_eq!(CommonModelType::NanoBanana2p1.to_str(), "nano_banana_2p1");
       assert_eq!(CommonModelType::NanoBanana3.to_str(), "nano_banana_3");
       assert_eq!(CommonModelType::NanoBananaPro.to_str(), "nano_banana_pro");
       assert_eq!(CommonModelType::Seedream4.to_str(), "seedream_4");
@@ -1130,6 +1138,7 @@ mod tests {
       assert_eq!(CommonModelType::from_str("gemini_25_flash").unwrap(), CommonModelType::Gemini25Flash);
       assert_eq!(CommonModelType::from_str("nano_banana").unwrap(), CommonModelType::NanoBanana);
       assert_eq!(CommonModelType::from_str("nano_banana_2").unwrap(), CommonModelType::NanoBanana2);
+      assert_eq!(CommonModelType::from_str("nano_banana_2p1").unwrap(), CommonModelType::NanoBanana2p1);
       assert_eq!(CommonModelType::from_str("nano_banana_3").unwrap(), CommonModelType::NanoBanana3);
       assert_eq!(CommonModelType::from_str("nano_banana_pro").unwrap(), CommonModelType::NanoBananaPro);
       assert_eq!(CommonModelType::from_str("seedream_4").unwrap(), CommonModelType::Seedream4);
@@ -1230,7 +1239,7 @@ mod tests {
     #[test]
     fn all_variants() {
       let mut variants = CommonModelType::all_variants();
-      assert_eq!(variants.len(), 116);
+      assert_eq!(variants.len(), 117);
       // Image models
       assert_eq!(variants.pop_first(), Some(CommonModelType::Flux1Dev));
       assert_eq!(variants.pop_first(), Some(CommonModelType::Flux1Schnell));
@@ -1257,6 +1266,7 @@ mod tests {
       assert_eq!(variants.pop_first(), Some(CommonModelType::Gemini25Flash));
       assert_eq!(variants.pop_first(), Some(CommonModelType::NanoBanana));
       assert_eq!(variants.pop_first(), Some(CommonModelType::NanoBanana2));
+      assert_eq!(variants.pop_first(), Some(CommonModelType::NanoBanana2p1));
       assert_eq!(variants.pop_first(), Some(CommonModelType::NanoBanana3));
       assert_eq!(variants.pop_first(), Some(CommonModelType::NanoBananaPro));
       assert_eq!(variants.pop_first(), Some(CommonModelType::Seedream4));

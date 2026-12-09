@@ -46,6 +46,8 @@ pub enum TauriImageModel {
   NanoBanana,
   #[serde(rename = "nano_banana_2")]
   NanoBanana2,
+  #[serde(rename = "nano_banana_2p1")]
+  NanoBanana2p1,
   #[serde(rename = "nano_banana_3")]
   NanoBanana3,
   #[serde(rename = "nano_banana_pro")]
