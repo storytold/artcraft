@@ -72,7 +72,7 @@ macro_rules! define_generation_model_type {
         //FluxPro1Infill,
 
         // Video models
-        
+
         /// Generic grok video model without a version
         /// NB: This was for the consumer web login API
         #[deprecated(note = "use GrokImagineVideo instead")]
