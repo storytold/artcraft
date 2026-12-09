@@ -22,8 +22,8 @@ use crate::generate::generate_image::providers::artcraft::build_common::{build_a
 use crate::generate::generate_image::providers::artcraft::request_common::send_artcraft_omni_image_request;
 
 // Retail multipliers in basis points. Round up per output image.
-const GPT_IMAGE_RETAIL_BASIS_POINTS: u64 = 10_450;
-const SEEDREAM_RETAIL_BASIS_POINTS: u64 = 11_400;
+const GPT_IMAGE_RETAIL_BASIS_POINTS: u64 = 10_500;
+const SEEDREAM_RETAIL_BASIS_POINTS: u64 = 11_500;
 
 #[derive(Clone, Debug)]
 pub struct GptImage2p6OrSeedream5p5Request {
@@ -334,18 +334,19 @@ mod tests {
     };
     assert_eq!(request(params.clone()).cost_cents, 11);
     params.provider = RouterProvider::Artcraft;
-    assert_eq!(request(params).cost_cents, 12);
+    assert_eq!(request(params).cost_cents, 14);
   }
 
   #[test]
   fn gpt_image_quote_applies_its_markup_consistently_with_or_without_a_prompt() {
     for model in [RouterImageModel::GptImage2p6Flare, RouterImageModel::GptImage2p6Sunburst] {
-      for (quality, supplier_cents, retail_credits) in [
-        (RouterQuality::High, 13, 14),
-        (RouterQuality::XHigh, 21, 22),
+      for (quality, aspect_ratio, supplier_cents, retail_credits) in [
+        (RouterQuality::Low, Some(RouterAspectRatio::Wide), 6, 8),
+        (RouterQuality::High, None, 13, 14),
+        (RouterQuality::XHigh, None, 21, 22),
       ] {
         let mut params = GenerateImageRequestBuilder {
-          quality: Some(quality), image_batch_count: Some(2), ..builder(model)
+          quality: Some(quality), aspect_ratio, image_batch_count: Some(2), ..builder(model)
         };
         assert_eq!(request(params.clone()).cost_cents, supplier_cents);
         params.provider = RouterProvider::Artcraft;

@@ -24,7 +24,7 @@ use crate::generate::generate_video::video_generation_draft_or_request::VideoGen
 use crate::generate::generate_video::video_generation_request::VideoGenerationRequest;
 
 // Retail multiplier in basis points, applied to the supplier total in whole cents.
-const KLING_RETAIL_BASIS_POINTS: u64 = 10_925;
+const KLING_RETAIL_BASIS_POINTS: u64 = 11_000;
 
 #[derive(Clone, Debug)]
 pub struct Kling4p0Request {
@@ -254,7 +254,7 @@ mod tests {
     params.end_frame = Some(ImageRef::MediaFileToken(MediaFileToken::generate()));
     let artcraft = request(params);
     assert_eq!(fal.cost_cents, 1318);
-    assert_eq!(artcraft.cost_cents, 1440);
+    assert_eq!(artcraft.cost_cents, 1450);
     assert!(artcraft.cost_cents > request(builder()).cost_cents);
     let Request::Artcraft(omni) = artcraft.request else {
       panic!("expected an Omni request")
@@ -263,11 +263,11 @@ mod tests {
   }
 
   #[test]
-  fn five_seconds_at_default_resolution_quotes_129_credits() {
+  fn five_seconds_at_default_resolution_quotes_130_credits() {
     let fal = request(builder());
     let artcraft = request(GenerateVideoRequestBuilder { provider: RouterProvider::Artcraft, ..builder() });
     assert_eq!(fal.cost_cents, 118);
-    assert_eq!(artcraft.estimate_cost().cost_in_credits, Some(129));
+    assert_eq!(artcraft.estimate_cost().cost_in_credits, Some(130));
   }
 
   #[test]
