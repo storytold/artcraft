@@ -1,0 +1,38 @@
+{
+  "name": "kekule-sketch",
+  "version": "1.0.0",
+  "description": "A desktop chemical structure editor (clean-room implementation)",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test.js && node test3d.js && node testbabel.js",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "local.kekulesketch",
+    "productName": "Kekule Sketch",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.education"
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "linux": {
+      "target": "AppImage"
+    }
+  },
+  "allowScripts": {
+    "electron-winstaller@5.4.0": true
+  },
+  "overrides": {
+  "minimatch": "11.0.9"
+  }
+}
