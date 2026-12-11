@@ -17,11 +17,11 @@ pub fn tools() -> Vec<Tool> {
   vec![
     Tool {
       name: "artcraft_upload_image".to_string(),
-      description: "Upload a local image file for use as a generation reference. Reads a local file and sends it to ArtCraft; requires confirm: true. File must live inside the user's home directory (or ARTCRAFT_MCP_ALLOWED_DIRS), be an image type, and be <= 50 MB.".to_string(),
+      description: "Upload a local image file for use as a generation reference. Reads a local file and sends it to ArtCraft; requires confirm: true. File must live inside an automation root (read or write), be an image type, and be <= 50 MB.".to_string(),
       input_schema: Some(json!({
           "type": "object",
           "properties": {
-              "file_path": { "type": "string", "description": "Local path to an image (png/jpg/jpeg/webp/gif/bmp/avif) inside an allowed directory" },
+              "file_path": { "type": "string", "description": "Local path to an image (png/jpg/jpeg/webp/gif/bmp/avif) inside an automation root" },
               "confirm": { "type": "boolean", "description": "Must be true to confirm this local file may be read and uploaded." }
           },
           "required": ["file_path", "confirm"]
@@ -29,11 +29,11 @@ pub fn tools() -> Vec<Tool> {
     },
     Tool {
       name: "artcraft_upload_video".to_string(),
-      description: "Upload a local video file for use as a generation reference. Reads a local file and sends it to ArtCraft; requires confirm: true. File must live inside the user's home directory (or ARTCRAFT_MCP_ALLOWED_DIRS), be a video type, and be <= 512 MB.".to_string(),
+      description: "Upload a local video file for use as a generation reference. Reads a local file and sends it to ArtCraft; requires confirm: true. File must live inside an automation root (read or write), be a video type, and be <= 512 MB.".to_string(),
       input_schema: Some(json!({
           "type": "object",
           "properties": {
-              "file_path": { "type": "string", "description": "Local path to a video (mp4/mov/webm/mkv/m4v) inside an allowed directory" },
+              "file_path": { "type": "string", "description": "Local path to a video (mp4/mov/webm/mkv/m4v) inside an automation root" },
               "confirm": { "type": "boolean", "description": "Must be true to confirm this local file may be read and uploaded." }
           },
           "required": ["file_path", "confirm"]
@@ -41,11 +41,11 @@ pub fn tools() -> Vec<Tool> {
     },
     Tool {
       name: "artcraft_upload_audio".to_string(),
-      description: "Upload a local audio file. Reads a local file and sends it to ArtCraft; requires confirm: true. File must live inside the user's home directory (or ARTCRAFT_MCP_ALLOWED_DIRS), be an audio type, and be <= 100 MB.".to_string(),
+      description: "Upload a local audio file. Reads a local file and sends it to ArtCraft; requires confirm: true. File must live inside an automation root (read or write), be an audio type, and be <= 100 MB.".to_string(),
       input_schema: Some(json!({
           "type": "object",
           "properties": {
-              "file_path": { "type": "string", "description": "Local path to an audio file (mp3/wav/ogg/flac/m4a/aac/opus) inside an allowed directory" },
+              "file_path": { "type": "string", "description": "Local path to an audio file (mp3/wav/ogg/flac/m4a/aac/opus) inside an automation root" },
               "confirm": { "type": "boolean", "description": "Must be true to confirm this local file may be read and uploaded." }
           },
           "required": ["file_path", "confirm"]
@@ -64,7 +64,7 @@ pub fn tools() -> Vec<Tool> {
     },
     Tool {
       name: "artcraft_download_media_file".to_string(),
-      description: "Download a media file to local disk (max 512 MB). The filename must be a plain file name (no directories); download_dir must be inside the user's home directory (or ARTCRAFT_MCP_ALLOWED_DIRS). If the target file already exists, confirm: true is required to overwrite it.".to_string(),
+      description: "Download a media file to local disk (max 512 MB). The filename must be a plain file name (no directories); download_dir must be inside the automation write root and defaults to it. If the target file already exists, confirm: true is required to overwrite it.".to_string(),
       input_schema: Some(json!({
           "type": "object",
           "properties": {
@@ -74,7 +74,7 @@ pub fn tools() -> Vec<Tool> {
               },
               "download_dir": {
                   "type": "string",
-                  "description": "Optional local directory under home/temp/ARTCRAFT_MCP_ALLOWED_DIRS. Defaults to ~/Artcraft/downloads or the user downloads folder."
+                  "description": "Optional local directory inside the automation write root; defaults to the write root."
               },
               "filename": {
                   "type": "string",

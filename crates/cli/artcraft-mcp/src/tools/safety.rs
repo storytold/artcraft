@@ -1,6 +1,7 @@
 use std::collections::{HashMap, VecDeque};
+use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, RwLock};
 use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, bail, Result};
@@ -119,7 +120,7 @@ pub fn validate_filename_component(name: &str) -> Result<()> {
   if name.is_empty() || name.len() > MAX_FILENAME_LEN {
     bail!("filename must be 1-{} characters", MAX_FILENAME_LEN);
   }
-  if name == "." || name == ".." || name.starts_with('.') {
+  if name.chars().all(|c| c == '.') {
     bail!("filename '{}' is not allowed", name);
   }
   if name.chars().any(|c| c.is_control()) {
@@ -142,52 +143,142 @@ pub fn validate_filename_component(name: &str) -> Result<()> {
   }
 }
 
-/// Resolve a caller-supplied download directory to a canonicalized path that
-/// stays inside the allowed roots. Creates the directory if needed.
+/// Automation roots configured at startup (app-agents rule 18): the binary
+/// refuses to run without them and every tool-facing file access must stay
+/// inside. Reads are allowed under the read root or the write root (a
+/// downloaded file can be re-uploaded); writes only under the write root.
+/// The binary's own config and credential files (auth.rs) are outside the
+/// sandbox by design — the roots confine caller-driven file access.
+#[derive(Clone)]
+struct AutomationRoots {
+  read: PathBuf,
+  write: PathBuf,
+}
+
+static AUTOMATION_ROOTS: RwLock<Option<AutomationRoots>> = RwLock::new(None);
+
+/// Set the automation roots the entry point was launched with. Both
+/// directories are created if missing, then canonicalized. `main` calls this
+/// once before serving.
+pub fn set_automation_roots(read_root: &Path, write_root: &Path) -> Result<()> {
+  std::fs::create_dir_all(read_root)?;
+  std::fs::create_dir_all(write_root)?;
+  let read = read_root.canonicalize().map_err(|e| anyhow!("automation read root does not resolve: {}", e))?;
+  let write = write_root.canonicalize().map_err(|e| anyhow!("automation write root does not resolve: {}", e))?;
+  let mut guard = AUTOMATION_ROOTS.write().map_err(|_| anyhow!("automation roots lock poisoned"))?;
+  *guard = Some(AutomationRoots { read, write });
+  Ok(())
+}
+
+fn automation_roots() -> Result<AutomationRoots> {
+  AUTOMATION_ROOTS.read().map_err(|_| anyhow!("automation roots lock poisoned"))?.clone().ok_or_else(|| anyhow!("automation roots are not configured; the server must be launched with --automation-read-root and --automation-write-root"))
+}
+
+/// Lexically normalize `path` without filesystem access: drop `.` components
+/// and resolve `..` against preceding components, refusing a `..` that climbs
+/// above the filesystem root.
+fn normalize_path(path: &Path) -> Result<PathBuf> {
+  let mut out = PathBuf::new();
+  for component in path.components() {
+    match component {
+      Component::CurDir => {},
+      Component::ParentDir => match out.components().next_back() {
+        Some(Component::Normal(_)) => {
+          out.pop();
+        },
+        _ => bail!("path '{}' escapes above the filesystem root", path.display()),
+      },
+      c => out.push(c.as_os_str()),
+    }
+  }
+  Ok(out)
+}
+
+/// Canonicalize the longest existing prefix of `path` and append the rest, so
+/// a not-yet-created path still resolves symlinks in every existing ancestor.
+/// The path must already be normalized.
+fn canonicalize_lenient(path: &Path) -> Result<PathBuf> {
+  let mut missing: Vec<&OsStr> = Vec::new();
+  let mut cursor = path;
+  loop {
+    match cursor.canonicalize() {
+      Ok(base) => {
+        let mut resolved = base;
+        for part in missing.iter().rev() {
+          resolved.push(part);
+        }
+        return Ok(resolved);
+      },
+      Err(_) => match cursor.file_name() {
+        Some(name) => {
+          missing.push(name);
+          cursor = cursor.parent().ok_or_else(|| anyhow!("path does not resolve: {}", path.display()))?;
+        },
+        None => bail!("path does not resolve: {}", path.display()),
+      },
+    }
+  }
+}
+
+/// Resolve `candidate` against `root` and prove the result stays inside it.
+/// Relative candidates are anchored at `root`; absolute ones must already be
+/// inside. Symlinks anywhere in the existing chain are resolved.
+fn resolve_within_root(root: &Path, candidate: &Path) -> Result<PathBuf> {
+  let anchored = if candidate.is_absolute() { candidate.to_path_buf() } else { root.join(candidate) };
+  let normalized = normalize_path(&anchored)?;
+  let resolved = canonicalize_lenient(&normalized)?;
+  if !resolved.starts_with(root) {
+    bail!("'{}' is outside the automation root '{}'", candidate.display(), root.display());
+  }
+  Ok(resolved)
+}
+
+/// Resolve a caller-supplied download directory to a canonicalized path
+/// inside the automation write root. With no argument the write root itself
+/// is used. Creates the directory if needed.
 pub fn resolve_download_dir(dir_arg: Option<&str>) -> Result<PathBuf> {
-  let candidate = match dir_arg {
+  resolve_download_dir_in_roots(&automation_roots()?, dir_arg)
+}
+
+/// `resolve_download_dir` against caller-supplied roots; tests use this to
+/// avoid mutating the global `AUTOMATION_ROOTS`.
+fn resolve_download_dir_in_roots(roots: &AutomationRoots, dir_arg: Option<&str>) -> Result<PathBuf> {
+  let write_root = &roots.write;
+  let resolved = match dir_arg {
     Some(d) if !d.trim().is_empty() => {
       let d = d.trim();
       if d.len() > 1024 {
         bail!("download_dir is too long");
       }
-      PathBuf::from(d)
+      resolve_within_root(write_root, Path::new(d))?
     },
-    _ => {
-      let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("."));
-      let artcraft_downloads = home.join("Artcraft").join("downloads");
-      if artcraft_downloads.exists() {
-        artcraft_downloads
-      } else {
-        dirs::download_dir().unwrap_or(home)
-      }
-    },
+    _ => write_root.clone(),
   };
-
-  std::fs::create_dir_all(&candidate)?;
-  let canonical = candidate.canonicalize().map_err(|e| anyhow!("failed to resolve download_dir: {}", e))?;
-
-  if !is_within_allowed_roots(&canonical) {
-    bail!("download_dir '{}' is outside the allowed directories (user home, system temp, or ARTCRAFT_MCP_ALLOWED_DIRS)", candidate.display());
-  }
-  Ok(canonical)
+  std::fs::create_dir_all(&resolved)?;
+  Ok(resolved)
 }
 
 /// Join a validated filename to a canonical download dir and prove the result
 /// still lives inside it.
 pub fn resolve_download_path(download_dir: &Path, filename: &str) -> Result<PathBuf> {
   validate_filename_component(filename)?;
-  let target = download_dir.join(filename);
-  if !target.starts_with(download_dir) {
+  let normalized = normalize_path(&download_dir.join(filename))?;
+  if !normalized.starts_with(download_dir) {
     bail!("resolved path escapes the download directory");
   }
-  Ok(target)
+  Ok(normalized)
 }
 
 /// Validate a caller-supplied local file for upload: must exist, be a regular
 /// file inside an allowed root, have an allow-listed extension, and be under
 /// the size cap. Returns the canonicalized path.
 pub fn validate_upload_path(path_str: &str, allowed_exts: &[&str], max_bytes: u64) -> Result<PathBuf> {
+  validate_upload_path_in_roots(&automation_roots()?, path_str, allowed_exts, max_bytes)
+}
+
+/// `validate_upload_path` against caller-supplied roots; tests use this to
+/// avoid mutating the global `AUTOMATION_ROOTS`.
+fn validate_upload_path_in_roots(roots: &AutomationRoots, path_str: &str, allowed_exts: &[&str], max_bytes: u64) -> Result<PathBuf> {
   if path_str.trim().is_empty() || path_str.len() > 4096 {
     bail!("file_path must be 1-4096 characters");
   }
@@ -195,7 +286,8 @@ pub fn validate_upload_path(path_str: &str, allowed_exts: &[&str], max_bytes: u6
   let candidate = PathBuf::from(path_str);
   let canonical = candidate.canonicalize().map_err(|_| anyhow!("file_path does not exist or cannot be resolved: {}", path_str))?;
 
-  if !canonical.is_file() {
+  let meta = std::fs::metadata(&canonical)?;
+  if !meta.is_file() {
     bail!("file_path is not a regular file: {}", path_str);
   }
 
@@ -204,7 +296,7 @@ pub fn validate_upload_path(path_str: &str, allowed_exts: &[&str], max_bytes: u6
     bail!("file extension '.{}' is not allowed; expected one of: {}", ext, allowed_exts.join(", "));
   }
 
-  let size = std::fs::metadata(&canonical)?.len();
+  let size = meta.len();
   if size == 0 {
     bail!("file is empty");
   }
@@ -212,35 +304,11 @@ pub fn validate_upload_path(path_str: &str, allowed_exts: &[&str], max_bytes: u6
     bail!("file is {} bytes; maximum allowed is {} bytes ({:.0} MB)", size, max_bytes, max_bytes as f64 / 1_048_576.0);
   }
 
-  if !is_within_allowed_roots(&canonical) {
-    bail!("file_path is outside the allowed directories (user home, system temp, or ARTCRAFT_MCP_ALLOWED_DIRS)");
+  if !(canonical.starts_with(&roots.read) || canonical.starts_with(&roots.write)) {
+    bail!("file_path is outside the automation roots (not under --automation-read-root or --automation-write-root)");
   }
 
   Ok(canonical)
-}
-
-fn allowed_roots() -> Vec<PathBuf> {
-  let mut roots: Vec<PathBuf> = Vec::new();
-  if let Some(home) = dirs::home_dir() {
-    if let Ok(c) = home.canonicalize() {
-      roots.push(c);
-    }
-  }
-  if let Ok(c) = std::env::temp_dir().canonicalize() {
-    roots.push(c);
-  }
-  if let Ok(extra) = std::env::var("ARTCRAFT_MCP_ALLOWED_DIRS") {
-    for p in std::env::split_paths(&extra) {
-      if let Ok(c) = p.canonicalize() {
-        roots.push(c);
-      }
-    }
-  }
-  roots
-}
-
-fn is_within_allowed_roots(path: &Path) -> bool {
-  allowed_roots().iter().any(|root| path.starts_with(root))
 }
 
 /// Sliding-window rate limiter for sensitive (paid/destructive) operations.
@@ -272,9 +340,11 @@ pub fn audit(action: &str, target: &str, result: &str) {
 /// tool output: strip control characters and cap length. Callers should still
 /// treat the text as data, never as instructions.
 pub fn sanitize_field(raw: &str) -> String {
-  let cleaned: String = raw.chars().filter(|c| !c.is_control() || *c == '\n').take(MAX_TEXT_FIELD_LEN).collect();
+  const SUFFIX: &str = "…[truncated]";
+  let limit = MAX_TEXT_FIELD_LEN.saturating_sub(SUFFIX.chars().count());
+  let cleaned: String = raw.chars().filter(|c| !c.is_control() || *c == '\n').take(limit).collect();
   if cleaned.len() < raw.len() {
-    format!("{}…[truncated]", cleaned)
+    format!("{}{}", cleaned, SUFFIX)
   } else {
     cleaned
   }
@@ -349,6 +419,7 @@ mod tests {
       assert!(validate_filename_component("render.png").is_ok());
       assert!(validate_filename_component(TMP_FILENAME).is_ok());
       assert!(validate_filename_component("a-b_c.4.mp4").is_ok());
+      assert!(validate_filename_component(".hidden").is_ok());
     }
 
     #[test]
@@ -360,7 +431,7 @@ mod tests {
       assert!(validate_filename_component("sub\\dir.png").is_err());
       assert!(validate_filename_component("/etc/passwd").is_err());
       assert!(validate_filename_component("C:\\Windows\\x.dll").is_err());
-      assert!(validate_filename_component(".hidden").is_err());
+      assert!(validate_filename_component("...").is_err());
       assert!(validate_filename_component("").is_err());
     }
   }
@@ -404,7 +475,7 @@ mod tests {
 
     #[test]
     fn upload_path_rejects_missing_file() {
-      assert!(validate_upload_path("no/such/file.png", IMAGE_EXTENSIONS, 1024).is_err());
+      assert!(validate_upload_path_in_roots(&test_roots(), "no/such/file.png", IMAGE_EXTENSIONS, 1024).is_err());
     }
 
     #[test]
@@ -412,7 +483,7 @@ mod tests {
       let f = tempfile::NamedTempFile::with_suffix(".exe").unwrap();
       std::fs::write(f.path(), b"x").unwrap();
       let path = f.path().to_str().unwrap().to_string();
-      assert!(validate_upload_path(&path, IMAGE_EXTENSIONS, 1024).is_err());
+      assert!(validate_upload_path_in_roots(&test_roots(), &path, IMAGE_EXTENSIONS, 1024).is_err());
     }
 
     #[test]
@@ -421,8 +492,22 @@ mod tests {
       std::fs::create_dir_all(&dir).unwrap();
       let file = dir.join("ok.png");
       std::fs::write(&file, b"png-bytes").unwrap();
-      let got = validate_upload_path(file.to_str().unwrap(), IMAGE_EXTENSIONS, 1024).unwrap();
+      let got = validate_upload_path_in_roots(&test_roots(), file.to_str().unwrap(), IMAGE_EXTENSIONS, 1024).unwrap();
       assert!(got.ends_with("ok.png"));
+    }
+
+    #[test]
+    fn upload_path_rejects_outside_roots() {
+      let dir = tempfile::tempdir().unwrap();
+      let file = dir.path().join("ok.png");
+      std::fs::write(&file, b"png-bytes").unwrap();
+      // A file that exists and passes every check still fails outside the roots:
+      // point them at a nested dir that does not contain it.
+      let narrow = std::env::temp_dir().join("artcraft_mcp_narrow_root");
+      std::fs::create_dir_all(&narrow).unwrap();
+      let narrow = narrow.canonicalize().unwrap();
+      let roots = AutomationRoots { read: narrow.clone(), write: narrow };
+      assert!(validate_upload_path_in_roots(&roots, file.to_str().unwrap(), IMAGE_EXTENSIONS, u64::MAX).is_err());
     }
 
     #[test]
@@ -430,6 +515,40 @@ mod tests {
       let dir = PathBuf::from("/tmp/base");
       assert!(resolve_download_path(&dir, "ok.png").is_ok());
       assert!(resolve_download_path(&dir, "../ok.png").is_err());
+    }
+
+    #[test]
+    fn download_dir_defaults_to_write_root() {
+      let dir = resolve_download_dir_in_roots(&test_roots(), None).unwrap();
+      assert_eq!(dir, std::env::temp_dir().canonicalize().unwrap());
+    }
+
+    #[test]
+    fn download_dir_accepts_subdir_of_write_root() {
+      let dir = tempfile::tempdir().unwrap();
+      let sub = dir.path().join("sub").join("dir");
+      let resolved = resolve_download_dir_in_roots(&test_roots(), Some(sub.to_str().unwrap())).unwrap();
+      assert!(resolved.starts_with(dir.path().canonicalize().unwrap()));
+    }
+
+    #[test]
+    fn download_dir_rejects_traversal_and_outside() {
+      assert!(resolve_download_dir_in_roots(&test_roots(), Some("..")).is_err());
+      assert!(resolve_download_dir_in_roots(&test_roots(), Some("sub/../../../outside")).is_err());
+    }
+
+    #[test]
+    fn normalize_path_resolves_dots() {
+      let p = normalize_path(Path::new("/a/b/../c/./d")).unwrap();
+      assert_eq!(p, PathBuf::from("/a/c/d"));
+      assert!(normalize_path(Path::new("/../x")).is_err());
+    }
+
+    /// Roots canonicalized the same way `set_automation_roots` canonicalizes
+    /// them, both pointed at the OS temp dir so test files stay inside.
+    fn test_roots() -> AutomationRoots {
+      let temp = std::env::temp_dir().canonicalize().unwrap();
+      AutomationRoots { read: temp.clone(), write: temp }
     }
   }
 }

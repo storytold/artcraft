@@ -1,6 +1,6 @@
 {
   "name": "artcraft_download_media_file",
-  "description": "Download a media file to local disk (max 512 MB). The filename must be a plain file name (no directories); download_dir must be inside the user's home directory (or ARTCRAFT_MCP_ALLOWED_DIRS). If the target file already exists, confirm: true is required to overwrite it.",
+  "description": "Download a media file to local disk (max 512 MB). The filename must be a plain file name (no directories); download_dir must be inside the automation write root and defaults to it. If the target file already exists, confirm: true is required to overwrite it.",
   "inputSchema": {
     "properties": {
       "confirm": {
@@ -8,7 +8,7 @@
         "type": "boolean"
       },
       "download_dir": {
-        "description": "Optional local directory under home/temp/ARTCRAFT_MCP_ALLOWED_DIRS. Defaults to ~/Artcraft/downloads or the user downloads folder.",
+        "description": "Optional local directory inside the automation write root; defaults to the write root.",
         "type": "string"
       },
       "filename": {

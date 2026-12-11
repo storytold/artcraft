@@ -46,18 +46,27 @@ cargo build --release -p artcraft-mcp
 {
   "mcpServers": {
     "artcraft": {
-      "command": "/path/to/artcraft-mcp"
+      "command": "/path/to/artcraft-mcp",
+      "args": [
+        "--automation-read-root", "/path/to/Artcraft/mcp-files",
+        "--automation-write-root", "/path/to/Artcraft/mcp-files"
+      ]
     }
   }
 }
 ```
 
+Both flags are **required** — the server refuses to start without them, and
+every tool-facing file access (uploads, downloads) is confined to those
+directories.
+
 Optional environment variables:
 
-| Variable                     | Purpose                                                        |
-|------------------------------|----------------------------------------------------------------|
-| `ARTCRAFT_MCP_ALLOWED_DIRS`  | Extra directories (OS path-list) allowed for uploads/downloads |
-| `RUST_LOG`                   | Log level for stderr diagnostics (`info`, `debug`, `warn`)     |
+| Variable                    | Purpose                                                          |
+|-----------------------------|------------------------------------------------------------------|
+| `ARTCRAFT_MCP_READ_ROOT`    | Python tools only: default read root (else ~/Artcraft/mcp-files)  |
+| `ARTCRAFT_MCP_WRITE_ROOT`   | Python tools only: default write root (else ~/Artcraft/mcp-files) |
+| `RUST_LOG`                  | Log level for stderr diagnostics (`info`, `debug`, `warn`)       |
 
 ## Available Tools
 

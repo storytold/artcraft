@@ -48,12 +48,12 @@ pub fn tools() -> Vec<Tool> {
     },
     Tool {
       name: "artcraft_upload_voice_sample".to_string(),
-      description: "Upload a local audio file into a voice training dataset. Reads a local file and sends it to ArtCraft; requires confirm: true. File must be inside the user's home directory (or ARTCRAFT_MCP_ALLOWED_DIRS), an audio type, and <= 100 MB.".to_string(),
+      description: "Upload a local audio file into a voice training dataset. Reads a local file and sends it to ArtCraft; requires confirm: true. File must be inside an automation root (read or write), an audio type, and <= 100 MB.".to_string(),
       input_schema: Some(json!({
           "type": "object",
           "properties": {
               "dataset_token": { "type": "string" },
-              "file_path": { "type": "string", "description": "Local path to an audio file inside an allowed directory" },
+              "file_path": { "type": "string", "description": "Local path to an audio file inside an automation root" },
               "confirm": { "type": "boolean", "description": "Must be true to confirm this local file may be read and uploaded." }
           },
           "required": ["dataset_token", "file_path", "confirm"]

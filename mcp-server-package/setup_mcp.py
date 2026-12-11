@@ -8,6 +8,7 @@ import os
 import sys
 import json
 import argparse
+from pathlib import Path
 
 def find_mcp_binary():
     """Locate the artcraft-mcp executable via ARTCRAFT_MCP_PATH or known build/package locations."""
@@ -79,9 +80,14 @@ def register_mcp(config_path, client_name, exe_path):
     if "mcpServers" not in data or not isinstance(data["mcpServers"], dict):
         data["mcpServers"] = {}
 
+    sandbox = str(Path.home() / "Artcraft" / "mcp-files")
+    os.makedirs(sandbox, exist_ok=True)
     data["mcpServers"]["artcraft"] = {
         "command": exe_path,
-        "args": [],
+        "args": [
+            "--automation-read-root", sandbox,
+            "--automation-write-root", sandbox
+        ],
         "description": "ArtCraft AI generation platform — images, video, 3D, voice, and audio tools.",
         "enabled": True
     }
@@ -116,13 +122,17 @@ def main():
             updated_count += 1
 
     if updated_count == 0:
+        sandbox = str(Path.home() / "Artcraft" / "mcp-files")
         print("\n[*] No existing MCP client config files were automatically found.")
         print(f"Manual setup snippet for your mcp_config.json:\n")
         print(json.dumps({
             "mcpServers": {
                 "artcraft": {
                     "command": exe_path,
-                    "args": [],
+                    "args": [
+                        "--automation-read-root", sandbox,
+                        "--automation-write-root", sandbox
+                    ],
                     "description": "ArtCraft AI platform MCP server",
                     "enabled": True
                 }

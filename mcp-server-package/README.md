@@ -99,11 +99,16 @@ Exit code 0 = everything works; non-zero prints which check failed.
   "mcpServers": {
     "artcraft": {
       "command": "C:\\path\\to\\target\\release\\artcraft-mcp.exe",
-      "args": []
+      "args": [
+        "--automation-read-root", "C:\\path\\to\\Artcraft\\mcp-files",
+        "--automation-write-root", "C:\\path\\to\\Artcraft\\mcp-files"
+      ]
     }
   }
 }
 ```
+
+Both flags are **required**: the server refuses to start without them, and every file-reading or file-writing tool (uploads, downloads) is confined to those directories. Point them at any folder you want the tools to be able to touch; the setup script defaults both to `~/Artcraft/mcp-files`.
 
 Or run `python mcp-server-package/setup_mcp.py` from the repository root to write the config for supported clients.
 
@@ -128,9 +133,12 @@ unauthenticated and auth-required tools return clean errors.
 - **Paid, destructive, privacy-changing, and local-file tools require
   `confirm: true`** — the AI client must obtain user approval first.
 - Generation/editing accepts a caller `idempotency_token` for safe retries.
-- Uploads are restricted to allow-listed directories/extensions/size caps;
-  downloads are confined to approved directories with sanitized filenames.
-- Set `ARTCRAFT_MCP_ALLOWED_DIRS` (OS path list) to widen allowed local dirs.
+- The server refuses to start without `--automation-read-root` and
+  `--automation-write-root`; uploads can only read files under those roots and
+  downloads can only write under the write root. Extensions and size caps are
+  allow-listed; download filenames are sanitized.
+- The Python tools default both roots to `~/Artcraft/mcp-files`; override with
+  `ARTCRAFT_MCP_READ_ROOT` / `ARTCRAFT_MCP_WRITE_ROOT`.
 
 ---
 

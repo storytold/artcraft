@@ -2,7 +2,7 @@
 
 ## What Is This?
 
-The ArtCraft MCP Server is a standalone executable that connects your AI coding assistant (Windsurf, Claude Desktop, or any MCP-compatible client) to the ArtCraft AI generation platform. It exposes **40+ tools** for generating images, videos, 3D objects, voice, and more — all through natural language commands.
+The ArtCraft MCP Server is a standalone executable that connects your AI coding assistant (Windsurf, Claude Desktop, or any MCP-compatible client) to the ArtCraft AI generation platform. It exposes **61 tools** for generating images, videos, 3D objects, voice, and more — all through natural language commands.
 
 ---
 
@@ -93,7 +93,10 @@ Add the following entry inside the `mcpServers` object:
 ```json
 "artcraft": {
   "command": "C:\\path\\to\\artcraft-mcp.exe",
-  "args": [],
+  "args": [
+    "--automation-read-root", "C:\\path\\to\\Artcraft\\mcp-files",
+    "--automation-write-root", "C:\\path\\to\\Artcraft\\mcp-files"
+  ],
   "description": "ArtCraft AI generation platform - images, video, 3D, voice, TTS, characters, and more",
   "enabled": true
 }
@@ -139,7 +142,7 @@ If you get an error about missing credentials, double-check Step 2.
 
 ## Safety Gates
 
-Paid, destructive, privacy-changing, and local-file tools require the caller to pass `confirm: true`. Important nuance: the server can only check that `confirm` arrived as `true` — **it cannot verify a human approved.** Approval is the client's job (MCP clients typically ask first); automation scripts in `tools/` send `confirm` on your behalf, so treat running them as the approval. Generation and editing tools also accept an `idempotency_token` — if you omit it the server generates a fresh one per call, so for safe retries you must supply a token yourself and reuse the same token on each retry; otherwise a retry can start a second paid job. Uploads are restricted to allow-listed directories, file types, and size caps; downloads are confined to approved directories. One exception to the confirm gate: `artcraft_download_media_file` writes a *new* file without `confirm` — it is required only when the target path already exists and would be overwritten.
+Paid, destructive, privacy-changing, and local-file tools require the caller to pass `confirm: true`. Important nuance: the server can only check that `confirm` arrived as `true` — **it cannot verify a human approved.** Approval is the client's job (MCP clients typically ask first); automation scripts in `tools/` send `confirm` on your behalf, so treat running them as the approval. Generation and editing tools also accept an `idempotency_token` — if you omit it the server generates a fresh one per call, so for safe retries you must supply a token yourself and reuse the same token on each retry; otherwise a retry can start a second paid job. The server refuses to start without `--automation-read-root` and `--automation-write-root` (required launch flags): uploads can only read files under those directories, and downloads are written only under the write root; file types and size caps still apply. One exception to the confirm gate: `artcraft_download_media_file` writes a *new* file without `confirm` — it is required only when the target path already exists and would be overwritten.
 
 ## Available Tools (61)
 

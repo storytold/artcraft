@@ -93,8 +93,15 @@ def shutil_which(name):
 class McpClient:
     """One stdio JSON-RPC session with an artcraft-mcp process."""
 
-    def __init__(self, exe_path=None, client_name="artcraft-python-tools", quiet=True):
-        """Spawn the server, start stderr draining, and run the initialize handshake."""
+    def __init__(self, exe_path=None, client_name="artcraft-python-tools", quiet=True,
+                 read_root=None, write_root=None):
+        """Spawn the server, start stderr draining, and run the initialize handshake.
+
+        The server refuses to start without --automation-read-root and
+        --automation-write-root (every tool-facing file access is confined to
+        those roots). Both default to ARTCRAFT_MCP_READ_ROOT /
+        ARTCRAFT_MCP_WRITE_ROOT, then to ~/Artcraft/mcp-files.
+        """
         self.exe_path = exe_path or find_mcp_executable()
         if not self.exe_path:
             raise FileNotFoundError(
@@ -103,10 +110,18 @@ class McpClient:
                 "or set ARTCRAFT_MCP_PATH."
             )
 
+        default_sandbox = str(Path.home() / "Artcraft" / "mcp-files")
+        self.read_root = str(read_root or os.environ.get("ARTCRAFT_MCP_READ_ROOT") or default_sandbox)
+        self.write_root = str(write_root or os.environ.get("ARTCRAFT_MCP_WRITE_ROOT") or default_sandbox)
+        os.makedirs(self.read_root, exist_ok=True)
+        os.makedirs(self.write_root, exist_ok=True)
+
         # stderr is drained by a background thread so server logging can never
         # fill the pipe and deadlock the stdio protocol.
         self.proc = subprocess.Popen(
-            [self.exe_path],
+            [self.exe_path,
+             "--automation-read-root", self.read_root,
+             "--automation-write-root", self.write_root],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
