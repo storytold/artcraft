@@ -1809,7 +1809,7 @@ dependencies = [
 [[package]]
 name = "craft-dds"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=16001e7210bee61db60c84fbe18c3c3e2ef4584f#16001e7210bee61db60c84fbe18c3c3e2ef4584f"
+source = "git+https://github.com/storytold/craft-libs?rev=b4b6192f70fd84f7c4941b3a3732b014f6dc18bc#b4b6192f70fd84f7c4941b3a3732b014f6dc18bc"
 dependencies = [
  "rayon",
 ]
@@ -1817,7 +1817,7 @@ dependencies = [
 [[package]]
 name = "craft-image-codecs"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=16001e7210bee61db60c84fbe18c3c3e2ef4584f#16001e7210bee61db60c84fbe18c3c3e2ef4584f"
+source = "git+https://github.com/storytold/craft-libs?rev=b4b6192f70fd84f7c4941b3a3732b014f6dc18bc#b4b6192f70fd84f7c4941b3a3732b014f6dc18bc"
 dependencies = [
  "craft-dds",
  "craft-jpeg",
@@ -1844,7 +1844,7 @@ dependencies = [
 [[package]]
 name = "craft-jpeg"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=16001e7210bee61db60c84fbe18c3c3e2ef4584f#16001e7210bee61db60c84fbe18c3c3e2ef4584f"
+source = "git+https://github.com/storytold/craft-libs?rev=b4b6192f70fd84f7c4941b3a3732b014f6dc18bc#b4b6192f70fd84f7c4941b3a3732b014f6dc18bc"
 dependencies = [
  "thiserror 2.0.18",
 ]
@@ -1852,7 +1852,7 @@ dependencies = [
 [[package]]
 name = "craft-metadata"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=16001e7210bee61db60c84fbe18c3c3e2ef4584f#16001e7210bee61db60c84fbe18c3c3e2ef4584f"
+source = "git+https://github.com/storytold/craft-libs?rev=b4b6192f70fd84f7c4941b3a3732b014f6dc18bc#b4b6192f70fd84f7c4941b3a3732b014f6dc18bc"
 dependencies = [
  "brotli-decompressor 6.3.2",
  "chrono",
@@ -1864,12 +1864,12 @@ dependencies = [
 [[package]]
 name = "craft-sniff"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=16001e7210bee61db60c84fbe18c3c3e2ef4584f#16001e7210bee61db60c84fbe18c3c3e2ef4584f"
+source = "git+https://github.com/storytold/craft-libs?rev=b4b6192f70fd84f7c4941b3a3732b014f6dc18bc#b4b6192f70fd84f7c4941b3a3732b014f6dc18bc"
 
 [[package]]
 name = "craft-tiff"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=16001e7210bee61db60c84fbe18c3c3e2ef4584f#16001e7210bee61db60c84fbe18c3c3e2ef4584f"
+source = "git+https://github.com/storytold/craft-libs?rev=b4b6192f70fd84f7c4941b3a3732b014f6dc18bc#b4b6192f70fd84f7c4941b3a3732b014f6dc18bc"
 dependencies = [
  "serde",
  "thiserror 2.0.18",
@@ -1879,7 +1879,7 @@ dependencies = [
 [[package]]
 name = "craft-update"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=16001e7210bee61db60c84fbe18c3c3e2ef4584f#16001e7210bee61db60c84fbe18c3c3e2ef4584f"
+source = "git+https://github.com/storytold/craft-libs?rev=b4b6192f70fd84f7c4941b3a3732b014f6dc18bc#b4b6192f70fd84f7c4941b3a3732b014f6dc18bc"
 dependencies = [
  "chrono",
  "dunce",
