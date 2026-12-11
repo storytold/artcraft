@@ -7,8 +7,10 @@ on:
       - artcraft-release
       - artcraft-macos  # Additional branch for MacOS testing
 
-# This workflow creates Universal macOS builds with signing certificate support.
-# On each push to the release branches it will create or update a GitHub release, build your app, and upload the artifacts to the release.
+# This workflow creates separate Apple Silicon (aarch64) and Intel (x86_64) macOS builds with
+# signing certificate support.
+# On each push to the release branches it builds each architecture in its own job, then creates
+# or updates the shared draft GitHub release with both DMGs.
 
 # One release build per branch at a time. A run in progress is never cancelled, because it may
 # already have created or uploaded to the draft release. If more pushes arrive while one runs,
@@ -17,35 +19,41 @@ concurrency:
   group: macos-release-${{ github.ref }}
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
-  publish-artcraft:
+  build-artcraft:
+    name: Build macOS (${{ matrix.arch }})
     permissions:
-      contents: write
+      contents: read
     strategy:
       fail-fast: false
       matrix:
         include:
-          # Universal macOS builds (arm64 and x86_64)
-          - platform: 'macos-latest-xlarge'
-            args: '--target universal-apple-darwin'
-          # Uncomment below for additional platforms
-          # - platform: 'ubuntu-22.04'
-          #   args: ''
-          # - platform: 'windows-latest'
-          #   args: ''
+          - arch: aarch64
+            dmg_arch: aarch64
+            lipo_arch: arm64
+            platform: 'macos-latest-xlarge'
+            target: 'aarch64-apple-darwin'
+          - arch: x86_64
+            dmg_arch: x64
+            lipo_arch: x86_64
+            platform: 'macos-latest-xlarge'
+            target: 'x86_64-apple-darwin'
 
     runs-on: ${{ matrix.platform }}
-    # Successful builds took 10-22 min (2026-04 to 2026-11).
+    # Successful universal builds took 10-22 min (2026-04 to 2026-11).
     timeout-minutes: 60
     steps:
       - name: Harden runner
         uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
         with:
           egress-policy: audit
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: setup node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: lts/*
 
@@ -53,7 +61,7 @@ jobs:
         uses: step-security/dtolnay-rust-toolchain@8dd607977d06adf4ed49b190381e74c17a9dd25f # v1.0.0
         with:
           toolchain: stable
-          targets: ${{ matrix.platform == 'macos-latest-xlarge' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ matrix.target }}
 
       - name: install dependencies (ubuntu only)
         if: matrix.platform == 'ubuntu-22.04'
@@ -229,10 +237,9 @@ jobs:
           fi
 
 
-      - name: build and publish
+      - name: build macOS DMG
         uses: step-security/tauri-action@dc662d498edbd35ec8ed564b45d44e955444d1bc # v1.0.0
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_ID_PASSWORD: ${{ secrets.APPLE_ID_PASSWORD }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
@@ -244,9 +251,109 @@ jobs:
           SQLX_OFFLINE: true
         with:
           projectPath: ./crates/desktop/artcraft
-          tagName: artcraft-v__VERSION__ # the action automatically replaces __VERSION__ with the app version.
-          releaseName: "ArtCraft v__VERSION__"
-          releaseBody: "See the assets below to download this version and install."
-          releaseDraft: true
-          prerelease: false
-          args: ${{ matrix.args }}
+          args: --target ${{ matrix.target }}
+
+      - name: stage and verify macOS DMG
+        env:
+          TARGET: ${{ matrix.target }}
+          DMG_ARCH: ${{ matrix.dmg_arch }}
+          LIPO_ARCH: ${{ matrix.lipo_arch }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          version="$(jq -r .version crates/desktop/artcraft/tauri-mac.conf.json)"
+          app_bundle="target/$TARGET/release/bundle/macos/ArtCraft.app"
+          exe_name="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app_bundle/Contents/Info.plist")"
+          actual_archs="$(lipo -archs "$app_bundle/Contents/MacOS/$exe_name" | tr ' ' '\n' | awk 'NF' | sort | paste -sd ' ' -)"
+          if [ "$actual_archs" != "$LIPO_ARCH" ]; then
+            echo "::error::Expected single-arch '$LIPO_ARCH' binary in $app_bundle, got '$actual_archs'"
+            exit 1
+          fi
+          codesign --verify --deep --strict --verbose=2 "$app_bundle"
+          if [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ]; then
+            xcrun stapler validate "$app_bundle"
+          fi
+          dmg="target/$TARGET/release/bundle/dmg/ArtCraft_${version}_${DMG_ARCH}.dmg"
+          if [ ! -f "$dmg" ]; then
+            echo "::error::Expected DMG not found: $dmg"
+            ls -la "target/$TARGET/release/bundle/dmg/" || true
+            exit 1
+          fi
+          mkdir -p dist/release
+          cp "$dmg" "dist/release/"
+
+      - name: upload macOS DMG artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-macos-${{ matrix.arch }}
+          path: dist/release/*.dmg
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+
+  publish-artcraft:
+    name: Upload macOS draft assets
+    # Testing on artcraft-macos validates builds, signing, notarization, and workflow artifacts
+    # without writing test DMGs into the shared release draft.
+    if: github.ref_name != 'artcraft-macos'
+    needs: build-artcraft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: download macOS DMG artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-macos-*
+          path: artifacts
+          merge-multiple: true
+      - name: create or update draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version="$(jq -r .version crates/desktop/artcraft/tauri-mac.conf.json)"
+          tag="artcraft-v$version"
+          title="ArtCraft v$version"
+          arm_dmg="artifacts/ArtCraft_${version}_aarch64.dmg"
+          intel_dmg="artifacts/ArtCraft_${version}_x64.dmg"
+          for file in "$arm_dmg" "$intel_dmg"; do
+            if [ ! -f "$file" ]; then
+              echo "::error::Missing expected macOS DMG: $file"
+              ls -la artifacts || true
+              exit 1
+            fi
+          done
+          # Upload only the macOS DMGs rather than calling craft-common-actions/actions/draft-release,
+          # which unconditionally writes and clobbers SHA256SUMS.txt (breaking Linux's signed checksums
+          # when the macOS workflow finishes after artcraft-linux-publish.yml).
+          if release_json="$(gh release view "$tag" --json isDraft,assets 2>/dev/null)"; then
+            draft="$(jq -r '.isDraft' <<<"$release_json")"
+            if [ "$draft" != "true" ]; then
+              echo "::error::Release $tag is already published. Bump the version before pushing to release."
+              exit 1
+            fi
+            # Remove stale universal assets from an older draft for the same version so updaters
+            # and release-sync checks do not pick up an outdated universal DMG alongside per-arch DMGs.
+            for legacy in "ArtCraft_${version}_universal.dmg" "ArtCraft_${version}_universal.app.tar.gz"; do
+              if jq -e --arg name "$legacy" '.assets | any(.name == $name)' <<<"$release_json" >/dev/null; then
+                gh release delete-asset "$tag" "$legacy" --yes
+              fi
+            done
+            gh release upload "$tag" --clobber -- "$arm_dmg" "$intel_dmg"
+          else
+            gh release create "$tag" \
+              --draft \
+              --title "$title" \
+              --notes "See the assets below to download this version and install." \
+              --target "$GITHUB_SHA" \
+              -- "$arm_dmg" "$intel_dmg"
+          fi
