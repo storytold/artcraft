@@ -16,7 +16,7 @@ path = "src/lib.rs"
 [dependencies]
 
 # Shared Craft libraries
-craft-sniff = { git = "https://github.com/storytold/craft-libs", rev = "50f595e43edb134d22c4726e3b47b8ba88901b49" } # File signature detection
+craft-sniff = { git = "https://github.com/storytold/craft-libs", rev = "b4b6192f70fd84f7c4941b3a3732b014f6dc18bc" } # File signature detection
 
 [dev-dependencies]
 test_utils = { path = "../../../testing/test_utils" }
