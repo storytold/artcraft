@@ -14,8 +14,6 @@ from pathlib import Path
 
 from artcraft_mcp_client import McpClient, McpError, extract_all_tokens, extract_token
 
-DEFAULT_OUT_DIR = os.path.expanduser("~/ArtCraft/downloads")
-
 
 def main():
     """Parse args, optionally upload a start frame, enqueue video jobs, and download results."""
@@ -27,7 +25,8 @@ def main():
     parser.add_argument("--model", type=str, default="seedance_2p0", help="Video model id")
     parser.add_argument("--copies", type=int, default=1, help="Number of generations")
     parser.add_argument("--duration", type=int, default=5, help="Duration in seconds (1-600)")
-    parser.add_argument("--out-dir", type=str, default=DEFAULT_OUT_DIR, help="Download directory")
+    parser.add_argument("--out-dir", type=str, default=None,
+                        help="Download directory — must be inside the automation write root (defaults to it)")
     parser.add_argument("--timeout", type=int, default=900, help="Max wait seconds for all jobs")
     args = parser.parse_args()
 
@@ -41,7 +40,7 @@ def main():
             media = extract_token("media", text)
             if media:
                 try:
-                    saved = client.download(media, args.out_dir)
+                    saved = client.download(media, out_dir)
                     print(f"[+] Saved: {saved}", flush=True)
                 except McpError as e:
                     print(f"[-] Download failed for {media}: {e}", flush=True)
@@ -50,6 +49,8 @@ def main():
 
     try:
         client = McpClient(client_name="artcraft-cli-runner")
+        # Resolve/validate the output dir before any paid work is submitted.
+        out_dir = client.resolve_output_dir(args.out_dir)
     except (FileNotFoundError, McpError) as e:
         print(f"[-] {e}", flush=True)
         sys.exit(1)

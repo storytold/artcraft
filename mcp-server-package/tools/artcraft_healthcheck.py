@@ -13,6 +13,9 @@ from artcraft_mcp_client import McpClient, McpError, find_mcp_executable
 
 def main():
     """Run binary, protocol, discovery, auth, and cost checks; exit non-zero on any failure."""
+    if "-h" in sys.argv or "--help" in sys.argv:
+        print(__doc__)
+        return
     print("=" * 65)
     print("   ArtCraft MCP Diagnostic & Health Check Suite")
     print("=" * 65)

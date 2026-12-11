@@ -13,7 +13,7 @@ import sys
 
 from artcraft_mcp_client import McpClient, McpError, extract_token
 
-DEFAULT_OUT_DIR = os.path.expanduser("~/ArtCraft/audio")
+DEFAULT_OUT_DIR = None
 
 
 def main():
@@ -28,12 +28,15 @@ def main():
     parser.add_argument("--audio-ref", type=str, help="Optional reference audio file path")
     parser.add_argument("--instrumental", action="store_true", help="No vocals")
     parser.add_argument("--bpm", type=int, help="Tempo 30-300")
-    parser.add_argument("--out-dir", type=str, default=DEFAULT_OUT_DIR)
+    parser.add_argument("--out-dir", type=str, default=DEFAULT_OUT_DIR,
+                        help="Download dir — must be inside the automation write root (defaults to it)")
     parser.add_argument("--timeout", type=int, default=600)
     args = parser.parse_args()
 
     try:
         client = McpClient(client_name="artcraft-audio-runner")
+        # Resolve/validate the output dir before any paid work is submitted.
+        out_dir = client.resolve_output_dir(args.out_dir)
     except (FileNotFoundError, McpError) as e:
         print(f"[-] {e}", flush=True)
         sys.exit(1)
@@ -47,7 +50,7 @@ def main():
             media = extract_token("media", text)
             if media:
                 try:
-                    saved = client.download(media, args.out_dir)
+                    saved = client.download(media, out_dir)
                     print(f"[+] Saved: {saved}", flush=True)
                 except McpError as e:
                     print(f"[-] Download failed for {media}: {e}", flush=True)

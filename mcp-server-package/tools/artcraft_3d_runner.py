@@ -12,7 +12,7 @@ import sys
 
 from artcraft_mcp_client import McpClient, McpError, extract_token
 
-DEFAULT_3D_OUT = os.environ.get("ARTCRAFT_3D_OUT") or os.path.expanduser("~/ArtCraft/3D_Assets")
+DEFAULT_3D_OUT = os.environ.get("ARTCRAFT_3D_OUT")
 
 MESH_MODELS = {
     "2.0": "hunyuan_3d_2p0",
@@ -38,7 +38,8 @@ def main():
     parser.add_argument("--prompt", type=str, help="Text prompt (splat; or mesh text-to-3D)")
     parser.add_argument("--version", type=str, default="3", help="Mesh version: 2.0/2.1/3/3.1")
     parser.add_argument("--splat-version", type=str, default="1.1", help="Splat: mini/plus/1.0/1.1")
-    parser.add_argument("--out-dir", type=str, default=DEFAULT_3D_OUT)
+    parser.add_argument("--out-dir", type=str, default=DEFAULT_3D_OUT,
+                        help="Download dir — inside the automation write root (defaults to it; or ARTCRAFT_3D_OUT)")
     parser.add_argument("--timeout", type=int, default=900)
     args = parser.parse_args()
 
@@ -52,7 +53,7 @@ def main():
             media = extract_token("media", text)
             if media:
                 try:
-                    saved = client.download(media, args.out_dir)
+                    saved = client.download(media, out_dir)
                     print(f"[+] Saved: {saved}", flush=True)
                 except McpError as e:
                     print(f"[-] Download failed for {media}: {e}", flush=True)
@@ -61,6 +62,8 @@ def main():
 
     try:
         client = McpClient(client_name="artcraft-3d-runner")
+        # Resolve/validate the output dir before any paid work is submitted.
+        out_dir = client.resolve_output_dir(args.out_dir)
     except (FileNotFoundError, McpError) as e:
         print(f"[-] {e}", flush=True)
         sys.exit(1)

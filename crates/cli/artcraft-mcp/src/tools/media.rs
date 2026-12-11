@@ -347,9 +347,28 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
 
   let target_file_path = resolve_download_path(&download_dir, &filename)?;
 
-  // Overwriting an existing file is destructive; require explicit confirmation.
-  if target_file_path.exists() {
-    require_confirm(&arguments, "overwrite an existing local file")?;
+  // The resolved path is lexically inside the write root; the on-disk entry
+  // must be safe too. A symlink planted inside the root is never followed —
+  // rejected whether or not overwrite confirmation was supplied.
+  let mut open_opts = tokio::fs::OpenOptions::new();
+  open_opts.write(true);
+  match tokio::fs::symlink_metadata(&target_file_path).await {
+    Ok(meta) if meta.file_type().is_symlink() => {
+      bail!("refusing to write through a symlink: {}", target_file_path.display());
+    },
+    Ok(meta) => {
+      if !meta.is_file() {
+        bail!("download target is not a regular file: {}", target_file_path.display());
+      }
+      // Overwriting an existing file is destructive; require explicit confirmation.
+      require_confirm(&arguments, "overwrite an existing local file")?;
+      open_opts.truncate(true);
+    },
+    Err(_) => {
+      // New file: create it exclusively so nothing that appears between the
+      // metadata check and the open (including a symlink) can be written.
+      open_opts.create_new(true);
+    },
   }
 
   let http = shared_client();
@@ -363,7 +382,7 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
     }
   }
 
-  let mut file = tokio::fs::File::create(&target_file_path).await?;
+  let mut file = open_opts.open(&target_file_path).await?;
   let mut total: u64 = 0;
   let mut write_result: Result<()> = Ok(());
   loop {
@@ -384,6 +403,13 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
       break;
     }
     total += chunk.len() as u64;
+  }
+  // Surface deferred write failures (delayed-write filesystems can report
+  // them at flush/close, not at write time) before claiming success.
+  if write_result.is_ok() {
+    if let Err(e) = file.sync_all().await {
+      write_result = Err(e.into());
+    }
   }
   drop(file);
   if let Err(e) = write_result {

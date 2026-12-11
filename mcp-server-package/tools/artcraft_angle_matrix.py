@@ -12,7 +12,7 @@ import sys
 
 from artcraft_mcp_client import McpClient, McpError, extract_token
 
-DEFAULT_OUT_DIR = os.path.expanduser("~/ArtCraft/angle_matrix")
+DEFAULT_OUT_DIR = None
 
 PRESETS = [
     {"name": "Left_Orbit_-30deg", "h": -30.0, "v": 0.0, "z": 1.0},
@@ -28,7 +28,8 @@ def main():
         description="ArtCraft Camera Angle Orbit Matrix Generator (paid; runs with confirm)"
     )
     parser.add_argument("--image", type=str, required=True, help="Source reference image path")
-    parser.add_argument("--out-dir", type=str, default=DEFAULT_OUT_DIR)
+    parser.add_argument("--out-dir", type=str, default=DEFAULT_OUT_DIR,
+                        help="Download dir — must be inside the automation write root (defaults to it)")
     parser.add_argument("--timeout", type=int, default=600)
     args = parser.parse_args()
 
@@ -42,7 +43,7 @@ def main():
             media = extract_token("media", text)
             if media:
                 try:
-                    saved = client.download(media, args.out_dir, filename=f"{label}_{media}.png")
+                    saved = client.download(media, out_dir, filename=f"{label}_{media}.png")
                     print(f"[+] Saved: {saved}", flush=True)
                 except McpError as e:
                     print(f"[-] Download failed for {media}: {e}", flush=True)
@@ -51,6 +52,8 @@ def main():
 
     try:
         client = McpClient(client_name="artcraft-angle-runner")
+        # Resolve/validate the output dir before any paid work is submitted.
+        out_dir = client.resolve_output_dir(args.out_dir)
     except (FileNotFoundError, McpError) as e:
         print(f"[-] {e}", flush=True)
         sys.exit(1)

@@ -248,6 +248,27 @@ class McpClient:
         m = re.search(r"Saved to:\s*(.+)", text)
         return m.group(1).strip() if m else text
 
+    def resolve_output_dir(self, dir_arg=None):
+        """Resolve a download/output directory against this client's write_root.
+
+        Defaults to write_root itself. An explicit dir must resolve inside the
+        write root — call before submitting paid work so a rejected path fails
+        before credits are spent. Raises McpError on an escaping dir.
+        """
+        candidate = str(dir_arg or self.write_root)
+        resolved = os.path.realpath(candidate)
+        root = os.path.realpath(self.write_root)
+        try:
+            inside = os.path.commonpath([resolved, root]) == root
+        except ValueError:
+            inside = False  # e.g. different drives on Windows
+        if not inside:
+            raise McpError(
+                f"output dir {candidate!r} is outside the automation write root "
+                f"({root}); the server would reject it after paid jobs ran"
+            )
+        return resolved
+
     def wait_for_jobs(self, job_tokens, timeout_s=600, interval_s=5, on_event=None):
         """Poll each job until a terminal state. Returns {token: status}.
 

@@ -9,6 +9,16 @@ the client sends `confirm: true` on your behalf.
 
 Every script accepts `-h/--help`. Run the examples from `mcp-server-package/` with `PYTHONUTF8=1`.
 
+**Sandbox:** local file access is confined to the server's automation roots
+(both default to `~/Artcraft/mcp-files`; override with `ARTCRAFT_MCP_READ_ROOT`
+/ `ARTCRAFT_MCP_WRITE_ROOT`). Stage upload inputs inside the read root before
+running a script, and keep `--out-dir` targets inside the write root — the
+runners validate it before any paid job is submitted:
+
+```bash
+cp keyframe.png ~/Artcraft/mcp-files/
+```
+
 ---
 
 ## artcraft_healthcheck.py — diagnostics
@@ -50,10 +60,10 @@ Also prints credit balance and active subscription.
 
 ```bash
 PYTHONUTF8=1 python tools/artcraft_runner.py \
-  --image keyframe.png \
+  --image ~/Artcraft/mcp-files/keyframe.png \
   --prompt "Slow dolly through a neon market" \
   --model seedance_2p0 --copies 2 --duration 5 \
-  --out-dir ~/ArtCraft/downloads
+  --out-dir ~/Artcraft/mcp-files/downloads
 ```
 
 | Flag          | Default               | Notes                              |
@@ -63,7 +73,7 @@ PYTHONUTF8=1 python tools/artcraft_runner.py \
 | `--model`     | `seedance_2p0`        | Video model id                     |
 | `--copies`    | `1`                   | Number of enqueued jobs            |
 | `--duration`  | `5`                   | Seconds (1-600)                    |
-| `--out-dir`   | `~/ArtCraft/downloads`| Must be inside an allowed dir      |
+| `--out-dir`   | write root            | Must stay inside the write root    |
 | `--timeout`   | `900`                 | Overall wait cap (seconds)         |
 
 Polls `artcraft_get_job_status` per job and downloads each `m_` result.
@@ -74,8 +84,8 @@ Polls `artcraft_get_job_status` per job and downloads each `m_` result.
 
 ```bash
 PYTHONUTF8=1 python tools/artcraft_3d_runner.py \
-  --image character.png --mode both --version 3 --splat-version 1.1 \
-  --out-dir ~/ArtCraft/3D_Assets
+  --image ~/Artcraft/mcp-files/character.png --mode both --version 3 --splat-version 1.1 \
+  --out-dir ~/Artcraft/mcp-files/3d_assets
 ```
 
 | Flag              | Default             | Notes                                   |
@@ -85,7 +95,7 @@ PYTHONUTF8=1 python tools/artcraft_3d_runner.py \
 | `--prompt`        | —                   | Text prompt (mesh t2i3d or splat)       |
 | `--version`       | `3`                 | Mesh: `2.0` `2.1` `3` `3.1` (or model id)|
 | `--splat-version` | `1.1`               | Splat: `mini` `plus` `1.0` `1.1` (or id)|
-| `--out-dir`       | `~/ArtCraft/3D_Assets` (`ARTCRAFT_3D_OUT`) |                  |
+| `--out-dir`       | write root (`ARTCRAFT_3D_OUT` override) | Inside the write root |
 | `--timeout`       | `900`               | Seconds                                 |
 
 ---
@@ -97,13 +107,13 @@ Uploads a source image and enqueues 4 angle-shift edits
 
 ```bash
 PYTHONUTF8=1 python tools/artcraft_angle_matrix.py \
-  --image subject.png --out-dir ~/ArtCraft/angle_matrix
+  --image ~/Artcraft/mcp-files/subject.png --out-dir ~/Artcraft/mcp-files/angle_matrix
 ```
 
 | Flag        | Default                    | Notes                       |
 |-------------|----------------------------|-----------------------------|
 | `--image`   | required                   | Source reference image      |
-| `--out-dir` | `~/ArtCraft/angle_matrix`  | Downloads `<preset>_<m_token>.png` |
+| `--out-dir` | write root                 | Downloads `<preset>_<m_token>.png` |
 | `--timeout` | `600`                      | Seconds                     |
 
 ---
@@ -113,7 +123,7 @@ PYTHONUTF8=1 python tools/artcraft_angle_matrix.py \
 ```bash
 PYTHONUTF8=1 python tools/artcraft_audio_weaver.py \
   --prompt "Rainy lo-fi, vinyl crackle" --style "lofi,ambient" \
-  --bpm 85 --instrumental --out-dir ~/ArtCraft/audio
+  --bpm 85 --instrumental --out-dir ~/Artcraft/mcp-files/audio
 ```
 
 | Flag             | Default       | Notes                                     |
@@ -124,7 +134,7 @@ PYTHONUTF8=1 python tools/artcraft_audio_weaver.py \
 | `--audio-ref`    | —             | Local audio file for remix/reference      |
 | `--instrumental` | off           | No vocals                                 |
 | `--bpm`          | —             | 30-300                                    |
-| `--out-dir`      | `~/ArtCraft/audio` |                                       |
+| `--out-dir`      | write root    | Inside the write root                      |
 | `--timeout`      | `600`         | Seconds                                   |
 
 ---
@@ -134,17 +144,17 @@ PYTHONUTF8=1 python tools/artcraft_audio_weaver.py \
 Import it for custom automation:
 
 ```python
-import time
+import uuid
 from artcraft_mcp_client import McpClient, extract_token
 
 with McpClient() as client:
     token = client.upload("cover.png", kind="image")          # confirm sent
+    job_idem = str(uuid.uuid4())   # once per logical job — pass the SAME
+                                   # value verbatim when retrying this job
     text  = client.call_text("artcraft_generate_image",
                              {"model": "flux_1_dev", "prompt": "a fox"},
                              confirm=True,
-                             # unique per logical job — reuse the same value
-                             # ONLY when retrying this exact job
-                             idempotency_token=f"fox-{int(time.time())}")
+                             idempotency_token=job_idem)
     job   = extract_token("job", text)
     client.wait_for_jobs([job])
 ```
@@ -152,6 +162,7 @@ with McpClient() as client:
 Useful helpers: `call_tool` / `call_text` (raise `McpError` on JSON-RPC and
 `isError` failures), `wait_for_jobs` (terminal-state polling),
 `extract_token` (`media`/`job`/`prompt`), `download` (returns saved path),
+`resolve_output_dir` (validates an output dir against the write root),
 `send_request` (raw JSON-RPC).
 
 ## test_artcraft_mcp_client.py — integration tests
