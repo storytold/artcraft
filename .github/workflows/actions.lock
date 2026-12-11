@@ -15,7 +15,9 @@ workflows:
         - 'storytold/craft-common-actions@main'
     '.github/workflows/artcraft-macos-publish.yml':
         - 'actions/checkout@v7.0.1'
+        - 'actions/download-artifact@v8.0.2'
         - 'actions/setup-node@v7.1.0'
+        - 'actions/upload-artifact@v7.0.2'
         - 'step-security/dtolnay-rust-toolchain@v1.0.0'
         - 'step-security/harden-runner@v2.22.4'
         - 'step-security/tauri-action@v1.0.0'
