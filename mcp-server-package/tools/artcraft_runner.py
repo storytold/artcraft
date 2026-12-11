@@ -80,6 +80,7 @@ def main():
             try:
                 text = client.call_text("artcraft_generate_video", gen_args, confirm=True)
             except McpError as e:
+                failed.append(f"enqueue-#{i + 1}")
                 print(f"[-] Enqueue failed for job #{i + 1}: {e}", flush=True)
                 continue
             jtoken = extract_token("job", text)
@@ -87,6 +88,7 @@ def main():
                 print(f"[+] Enqueued Job Token: {jtoken}", flush=True)
                 job_labels[jtoken] = f"Job {jtoken} (#{i + 1})"
             else:
+                failed.append(f"enqueue-#{i + 1}")
                 print(f"[-] No job token in response: {text[:200]}", flush=True)
 
         if not job_labels:

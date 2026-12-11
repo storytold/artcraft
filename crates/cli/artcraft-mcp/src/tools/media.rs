@@ -365,14 +365,12 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
     Err(_) => {},
   }
 
-  // Download to a sibling temp file and rename into place on success: a
-  // failed or truncated stream must never destroy a confirmed-overwrite
-  // target. The temp name is ours — remove a stale one first (removal of a
-  // planted symlink removes the link, never its target).
-  let temp_file_path = target_file_path.with_file_name(format!(".{}.part", filename));
-  if tokio::fs::symlink_metadata(&temp_file_path).await.is_ok() {
-    let _ = tokio::fs::remove_file(&temp_file_path).await;
-  }
+  // Download to a unique sibling temp file and rename into place on success:
+  // a failed or truncated stream must never destroy a confirmed-overwrite
+  // target, and an existing path (e.g. a real file literally named
+  // ".x.<pid>.part" or a stale temp from a dead process) is never removed to
+  // make room — create_new below surfaces the collision instead.
+  let temp_file_path = target_file_path.with_file_name(format!(".{}.{}.part", filename, std::process::id()));
 
   let http = shared_client();
   let mut resp = http.get(cdn_url.as_str()).timeout(TRANSFER_TIMEOUT).send().await?;

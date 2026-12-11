@@ -42,6 +42,7 @@ def main():
         sys.exit(1)
 
     job_token = None
+    failed = []
 
     def on_done(token, state, text):
         """Per-job terminal-state callback: download the media on success, report otherwise."""
@@ -53,8 +54,10 @@ def main():
                     saved = client.download(media, out_dir)
                     print(f"[+] Saved: {saved}", flush=True)
                 except McpError as e:
+                    failed.append(token)
                     print(f"[-] Download failed for {media}: {e}", flush=True)
         else:
+            failed.append(token)
             print(f"[-] Job {token} ended with status: {state}", flush=True)
 
     try:
@@ -93,7 +96,12 @@ def main():
             sys.exit(1)
         print(f"[+] Enqueued Job Token: {job_token}", flush=True)
 
-        client.wait_for_jobs([job_token], timeout_s=args.timeout, on_event=on_done)
+        final = client.wait_for_jobs([job_token], timeout_s=args.timeout, on_event=on_done)
+        # Non-success terminal states and download failures both fail the run.
+        bad = len(set(failed) | {t for t, s in final.items() if s != "complete_success"})
+        if bad:
+            print(f"[-] Job failed or timed out.", flush=True)
+            sys.exit(1)
     finally:
         client.close()
 

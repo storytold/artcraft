@@ -61,6 +61,11 @@ impl McpServer {
   }
 
   async fn dispatch(&mut self, message: Value) -> Option<JsonRpcResponse> {
+    // Batch members must be objects; serde would otherwise accept positional
+    // array encodings of a request.
+    if !message.is_object() {
+      return Some(JsonRpcResponse::error(None, -32600, "Invalid Request: expected an object".to_string()));
+    }
     let request: JsonRpcRequest = match serde_json::from_value(message) {
       Ok(req) => req,
       Err(e) => {
@@ -74,7 +79,7 @@ impl McpServer {
     // Notifications (requests without an id) get no response, per JSON-RPC 2.0.
     let is_notification = request.id.is_none();
 
-    match request.method.as_str() {
+    let response = match request.method.as_str() {
       "initialize" => Some(self.handle_initialize(request)),
       "notifications/initialized" => {
         self.initialized = true;
@@ -91,7 +96,9 @@ impl McpServer {
           Some(JsonRpcResponse::error(request.id, -32601, format!("Method not found: {}", request.method)))
         }
       },
-    }
+    };
+    // A notification still executes its method; only the response is omitted.
+    if is_notification { None } else { response }
   }
 
   fn handle_initialize(&self, request: JsonRpcRequest) -> JsonRpcResponse {
@@ -200,6 +207,22 @@ mod tests {
     let arr = resp.as_array().unwrap();
     assert_eq!(arr.len(), 1);
     assert_eq!(arr[0]["id"], 7);
+    // A known method without an id is a notification too — still no response.
+    let batch = r#"[{"jsonrpc":"2.0","method":"tools/list"},{"jsonrpc":"2.0","id":7,"method":"tools/list"}]"#;
+    let resp = server.handle_request(batch).await.unwrap();
+    let arr = resp.as_array().unwrap();
+    assert_eq!(arr.len(), 1);
+    assert_eq!(arr[0]["id"], 7);
+  }
+
+  #[tokio::test]
+  async fn non_object_batch_member_is_invalid_request() {
+    let mut server = McpServer::new();
+    // serde would otherwise accept the positional array as a request.
+    let batch = r#"[["2.0",7,"tools/list",null]]"#;
+    let resp = server.handle_request(batch).await.unwrap();
+    let arr = resp.as_array().unwrap();
+    assert_eq!(arr[0]["error"]["code"], -32600);
   }
 
   #[tokio::test]
