@@ -431,7 +431,14 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
   // narrows the race to the publish operation itself; fully binding the open
   // to the validated directory needs platform-specific open flags, which is
   // beyond this crate's scope — the write root is a user-owned directory.
-  let publish_dir = resolve_download_dir(dir_arg)?;
+  let publish_dir = match resolve_download_dir(dir_arg) {
+    Ok(dir) => dir,
+    Err(e) => {
+      // The temp file is ours — remove it or the pid-keyed name blocks retries.
+      let _ = tokio::fs::remove_file(&temp_file_path).await;
+      return Err(e);
+    },
+  };
   if publish_dir != download_dir {
     let _ = tokio::fs::remove_file(&temp_file_path).await;
     bail!("download directory changed during the transfer");

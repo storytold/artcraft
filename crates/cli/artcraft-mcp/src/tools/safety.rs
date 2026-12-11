@@ -317,15 +317,60 @@ fn validate_upload_path_in_roots(roots: &AutomationRoots, path_str: &str, allowe
 /// read cannot swap in a file outside the automation roots.
 pub async fn open_upload_file(path_str: &str, allowed_exts: &[&str], max_bytes: u64) -> Result<(PathBuf, tokio::fs::File)> {
   let canonical = validate_upload_path(path_str, allowed_exts, max_bytes)?;
-  let file = tokio::fs::File::open(&canonical).await?;
-  let meta = file.metadata().await?;
-  if !meta.is_file() {
+  // `File::open` follows symlinks, so a leaf swapped to a symlink after
+  // validation would read an outside-root file. Open with no-follow
+  // semantics per platform, then bind the opened inode to the entry
+  // `symlink_metadata` just observed (unix): on a swap the two disagree.
+  let link_meta = tokio::fs::symlink_metadata(&canonical).await?;
+  if link_meta.file_type().is_symlink() {
+    bail!("file_path is a symlink: {}", path_str);
+  }
+  let file = open_no_follow(&canonical).await?;
+  let opened_meta = file.metadata().await?;
+  #[cfg(unix)]
+  if !same_file(&link_meta, &opened_meta) {
+    bail!("file_path changed during validation; refusing to upload: {}", path_str);
+  }
+  if !opened_meta.is_file() {
     bail!("file_path is not a regular file: {}", path_str);
   }
-  if meta.len() > max_bytes {
-    bail!("file is {} bytes; maximum allowed is {} bytes ({:.0} MB)", meta.len(), max_bytes, max_bytes as f64 / 1_048_576.0);
+  if opened_meta.len() > max_bytes {
+    bail!("file is {} bytes; maximum allowed is {} bytes ({:.0} MB)", opened_meta.len(), max_bytes, max_bytes as f64 / 1_048_576.0);
   }
   Ok((canonical, file))
+}
+
+/// Open a file without following a final-component symlink.
+///
+/// Windows: `FILE_FLAG_OPEN_REPARSE_POINT` opens a symlink as itself instead
+/// of resolving it; the reparse attribute then rejects it. unix keeps the
+/// default open — the inode compare in `open_upload_file` detects the swap
+/// just as reliably as `O_NOFOLLOW` would, without a new dependency.
+#[cfg(windows)]
+async fn open_no_follow(path: &Path) -> Result<tokio::fs::File> {
+  use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
+  const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+  const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+  let file = std::fs::OpenOptions::new().read(true).custom_flags(FILE_FLAG_OPEN_REPARSE_POINT).open(path)?;
+  if file.metadata()?.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+    bail!("file_path is a symlink or reparse point: {}", path.display());
+  }
+  Ok(tokio::fs::File::from_std(file))
+}
+
+#[cfg(not(windows))]
+async fn open_no_follow(path: &Path) -> Result<tokio::fs::File> {
+  Ok(tokio::fs::File::open(path).await?)
+}
+
+/// Identity compare between a `symlink_metadata` observation and the metadata
+/// of the file `File::open` produced. Equal inode+device proves the opened
+/// handle is the checked entry; a symlink or same-name swap reports different
+/// ids.
+#[cfg(unix)]
+fn same_file(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
+  use std::os::unix::fs::MetadataExt;
+  a.ino() == b.ino() && a.dev() == b.dev()
 }
 
 /// Sliding-window rate limiter for sensitive (paid/destructive) operations.
