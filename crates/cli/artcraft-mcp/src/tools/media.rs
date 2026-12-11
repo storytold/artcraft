@@ -12,7 +12,7 @@ use tokens::tokens::media_files::MediaFileToken;
 use crate::client::ArtCraftClient;
 use crate::types::{Tool, ToolContent};
 use crate::tools::http::{raw_json_get, raw_json_post, raw_multipart_upload, shared_client, TRANSFER_TIMEOUT};
-use crate::tools::safety::{audit, bounded_str, bounded_u64, open_upload_file, rate_limit, require_confirm, resolve_download_dir, resolve_download_path, sanitize_field, url_path_segment, url_query_value, validate_upload_path, AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, MAX_DOWNLOAD_BYTES, MAX_UPLOAD_AUDIO_BYTES, MAX_UPLOAD_IMAGE_BYTES, MAX_UPLOAD_VIDEO_BYTES, VIDEO_EXTENSIONS};
+use crate::tools::safety::{audit, bounded_str, bounded_u64, open_download_dir, open_upload_file, rate_limit, require_confirm, resolve_download_path, sanitize_field, url_path_segment, url_query_value, validate_upload_path, AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, MAX_DOWNLOAD_BYTES, MAX_UPLOAD_AUDIO_BYTES, MAX_UPLOAD_IMAGE_BYTES, MAX_UPLOAD_VIDEO_BYTES, VIDEO_EXTENSIONS};
 
 pub fn tools() -> Vec<Tool> {
   vec![
@@ -331,7 +331,10 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
   let info = response.media_file;
   let cdn_url = info.media_links.cdn_url;
 
-  let download_dir = resolve_download_dir(bounded_str(&arguments, "download_dir", 1024)?)?;
+  // The returned Dir is anchored at the write root and reached by sandboxed
+  // traversal, so an ancestor swapped to a symlink during validation cannot
+  // carry the handle — or any op performed through it — outside the root.
+  let (download_dir, dir) = open_download_dir(bounded_str(&arguments, "download_dir", 1024)?)?;
 
   let extension = {
     let path = cdn_url.path();
@@ -349,13 +352,6 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
   };
 
   let target_file_path = resolve_download_path(&download_dir, &filename)?;
-
-  // Retain a handle on the validated directory and perform every subsequent
-  // filesystem op relative to it: ancestor swaps during the (potentially
-  // long) CDN transfer cannot redirect creates, metadata, unlinks, links or
-  // renames outside the write root.
-  let dir = cap_std::fs::Dir::open_ambient_dir(&download_dir, cap_std::ambient_authority())
-    .map_err(|e| anyhow!("cannot open download directory {}: {}", download_dir.display(), e))?;
 
   // The resolved path is lexically inside the write root; the on-disk entry
   // must be safe too. A symlink planted inside the root is never followed —
@@ -436,8 +432,9 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
     return Err(e);
   }
 
-  // Directory ops stay bound to the validated handle — no re-validation is
-  // needed: descriptor-relative ops cannot escape the root by construction.
+  // Every op through `dir` is descriptor-relative and the handle itself was
+  // anchored at the write root — swaps during the transfer cannot redirect
+  // the publish outside the root or onto a swapped-in file.
   if confirmed_overwrite {
     if let Err(e) = dir.rename(&temp_name, &dir, &filename) {
       let _ = dir.remove_file(&temp_name);
@@ -456,16 +453,45 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
         bail!("download target appeared during the transfer and was preserved; rerun with confirm=true to overwrite: {}", target_file_path.display());
       },
       Err(e) => {
-        // Filesystems without hard links (e.g. exFAT): re-check + rename.
-        warn!("hard-link publish unsupported ({}), falling back to rename", e);
-        if dir.symlink_metadata(&filename).is_ok() {
+        // Filesystems without hard links (e.g. exFAT): claim the leaf with
+        // create_new — the atomic create-or-fail primitive — and stream the
+        // temp file into it. A check-then-rename here could replace a file a
+        // concurrent writer created between the check and the rename.
+        warn!("hard-link publish unsupported ({}), falling back to exclusive create", e);
+        let mut opts = cap_std::fs::OpenOptions::new();
+        opts.write(true).create_new(true);
+        let copy_err = match dir.open_with(&filename, &opts) {
+          Ok(final_file) => match dir.open(&temp_name) {
+            Ok(temp_in) => {
+              let mut input = tokio::fs::File::from_std(temp_in.into_std());
+              let mut out = tokio::fs::File::from_std(final_file.into_std());
+              let result = match tokio::io::copy(&mut input, &mut out).await {
+                Ok(_) => out.sync_all().await.map_err(|e| anyhow!("failed to flush download: {}", e)),
+                Err(e) => Err(anyhow!("failed to publish download: {}", e)),
+              };
+              drop(input);
+              drop(out);
+              result.err()
+            },
+            Err(e) => Some(anyhow!("cannot reopen temp download file {}: {}", temp_name, e)),
+          },
+          Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            let _ = dir.remove_file(&temp_name);
+            bail!("download target appeared during the transfer and was preserved; rerun with confirm=true to overwrite: {}", target_file_path.display());
+          },
+          Err(e) => {
+            let _ = dir.remove_file(&temp_name);
+            return Err(anyhow!("failed to move completed download into place: {}", e));
+          },
+        };
+        if let Some(e) = copy_err {
+          // The claimed leaf is ours (create_new succeeded), so removing it
+          // on failure cannot touch another writer's file.
+          let _ = dir.remove_file(&filename);
           let _ = dir.remove_file(&temp_name);
-          bail!("download target appeared during the transfer and was preserved; rerun with confirm=true to overwrite: {}", target_file_path.display());
+          return Err(e);
         }
-        if let Err(e) = dir.rename(&temp_name, &dir, &filename) {
-          let _ = dir.remove_file(&temp_name);
-          return Err(anyhow!("failed to move completed download into place: {}", e));
-        }
+        let _ = dir.remove_file(&temp_name);
       },
     }
   }

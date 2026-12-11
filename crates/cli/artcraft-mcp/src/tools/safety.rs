@@ -234,28 +234,47 @@ fn resolve_within_root(root: &Path, candidate: &Path) -> Result<PathBuf> {
 }
 
 /// Resolve a caller-supplied download directory to a canonicalized path
-/// inside the automation write root. With no argument the write root itself
-/// is used. Creates the directory if needed.
-pub fn resolve_download_dir(dir_arg: Option<&str>) -> Result<PathBuf> {
-  resolve_download_dir_in_roots(&automation_roots()?, dir_arg)
+/// inside the automation write root and return it together with a
+/// `cap_std::fs::Dir` bound to it. Only the write root is opened ambiently —
+/// that open is the trust anchor. Traversal to a subdirectory is sandboxed,
+/// so an ancestor swapped to a symlink after validation cannot carry the
+/// handle (or the directory creation) outside the root. Creates the
+/// directory if needed.
+pub fn open_download_dir(dir_arg: Option<&str>) -> Result<(PathBuf, cap_std::fs::Dir)> {
+  let roots = automation_roots()?;
+  let download_dir = resolve_download_dir_in_roots(&roots, dir_arg)?;
+  let root_dir = cap_std::fs::Dir::open_ambient_dir(&roots.write, cap_std::ambient_authority())
+    .map_err(|e| anyhow!("cannot open automation write root {}: {}", roots.write.display(), e))?;
+  // Guaranteed by resolve_within_root — both paths are canonical and the
+  // result was checked to start with the root.
+  let rel = download_dir.strip_prefix(&roots.write).map_err(|_| anyhow!("download directory escapes the write root"))?;
+  if !rel.as_os_str().is_empty() {
+    root_dir.create_dir_all(rel).map_err(|e| anyhow!("cannot create download directory {}: {}", download_dir.display(), e))?;
+  }
+  let dir = if rel.as_os_str().is_empty() {
+    root_dir
+  } else {
+    root_dir.open_dir(rel).map_err(|e| anyhow!("cannot open download directory {}: {}", download_dir.display(), e))?
+  };
+  Ok((download_dir, dir))
 }
 
-/// `resolve_download_dir` against caller-supplied roots; tests use this to
-/// avoid mutating the global `AUTOMATION_ROOTS`.
+/// `open_download_dir`'s resolution step against caller-supplied roots;
+/// tests use this to avoid mutating the global `AUTOMATION_ROOTS`.
+/// Resolution is lexical plus canonicalization — it does not create
+/// directories and does not defend by itself against swaps after it returns.
 fn resolve_download_dir_in_roots(roots: &AutomationRoots, dir_arg: Option<&str>) -> Result<PathBuf> {
   let write_root = &roots.write;
-  let resolved = match dir_arg {
+  match dir_arg {
     Some(d) if !d.trim().is_empty() => {
       let d = d.trim();
       if d.len() > 1024 {
         bail!("download_dir is too long");
       }
-      resolve_within_root(write_root, Path::new(d))?
+      resolve_within_root(write_root, Path::new(d))
     },
-    _ => write_root.clone(),
-  };
-  std::fs::create_dir_all(&resolved)?;
-  Ok(resolved)
+    _ => Ok(write_root.clone()),
+  }
 }
 
 /// Join a validated filename to a canonical download dir and prove the result
