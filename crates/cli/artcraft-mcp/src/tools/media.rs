@@ -12,7 +12,7 @@ use tokens::tokens::media_files::MediaFileToken;
 use crate::client::ArtCraftClient;
 use crate::types::{Tool, ToolContent};
 use crate::tools::http::{raw_json_get, raw_json_post, raw_multipart_upload, shared_client, TRANSFER_TIMEOUT};
-use crate::tools::safety::{audit, bounded_str, bounded_u64, cleanup_temp_file, open_upload_file, rate_limit, require_confirm, resolve_download_dir, resolve_download_path, sanitize_field, url_path_segment, url_query_value, validate_upload_path, AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, MAX_DOWNLOAD_BYTES, MAX_UPLOAD_AUDIO_BYTES, MAX_UPLOAD_IMAGE_BYTES, MAX_UPLOAD_VIDEO_BYTES, VIDEO_EXTENSIONS};
+use crate::tools::safety::{audit, bounded_str, bounded_u64, open_upload_file, rate_limit, require_confirm, resolve_download_dir, resolve_download_path, sanitize_field, url_path_segment, url_query_value, validate_upload_path, AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, MAX_DOWNLOAD_BYTES, MAX_UPLOAD_AUDIO_BYTES, MAX_UPLOAD_IMAGE_BYTES, MAX_UPLOAD_VIDEO_BYTES, VIDEO_EXTENSIONS};
 
 pub fn tools() -> Vec<Tool> {
   vec![
@@ -331,8 +331,7 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
   let info = response.media_file;
   let cdn_url = info.media_links.cdn_url;
 
-  let dir_arg = bounded_str(&arguments, "download_dir", 1024)?;
-  let download_dir = resolve_download_dir(dir_arg)?;
+  let download_dir = resolve_download_dir(bounded_str(&arguments, "download_dir", 1024)?)?;
 
   let extension = {
     let path = cdn_url.path();
@@ -351,11 +350,18 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
 
   let target_file_path = resolve_download_path(&download_dir, &filename)?;
 
+  // Retain a handle on the validated directory and perform every subsequent
+  // filesystem op relative to it: ancestor swaps during the (potentially
+  // long) CDN transfer cannot redirect creates, metadata, unlinks, links or
+  // renames outside the write root.
+  let dir = cap_std::fs::Dir::open_ambient_dir(&download_dir, cap_std::ambient_authority())
+    .map_err(|e| anyhow!("cannot open download directory {}: {}", download_dir.display(), e))?;
+
   // The resolved path is lexically inside the write root; the on-disk entry
   // must be safe too. A symlink planted inside the root is never followed —
   // rejected whether or not overwrite confirmation was supplied.
   let mut confirmed_overwrite = false;
-  match tokio::fs::symlink_metadata(&target_file_path).await {
+  match dir.symlink_metadata(&filename) {
     Ok(meta) if meta.file_type().is_symlink() => {
       bail!("refusing to write through a symlink: {}", target_file_path.display());
     },
@@ -375,7 +381,7 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
   // target, and an existing path (e.g. a real file literally named
   // ".x.<pid>.part" or a stale temp from a dead process) is never removed to
   // make room — create_new below surfaces the collision instead.
-  let temp_file_path = target_file_path.with_file_name(format!(".{}.{}.part", filename, std::process::id()));
+  let temp_name = format!(".{}.{}.part", filename, std::process::id());
 
   let http = shared_client();
   let mut resp = http.get(cdn_url.as_str()).timeout(TRANSFER_TIMEOUT).send().await?;
@@ -388,9 +394,13 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
     }
   }
 
-  // Exclusive create on the temp path: nothing that appears between the
-  // checks and the open (including a symlink) can be written through.
-  let mut file = tokio::fs::OpenOptions::new().write(true).create_new(true).open(&temp_file_path).await?;
+  // Exclusive create on the temp leaf, bound to the validated directory:
+  // nothing that appears between the checks and the open (including a
+  // symlink or swapped ancestor) can be written through or land outside.
+  let mut opts = cap_std::fs::OpenOptions::new();
+  opts.write(true).create_new(true);
+  let temp_std = dir.open_with(&temp_name, &opts).map_err(|e| anyhow!("cannot create temp download file {}: {}", temp_name, e))?;
+  let mut file = tokio::fs::File::from_std(temp_std.into_std());
   let mut total: u64 = 0;
   let mut write_result: Result<()> = Ok(());
   loop {
@@ -422,54 +432,38 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
   drop(file);
   if let Err(e) = write_result {
     // Only the temp file is removed — a pre-existing target stays intact.
-    cleanup_temp_file(&download_dir, &temp_file_path).await;
+    let _ = dir.remove_file(&temp_name);
     return Err(e);
   }
 
-  // Re-validate the target directory right before publishing: the CDN wait
-  // was a window in which a checked ancestor could have been replaced. This
-  // narrows the race to the publish operation itself; fully binding the open
-  // to the validated directory needs platform-specific open flags, which is
-  // beyond this crate's scope — the write root is a user-owned directory.
-  let publish_dir = match resolve_download_dir(dir_arg) {
-    Ok(dir) => dir,
-    Err(e) => {
-      // The temp file is ours — remove it or the pid-keyed name blocks retries.
-      cleanup_temp_file(&download_dir, &temp_file_path).await;
-      return Err(e);
-    },
-  };
-  if publish_dir != download_dir {
-    cleanup_temp_file(&download_dir, &temp_file_path).await;
-    bail!("download directory changed during the transfer");
-  }
-
+  // Directory ops stay bound to the validated handle — no re-validation is
+  // needed: descriptor-relative ops cannot escape the root by construction.
   if confirmed_overwrite {
-    if let Err(e) = tokio::fs::rename(&temp_file_path, &target_file_path).await {
-      cleanup_temp_file(&download_dir, &temp_file_path).await;
+    if let Err(e) = dir.rename(&temp_name, &dir, &filename) {
+      let _ = dir.remove_file(&temp_name);
       return Err(anyhow!("failed to move completed download into place: {}", e));
     }
   } else {
     // Without an overwrite confirmation the publish must not replace a file
     // that appeared during the transfer: hard_link is an atomic
     // create-or-fail (the temp is a same-directory sibling, so same volume).
-    match tokio::fs::hard_link(&temp_file_path, &target_file_path).await {
+    match dir.hard_link(&temp_name, &dir, &filename) {
       Ok(()) => {
-        cleanup_temp_file(&download_dir, &temp_file_path).await;
+        let _ = dir.remove_file(&temp_name);
       },
       Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-        cleanup_temp_file(&download_dir, &temp_file_path).await;
+        let _ = dir.remove_file(&temp_name);
         bail!("download target appeared during the transfer and was preserved; rerun with confirm=true to overwrite: {}", target_file_path.display());
       },
       Err(e) => {
         // Filesystems without hard links (e.g. exFAT): re-check + rename.
         warn!("hard-link publish unsupported ({}), falling back to rename", e);
-        if tokio::fs::symlink_metadata(&target_file_path).await.is_ok() {
-          cleanup_temp_file(&download_dir, &temp_file_path).await;
+        if dir.symlink_metadata(&filename).is_ok() {
+          let _ = dir.remove_file(&temp_name);
           bail!("download target appeared during the transfer and was preserved; rerun with confirm=true to overwrite: {}", target_file_path.display());
         }
-        if let Err(e) = tokio::fs::rename(&temp_file_path, &target_file_path).await {
-          cleanup_temp_file(&download_dir, &temp_file_path).await;
+        if let Err(e) = dir.rename(&temp_name, &dir, &filename) {
+          let _ = dir.remove_file(&temp_name);
           return Err(anyhow!("failed to move completed download into place: {}", e));
         }
       },

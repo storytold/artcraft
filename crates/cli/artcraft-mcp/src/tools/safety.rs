@@ -5,7 +5,7 @@ use std::sync::{Mutex, RwLock};
 use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, bail, Result};
-use log::{info, warn};
+use log::info;
 use serde_json::Value;
 
 // Upload size caps by media kind.
@@ -371,24 +371,6 @@ async fn open_no_follow(path: &Path) -> Result<tokio::fs::File> {
 fn same_file(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
   use std::os::unix::fs::MetadataExt;
   a.ino() == b.ino() && a.dev() == b.dev()
-}
-
-/// Remove a temp download file only while its parent directory still
-/// canonicalizes to `expected_dir` — the directory validated when the
-/// download started. An ancestor swapped to a symlink during the transfer
-/// must not carry the unlink outside the write root; in that case the
-/// orphaned temp is left behind (harmless residue) rather than unlinking a
-/// same-named file in the swap target.
-pub async fn cleanup_temp_file(expected_dir: &Path, temp: &Path) {
-  let safe = match temp.parent() {
-    Some(parent) => tokio::fs::canonicalize(parent).await.map(|d| d == expected_dir).unwrap_or(false),
-    None => false,
-  };
-  if safe {
-    let _ = tokio::fs::remove_file(temp).await;
-  } else {
-    warn!("skipping temp cleanup — parent no longer resolves to the validated download dir: {}", temp.display());
-  }
 }
 
 /// Sliding-window rate limiter for sensitive (paid/destructive) operations.

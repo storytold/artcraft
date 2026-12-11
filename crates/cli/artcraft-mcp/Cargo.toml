@@ -45,6 +45,7 @@ reqwest = { workspace = true, features = ["json", "multipart"] }
 # so domain/path/expiry matching behaves identically to the desktop app
 cookie_store = { version = "0.21", features = ["serde"] }
 url.workspace = true
+cap-std = "4.0.3"
 
 # MCP / JSON-RPC
 # Using manual JSON-RPC implementation over stdio for minimal dependencies
