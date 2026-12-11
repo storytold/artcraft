@@ -53,7 +53,7 @@ pub async fn tts_generate(arguments: Value, client: &ArtCraftClient) -> Result<V
   });
   let response = raw_json_post(&url, body, client.creds_ref()).await?;
 
-  let job_token = response.get("inference_job_token").and_then(|v| v.as_str()).unwrap_or("?");
+  let job_token = response.get("inference_job_token").and_then(|v| v.as_str()).ok_or_else(|| anyhow!("TTS response did not include an inference_job_token"))?;
   audit("tts_generate", model_token, "queued");
 
   Ok(vec![ToolContent { content_type: "text".to_string(), text: format!("TTS generation queued.\nJob token: {}\n\nPoll for results using artcraft_get_job_status with job_token '{}'", job_token, job_token) }])

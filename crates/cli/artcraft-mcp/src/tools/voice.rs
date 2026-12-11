@@ -1,10 +1,11 @@
 use anyhow::{anyhow, Result};
 use serde_json::{json, Value};
+use tokio::io::AsyncReadExt;
 
 use crate::client::ArtCraftClient;
 use crate::types::{Tool, ToolContent};
 use crate::tools::http::{raw_json_get, raw_json_post, raw_multipart_upload};
-use crate::tools::safety::{audit, bounded_str, idempotency_token, rate_limit, require_confirm, sanitize_field, validate_upload_path, AUDIO_EXTENSIONS, MAX_UPLOAD_AUDIO_BYTES};
+use crate::tools::safety::{audit, bounded_str, idempotency_token, open_upload_file, rate_limit, require_confirm, sanitize_field, AUDIO_EXTENSIONS, MAX_UPLOAD_AUDIO_BYTES};
 
 pub fn tools() -> Vec<Tool> {
   vec![
@@ -166,8 +167,9 @@ pub async fn upload_voice_sample(arguments: Value, client: &ArtCraftClient) -> R
   let dataset_token = bounded_str(&arguments, "dataset_token", 256)?.ok_or_else(|| anyhow!("dataset_token is required"))?;
   let file_path = arguments["file_path"].as_str().ok_or_else(|| anyhow!("file_path is required"))?;
 
-  let path = validate_upload_path(file_path, AUDIO_EXTENSIONS, MAX_UPLOAD_AUDIO_BYTES)?;
-  let bytes = tokio::fs::read(&path).await?;
+  let (path, mut file) = open_upload_file(file_path, AUDIO_EXTENSIONS, MAX_UPLOAD_AUDIO_BYTES).await?;
+  let mut bytes = Vec::new();
+  file.read_to_end(&mut bytes).await?;
   let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("sample.wav").to_string();
 
   let api_hostname = client.api_host.to_api_hostname_and_scheme();

@@ -26,6 +26,8 @@ CLIENT_VERSION = "1.0.0"
 
 # Terminal job statuses on the backend (non-terminal: pending, started,
 # attempt_failed — the job retries after an attempt failure).
+MAX_POLL_ERRORS = 3
+
 SUCCESS_STATES = {"complete_success"}
 FAILURE_STATES = {
     "complete_failure",
@@ -283,24 +285,29 @@ class McpClient:
         state. Uses the single-job endpoint; one request per outstanding job
         per round.
 
-        A McpError raised while polling a job (transport failure or a tool
-        error such as an invalid token) is treated as terminal for that job:
-        it is recorded as "complete_failure", reported via on_event with
-        state "error", and not retried. Jobs still pending at timeout_s are
-        recorded as "timeout"."""
+        A transient McpError raised while polling a job (transport failure
+        or a backend 5xx) does not remove the job: it is retried on later
+        rounds, and only after MAX_POLL_ERRORS consecutive failures is it
+        recorded as "status_error" and reported via on_event with state
+        "error". Jobs still pending at timeout_s are recorded as
+        "timeout"."""
         deadline = time.time() + timeout_s
         pending = set(job_tokens)
+        poll_errors = {}
         final = {}
         while pending and time.time() < deadline:
             for token in sorted(pending):
                 try:
                     text = self.get_job_status_text(token)
                 except McpError as e:
-                    final[token] = "complete_failure"
-                    pending.discard(token)
-                    if on_event:
-                        on_event(token, "error", str(e))
+                    poll_errors[token] = poll_errors.get(token, 0) + 1
+                    if poll_errors[token] >= MAX_POLL_ERRORS:
+                        final[token] = "status_error"
+                        pending.discard(token)
+                        if on_event:
+                            on_event(token, "error", str(e))
                     continue
+                poll_errors.pop(token, None)
                 state = parse_status_line(text)
                 if state in SUCCESS_STATES or state in FAILURE_STATES:
                     final[token] = state

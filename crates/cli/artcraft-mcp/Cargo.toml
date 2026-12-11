@@ -24,7 +24,7 @@ log.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 serde_derive.workspace = true
-tokio = { workspace = true, features = ["rt-multi-thread", "io-std", "io-util", "fs"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "io-std", "io-util", "fs", "macros"] }
 
 # Logging
 env_logger.workspace = true

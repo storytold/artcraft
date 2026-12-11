@@ -311,6 +311,23 @@ fn validate_upload_path_in_roots(roots: &AutomationRoots, path_str: &str, allowe
   Ok(canonical)
 }
 
+/// `validate_upload_path` plus an open of the validated file: callers read
+/// bytes from the returned handle, which binds the read to the inode that
+/// passed validation — a same-name replacement between validation and the
+/// read cannot swap in a file outside the automation roots.
+pub async fn open_upload_file(path_str: &str, allowed_exts: &[&str], max_bytes: u64) -> Result<(PathBuf, tokio::fs::File)> {
+  let canonical = validate_upload_path(path_str, allowed_exts, max_bytes)?;
+  let file = tokio::fs::File::open(&canonical).await?;
+  let meta = file.metadata().await?;
+  if !meta.is_file() {
+    bail!("file_path is not a regular file: {}", path_str);
+  }
+  if meta.len() > max_bytes {
+    bail!("file is {} bytes; maximum allowed is {} bytes ({:.0} MB)", meta.len(), max_bytes, max_bytes as f64 / 1_048_576.0);
+  }
+  Ok((canonical, file))
+}
+
 /// Sliding-window rate limiter for sensitive (paid/destructive) operations.
 pub fn rate_limit(tool_name: &str) -> Result<()> {
   let mut guard = RATE_LIMITER.lock().map_err(|_| anyhow!("rate limiter poisoned"))?;

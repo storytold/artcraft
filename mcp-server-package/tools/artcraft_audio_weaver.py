@@ -100,7 +100,7 @@ def main():
         # Non-success terminal states and download failures both fail the run.
         bad = len(set(failed) | {t for t, s in final.items() if s != "complete_success"})
         if bad:
-            print(f"[-] Job failed or timed out.", flush=True)
+            print("[-] Job failed or timed out.", flush=True)
             sys.exit(1)
     finally:
         client.close()

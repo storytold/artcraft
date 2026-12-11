@@ -34,6 +34,7 @@ def main():
     args = parser.parse_args()
 
     job_labels = {}
+    failed = []
 
     def on_done(token, state, text):
         """Per-job terminal-state callback: save each render named after its angle preset."""
@@ -46,8 +47,10 @@ def main():
                     saved = client.download(media, out_dir, filename=f"{label}_{media}.png")
                     print(f"[+] Saved: {saved}", flush=True)
                 except McpError as e:
+                    failed.append(token)
                     print(f"[-] Download failed for {media}: {e}", flush=True)
         else:
+            failed.append(token)
             print(f"[-] {label} ended with status: {state}", flush=True)
 
     try:
@@ -77,19 +80,29 @@ def main():
             try:
                 text = client.call_text("artcraft_edit_image_angle", gen_args, confirm=True)
             except McpError as e:
+                failed.append(f"enqueue-{p['name']}")
                 print(f"[-] Enqueue failed for {p['name']}: {e}", flush=True)
                 continue
             jtoken = extract_token("job", text)
             if jtoken:
                 print(f"[+] Enqueued Job Token: {jtoken}", flush=True)
                 job_labels[jtoken] = p["name"]
+            else:
+                failed.append(f"enqueue-{p['name']}")
+                print(f"[-] No job token in response: {text[:200]}", flush=True)
 
         if not job_labels:
             print("[-] No jobs were successfully enqueued. Exiting.", flush=True)
             sys.exit(1)
 
         print(f"[*] Monitoring {len(job_labels)} angle-shift job(s)...", flush=True)
-        client.wait_for_jobs(list(job_labels), timeout_s=args.timeout, on_event=on_done)
+        final = client.wait_for_jobs(list(job_labels), timeout_s=args.timeout, on_event=on_done)
+        # Rejected submissions, non-success terminal states, and download
+        # failures all fail the run — a partial matrix is not success.
+        bad = len(set(failed) | {t for t, s in final.items() if s != "complete_success"})
+        if bad:
+            print(f"[-] {bad} submission(s)/render(s) failed or timed out.", flush=True)
+            sys.exit(1)
     finally:
         client.close()
 

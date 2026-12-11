@@ -1,6 +1,7 @@
 use anyhow::{anyhow, bail, Result};
+use log::warn;
 use serde_json::{json, Value};
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use artcraft_client::endpoints::media_files::delete_media_file::delete_media_file as client_delete_media_file;
 use artcraft_client::endpoints::media_files::get_media_file::GetMediaFileSuccessResponse;
@@ -11,7 +12,7 @@ use tokens::tokens::media_files::MediaFileToken;
 use crate::client::ArtCraftClient;
 use crate::types::{Tool, ToolContent};
 use crate::tools::http::{raw_json_get, raw_json_post, raw_multipart_upload, shared_client, TRANSFER_TIMEOUT};
-use crate::tools::safety::{audit, bounded_str, bounded_u64, rate_limit, require_confirm, resolve_download_dir, resolve_download_path, sanitize_field, url_path_segment, url_query_value, validate_upload_path, AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, MAX_DOWNLOAD_BYTES, MAX_UPLOAD_AUDIO_BYTES, MAX_UPLOAD_IMAGE_BYTES, MAX_UPLOAD_VIDEO_BYTES, VIDEO_EXTENSIONS};
+use crate::tools::safety::{audit, bounded_str, bounded_u64, open_upload_file, rate_limit, require_confirm, resolve_download_dir, resolve_download_path, sanitize_field, url_path_segment, url_query_value, validate_upload_path, AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, MAX_DOWNLOAD_BYTES, MAX_UPLOAD_AUDIO_BYTES, MAX_UPLOAD_IMAGE_BYTES, MAX_UPLOAD_VIDEO_BYTES, VIDEO_EXTENSIONS};
 
 pub fn tools() -> Vec<Tool> {
   vec![
@@ -185,9 +186,10 @@ pub async fn upload_audio(arguments: Value, client: &ArtCraftClient) -> Result<V
   rate_limit("artcraft_upload_audio")?;
 
   let file_path = arguments["file_path"].as_str().ok_or_else(|| anyhow!("file_path is required"))?;
-  let path = validate_upload_path(file_path, AUDIO_EXTENSIONS, MAX_UPLOAD_AUDIO_BYTES)?;
+  let (path, mut file) = open_upload_file(file_path, AUDIO_EXTENSIONS, MAX_UPLOAD_AUDIO_BYTES).await?;
 
-  let bytes = tokio::fs::read(&path).await?;
+  let mut bytes = Vec::new();
+  file.read_to_end(&mut bytes).await?;
   let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("upload.bin").to_string();
 
   let api_hostname = client.api_host.to_api_hostname_and_scheme();
@@ -329,7 +331,8 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
   let info = response.media_file;
   let cdn_url = info.media_links.cdn_url;
 
-  let download_dir = resolve_download_dir(bounded_str(&arguments, "download_dir", 1024)?)?;
+  let dir_arg = bounded_str(&arguments, "download_dir", 1024)?;
+  let download_dir = resolve_download_dir(dir_arg)?;
 
   let extension = {
     let path = cdn_url.path();
@@ -351,6 +354,7 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
   // The resolved path is lexically inside the write root; the on-disk entry
   // must be safe too. A symlink planted inside the root is never followed —
   // rejected whether or not overwrite confirmation was supplied.
+  let mut confirmed_overwrite = false;
   match tokio::fs::symlink_metadata(&target_file_path).await {
     Ok(meta) if meta.file_type().is_symlink() => {
       bail!("refusing to write through a symlink: {}", target_file_path.display());
@@ -361,6 +365,7 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
       }
       // Overwriting an existing file is destructive; require explicit confirmation.
       require_confirm(&arguments, "overwrite an existing local file")?;
+      confirmed_overwrite = true;
     },
     Err(_) => {},
   }
@@ -420,9 +425,48 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
     let _ = tokio::fs::remove_file(&temp_file_path).await;
     return Err(e);
   }
-  if let Err(e) = tokio::fs::rename(&temp_file_path, &target_file_path).await {
+
+  // Re-validate the target directory right before publishing: the CDN wait
+  // was a window in which a checked ancestor could have been replaced. This
+  // narrows the race to the publish operation itself; fully binding the open
+  // to the validated directory needs platform-specific open flags, which is
+  // beyond this crate's scope — the write root is a user-owned directory.
+  let publish_dir = resolve_download_dir(dir_arg)?;
+  if publish_dir != download_dir {
     let _ = tokio::fs::remove_file(&temp_file_path).await;
-    return Err(anyhow!("failed to move completed download into place: {}", e));
+    bail!("download directory changed during the transfer");
+  }
+
+  if confirmed_overwrite {
+    if let Err(e) = tokio::fs::rename(&temp_file_path, &target_file_path).await {
+      let _ = tokio::fs::remove_file(&temp_file_path).await;
+      return Err(anyhow!("failed to move completed download into place: {}", e));
+    }
+  } else {
+    // Without an overwrite confirmation the publish must not replace a file
+    // that appeared during the transfer: hard_link is an atomic
+    // create-or-fail (the temp is a same-directory sibling, so same volume).
+    match tokio::fs::hard_link(&temp_file_path, &target_file_path).await {
+      Ok(()) => {
+        let _ = tokio::fs::remove_file(&temp_file_path).await;
+      },
+      Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+        let _ = tokio::fs::remove_file(&temp_file_path).await;
+        bail!("download target appeared during the transfer and was preserved; rerun with confirm=true to overwrite: {}", target_file_path.display());
+      },
+      Err(e) => {
+        // Filesystems without hard links (e.g. exFAT): re-check + rename.
+        warn!("hard-link publish unsupported ({}), falling back to rename", e);
+        if tokio::fs::symlink_metadata(&target_file_path).await.is_ok() {
+          let _ = tokio::fs::remove_file(&temp_file_path).await;
+          bail!("download target appeared during the transfer and was preserved; rerun with confirm=true to overwrite: {}", target_file_path.display());
+        }
+        if let Err(e) = tokio::fs::rename(&temp_file_path, &target_file_path).await {
+          let _ = tokio::fs::remove_file(&temp_file_path).await;
+          return Err(anyhow!("failed to move completed download into place: {}", e));
+        }
+      },
+    }
   }
 
   Ok(vec![ToolContent { content_type: "text".to_string(), text: format!("Media file downloaded successfully.\nToken: {}\nSaved to: {}\nSize: {} bytes ({:.2} MB)", token.as_str(), target_file_path.display(), total, total as f64 / 1_048_576.0) }])
