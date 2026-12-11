@@ -5,9 +5,14 @@ use anyhow::{anyhow, bail, Result};
 use serde_json::Value;
 
 use artcraft_client::credentials::storyteller_credential_set::StorytellerCredentialSet;
+use artcraft_client::utils::api_host::ApiHost;
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+/// Uploads and downloads move up to MAX_DOWNLOAD_BYTES (512 MB) of body —
+/// far beyond what a 30 s total timeout allows on an ordinary link. Applied
+/// per-request so interactive API calls keep the tight default.
+pub const TRANSFER_TIMEOUT: Duration = Duration::from_secs(600);
 const MAX_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
 const MAX_ERROR_BODY_BYTES: usize = 4096;
 
@@ -25,6 +30,17 @@ fn with_auth(request: reqwest::RequestBuilder, maybe_creds: Option<&StorytellerC
   } else {
     request
   }
+}
+
+/// Credential-bearing requests may only target the ArtCraft API host — a URL
+/// built from caller input or a response field must never carry the session
+/// cookie to another origin. Call before attaching credentials.
+fn assert_api_url(url: &str) -> Result<()> {
+  let prefix = ApiHost::Storyteller.to_api_hostname_and_scheme();
+  if !url.starts_with(&format!("{}/", prefix)) {
+    bail!("refusing to attach credentials to a non-API URL: {}", url);
+  }
+  Ok(())
 }
 
 async fn read_body_limited(response: &mut reqwest::Response, max: usize) -> Result<Vec<u8>> {
@@ -58,6 +74,9 @@ async fn raw_json_request(method: reqwest::Method, url: &str, body: Option<Value
     request = request.header("Content-Type", "application/json").json(&b);
   }
 
+  if maybe_creds.is_some() {
+    assert_api_url(url)?;
+  }
   let request = with_auth(request, maybe_creds);
   let response = request.send().await?;
   parse_json_response(response, url).await
@@ -85,7 +104,10 @@ pub async fn raw_multipart_upload(url: &str, file_bytes: Vec<u8>, file_name: Str
   let part = reqwest::multipart::Part::bytes(file_bytes).file_name(file_name);
   form = form.part("file", part);
 
-  let request = with_auth(shared_client().post(url).multipart(form), maybe_creds);
+  if maybe_creds.is_some() {
+    assert_api_url(url)?;
+  }
+  let request = with_auth(shared_client().post(url).timeout(TRANSFER_TIMEOUT).multipart(form), maybe_creds);
   let response = request.send().await?;
   parse_json_response(response, url).await
 }

@@ -31,6 +31,7 @@ def main():
     args = parser.parse_args()
 
     job_labels = {}
+    failed = []
 
     def on_done(token, state, text):
         """Per-job terminal-state callback: download the media on success, report otherwise."""
@@ -43,8 +44,10 @@ def main():
                     saved = client.download(media, out_dir)
                     print(f"[+] Saved: {saved}", flush=True)
                 except McpError as e:
+                    failed.append(token)
                     print(f"[-] Download failed for {media}: {e}", flush=True)
         else:
+            failed.append(token)
             print(f"[-] {label} ended with status: {state}", flush=True)
 
     try:
@@ -91,7 +94,12 @@ def main():
             sys.exit(1)
 
         print(f"[*] Monitoring {len(job_labels)} job(s)...", flush=True)
-        client.wait_for_jobs(list(job_labels), timeout_s=args.timeout, on_event=on_done)
+        final = client.wait_for_jobs(list(job_labels), timeout_s=args.timeout, on_event=on_done)
+        # Non-success terminal states and download failures both fail the run.
+        bad = len(set(failed) | {t for t, s in final.items() if s != "complete_success"})
+        if bad or not any(s == "complete_success" for s in final.values()):
+            print(f"[-] {bad} job(s) failed or timed out.", flush=True)
+            sys.exit(1)
     finally:
         client.close()
 

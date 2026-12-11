@@ -72,7 +72,14 @@ def main():
         media_token = None
         if args.image:
             print(f"[*] Uploading reference image: {args.image}", flush=True)
-            media_token = client.upload(args.image, kind="image")
+            try:
+                media_token = client.upload(args.image, kind="image")
+            except McpError as e:
+                print(f"[-] Upload failed: {e}", flush=True)
+                sys.exit(1)
+            if not media_token:
+                print("[-] Upload did not return a media token.", flush=True)
+                sys.exit(1)
             print(f"[+] Media Token: {media_token}", flush=True)
 
         if args.mode in ("object", "both"):

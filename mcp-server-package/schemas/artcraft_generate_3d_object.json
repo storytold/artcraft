@@ -2,6 +2,48 @@
   "name": "artcraft_generate_3d_object",
   "description": "Generate 3D meshes via OmniGen Mesh (Hunyuan 3D v2/v3/v3.1, Tripo3D). PAID action; requires confirm: true.",
   "inputSchema": {
+    "anyOf": [
+      {
+        "required": [
+          "prompt"
+        ]
+      },
+      {
+        "required": [
+          "image_media_token"
+        ]
+      },
+      {
+        "required": [
+          "reference_image_media_tokens"
+        ]
+      },
+      {
+        "required": [
+          "front_image_media_token"
+        ]
+      },
+      {
+        "required": [
+          "back_image_media_token"
+        ]
+      },
+      {
+        "required": [
+          "left_image_media_token"
+        ]
+      },
+      {
+        "required": [
+          "right_image_media_token"
+        ]
+      },
+      {
+        "required": [
+          "input_mesh_media_file_token"
+        ]
+      }
+    ],
     "properties": {
       "back_image_media_token": {
         "description": "Back view",

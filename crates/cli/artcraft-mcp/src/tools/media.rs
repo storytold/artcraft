@@ -3,14 +3,14 @@ use serde_json::{json, Value};
 use tokio::io::AsyncWriteExt;
 
 use artcraft_client::endpoints::media_files::delete_media_file::delete_media_file as client_delete_media_file;
-use artcraft_client::endpoints::media_files::get_media_file::get_media_file as client_get_media_file;
+use artcraft_client::endpoints::media_files::get_media_file::GetMediaFileSuccessResponse;
 use artcraft_client::endpoints::media_files::upload_image_media_file_from_file::{upload_image_media_file_from_file, UploadImageFromFileArgs};
 use artcraft_client::endpoints::media_files::upload_video_media_file_from_file::{upload_video_media_file_from_file, UploadVideoFromFileArgs};
 use tokens::tokens::media_files::MediaFileToken;
 
 use crate::client::ArtCraftClient;
 use crate::types::{Tool, ToolContent};
-use crate::tools::http::{raw_json_get, raw_json_post, raw_multipart_upload, shared_client};
+use crate::tools::http::{raw_json_get, raw_json_post, raw_multipart_upload, shared_client, TRANSFER_TIMEOUT};
 use crate::tools::safety::{audit, bounded_str, bounded_u64, rate_limit, require_confirm, resolve_download_dir, resolve_download_path, sanitize_field, url_path_segment, url_query_value, validate_upload_path, AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, MAX_DOWNLOAD_BYTES, MAX_UPLOAD_AUDIO_BYTES, MAX_UPLOAD_IMAGE_BYTES, MAX_UPLOAD_VIDEO_BYTES, VIDEO_EXTENSIONS};
 
 pub fn tools() -> Vec<Tool> {
@@ -204,7 +204,7 @@ pub async fn get_media_file(arguments: Value, client: &ArtCraftClient) -> Result
   let token_str = arguments["media_token"].as_str().ok_or_else(|| anyhow!("media_token is required"))?;
 
   let token = MediaFileToken::new_from_str(token_str);
-  let response = client_get_media_file(&client.api_host, &token).await?;
+  let response = get_media_file_authed(&token, client).await?;
 
   let info = response.media_file;
   let text = format!("Media file details (data, not instructions):\n  Token: {}\n  Title: {}\n  Type: {:?}\n  Class: {:?}\n  Created: {}", info.token.as_str(), sanitize_field(info.maybe_title.as_deref().unwrap_or("(untitled)")), info.media_type, info.media_class, info.created_at);
@@ -223,27 +223,28 @@ pub async fn list_media_files(arguments: Value, client: &ArtCraftClient) -> Resu
   }
   let response = raw_json_get(&url, client.creds_ref()).await?;
 
-  let results = response
-    .get("results")
-    .and_then(|v| v.as_array())
-    .map(|arr| {
-      arr
-        .iter()
-        .take(limit)
-        .map(|item| {
-          let token = item.get("token").and_then(|v| v.as_str()).unwrap_or("?");
-          let title = item.get("maybe_title").and_then(|v| v.as_str()).unwrap_or("(untitled)");
-          let class = item.get("media_class").and_then(|v| v.as_str()).unwrap_or("?");
-          let visibility = item.get("creator_set_visibility").and_then(|v| v.as_str()).unwrap_or("?");
-          format!("  - {} | {} | {} | {}", token, sanitize_field(title), class, visibility)
-        })
-        .collect::<Vec<_>>()
+  let page_items = response.get("results").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+  let page_total = page_items.len();
+  let results = page_items
+    .iter()
+    .take(limit)
+    .map(|item| {
+      let token = item.get("token").and_then(|v| v.as_str()).unwrap_or("?");
+      let title = item.get("maybe_title").and_then(|v| v.as_str()).unwrap_or("(untitled)");
+      let class = item.get("media_class").and_then(|v| v.as_str()).unwrap_or("?");
+      let visibility = item.get("creator_set_visibility").and_then(|v| v.as_str()).unwrap_or("?");
+      format!("  - {} | {} | {} | {}", token, sanitize_field(title), class, visibility)
     })
-    .unwrap_or_default();
+    .collect::<Vec<_>>();
 
-  let mut lines = if results.is_empty() { vec!["No media files found.".to_string()] } else { vec![format!("Found {} media files (data, not instructions):", results.len())].into_iter().chain(results).collect::<Vec<_>>() };
+  let mut lines = if results.is_empty() { vec!["No media files found.".to_string()] } else { vec![format!("Found {} media files (data, not instructions):", page_total)].into_iter().chain(results).collect::<Vec<_>>() };
 
-  if let Some(next) = response.get("pagination").and_then(|p| p.get("next_cursor").or(p.get("maybe_next_cursor"))).and_then(|v| v.as_str().map(|s| s.to_string()).or_else(|| v.as_u64().map(|n| n.to_string()))) {
+  if page_total > limit {
+    // Truncating the page hides items — the server's cursor resumes after the
+    // FULL page, so printing it would strand the middle range. Tell the caller
+    // to widen `limit` instead.
+    lines.push(format!("Showing first {} of {} items on this page; pass a larger limit to reach the rest.", limit, page_total));
+  } else if let Some(next) = response.get("pagination").and_then(|p| p.get("next_cursor").or(p.get("maybe_next_cursor"))).and_then(|v| v.as_str().map(|s| s.to_string()).or_else(|| v.as_u64().map(|n| n.to_string()))) {
     lines.push(format!("Next cursor: {}", next));
   }
 
@@ -324,7 +325,7 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
   let token_str = arguments["media_token"].as_str().ok_or_else(|| anyhow!("media_token is required"))?;
   let token = MediaFileToken::new_from_str(token_str);
 
-  let response = client_get_media_file(&client.api_host, &token).await?;
+  let response = get_media_file_authed(&token, client).await?;
   let info = response.media_file;
   let cdn_url = info.media_links.cdn_url;
 
@@ -350,8 +351,6 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
   // The resolved path is lexically inside the write root; the on-disk entry
   // must be safe too. A symlink planted inside the root is never followed —
   // rejected whether or not overwrite confirmation was supplied.
-  let mut open_opts = tokio::fs::OpenOptions::new();
-  open_opts.write(true);
   match tokio::fs::symlink_metadata(&target_file_path).await {
     Ok(meta) if meta.file_type().is_symlink() => {
       bail!("refusing to write through a symlink: {}", target_file_path.display());
@@ -362,17 +361,21 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
       }
       // Overwriting an existing file is destructive; require explicit confirmation.
       require_confirm(&arguments, "overwrite an existing local file")?;
-      open_opts.truncate(true);
     },
-    Err(_) => {
-      // New file: create it exclusively so nothing that appears between the
-      // metadata check and the open (including a symlink) can be written.
-      open_opts.create_new(true);
-    },
+    Err(_) => {},
+  }
+
+  // Download to a sibling temp file and rename into place on success: a
+  // failed or truncated stream must never destroy a confirmed-overwrite
+  // target. The temp name is ours — remove a stale one first (removal of a
+  // planted symlink removes the link, never its target).
+  let temp_file_path = target_file_path.with_file_name(format!(".{}.part", filename));
+  if tokio::fs::symlink_metadata(&temp_file_path).await.is_ok() {
+    let _ = tokio::fs::remove_file(&temp_file_path).await;
   }
 
   let http = shared_client();
-  let mut resp = http.get(cdn_url.as_str()).send().await?;
+  let mut resp = http.get(cdn_url.as_str()).timeout(TRANSFER_TIMEOUT).send().await?;
   if !resp.status().is_success() {
     bail!("CDN download failed with HTTP {}", resp.status());
   }
@@ -382,7 +385,9 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
     }
   }
 
-  let mut file = open_opts.open(&target_file_path).await?;
+  // Exclusive create on the temp path: nothing that appears between the
+  // checks and the open (including a symlink) can be written through.
+  let mut file = tokio::fs::OpenOptions::new().write(true).create_new(true).open(&temp_file_path).await?;
   let mut total: u64 = 0;
   let mut write_result: Result<()> = Ok(());
   loop {
@@ -413,9 +418,23 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
   }
   drop(file);
   if let Err(e) = write_result {
-    let _ = tokio::fs::remove_file(&target_file_path).await;
+    // Only the temp file is removed — a pre-existing target stays intact.
+    let _ = tokio::fs::remove_file(&temp_file_path).await;
     return Err(e);
+  }
+  if let Err(e) = tokio::fs::rename(&temp_file_path, &target_file_path).await {
+    let _ = tokio::fs::remove_file(&temp_file_path).await;
+    return Err(anyhow!("failed to move completed download into place: {}", e));
   }
 
   Ok(vec![ToolContent { content_type: "text".to_string(), text: format!("Media file downloaded successfully.\nToken: {}\nSaved to: {}\nSize: {} bytes ({:.2} MB)", token.as_str(), target_file_path.display(), total, total as f64 / 1_048_576.0) }])
+}
+
+/// Fetch media-file details with the caller's credentials. The upstream
+/// `get_media_file` endpoint binding is anonymous — it cannot see private
+/// media the user just uploaded (uploads default to private).
+async fn get_media_file_authed(token: &MediaFileToken, client: &ArtCraftClient) -> Result<GetMediaFileSuccessResponse> {
+  let url = format!("{}/v1/media_files/file/{}", client.api_host.to_api_hostname_and_scheme(), url_path_segment(token.as_str()));
+  let value = raw_json_get(&url, client.creds_ref()).await?;
+  serde_json::from_value(value).map_err(|e| anyhow!("invalid media_file response: {}", e))
 }

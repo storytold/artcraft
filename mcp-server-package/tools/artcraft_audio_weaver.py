@@ -61,7 +61,14 @@ def main():
         audio_token = None
         if args.audio_ref:
             print(f"[*] Uploading reference audio: {args.audio_ref}", flush=True)
-            audio_token = client.upload(args.audio_ref, kind="audio")
+            try:
+                audio_token = client.upload(args.audio_ref, kind="audio")
+            except McpError as e:
+                print(f"[-] Upload failed: {e}", flush=True)
+                sys.exit(1)
+            if not audio_token:
+                print("[-] Reference upload did not return a media token.", flush=True)
+                sys.exit(1)
             print(f"[+] Audio Reference Token: {audio_token}", flush=True)
 
         gen_args = {"model": args.model, "prompt": args.prompt}

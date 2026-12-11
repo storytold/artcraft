@@ -168,7 +168,17 @@ pub fn tools() -> Vec<Tool> {
               "idempotency_token": { "type": "string", "description": "Optional client idempotency token" },
               "confirm": { "type": "boolean", "description": "Must be true to confirm this paid generation." }
           },
-          "required": ["confirm"]
+          "required": ["confirm"],
+          "anyOf": [
+              { "required": ["prompt"] },
+              { "required": ["image_media_token"] },
+              { "required": ["reference_image_media_tokens"] },
+              { "required": ["front_image_media_token"] },
+              { "required": ["back_image_media_token"] },
+              { "required": ["left_image_media_token"] },
+              { "required": ["right_image_media_token"] },
+              { "required": ["input_mesh_media_file_token"] }
+          ]
       })),
     },
     Tool {
@@ -296,16 +306,28 @@ pub async fn generate_3d_object(arguments: Value, client: &ArtCraftClient) -> Re
   }
   let ref_images_opt = if ref_images.is_empty() { None } else { Some(ref_images) };
 
+  let front_image = media_token_arg(&arguments, "front_image_media_token")?;
+  let back_image = media_token_arg(&arguments, "back_image_media_token")?;
+  let left_image = media_token_arg(&arguments, "left_image_media_token")?;
+  let right_image = media_token_arg(&arguments, "right_image_media_token")?;
+  let input_mesh = media_token_arg(&arguments, "input_mesh_media_file_token")?;
+
+  // A paid call needs at least one input — a prompt or any image/mesh token.
+  // The schema's anyOf advertises the same rule so clients see it early.
+  if prompt.is_none() && ref_images_opt.is_none() && front_image.is_none() && back_image.is_none() && left_image.is_none() && right_image.is_none() && input_mesh.is_none() {
+    bail!("provide at least one input: a prompt or an image/mesh media token");
+  }
+
   let request = OmniGenMeshCostAndGenerateRequest {
     idempotency_token: Some(idem),
     model: Some(model),
     prompt,
     reference_image_media_tokens: ref_images_opt,
-    front_image_media_token: media_token_arg(&arguments, "front_image_media_token")?,
-    back_image_media_token: media_token_arg(&arguments, "back_image_media_token")?,
-    left_image_media_token: media_token_arg(&arguments, "left_image_media_token")?,
-    right_image_media_token: media_token_arg(&arguments, "right_image_media_token")?,
-    input_mesh_media_token: media_token_arg(&arguments, "input_mesh_media_file_token")?,
+    front_image_media_token: front_image,
+    back_image_media_token: back_image,
+    left_image_media_token: left_image,
+    right_image_media_token: right_image,
+    input_mesh_media_token: input_mesh,
     mesh_output_type: parse_mesh_output_type(bounded_str(&arguments, "output_type", 64)?)?,
     polygon_type: parse_polygon_type(bounded_str(&arguments, "polygon_type", 64)?)?,
     face_count: bounded_u64(&arguments, "target_face_count", 100, 10_000_000)?,

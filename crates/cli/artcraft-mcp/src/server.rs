@@ -27,12 +27,45 @@ impl McpServer {
     Self { client, initialized: false }
   }
 
-  pub async fn handle_request(&mut self, json_line: &str) -> Option<JsonRpcResponse> {
-    let request: JsonRpcRequest = match serde_json::from_str(json_line) {
+  pub async fn handle_request(&mut self, json_line: &str) -> Option<Value> {
+    // Protocol 2025-03-26 clients may send JSON-RPC batches: an array of
+    // requests and notifications, answered by one correlated array that
+    // omits notification results.
+    let parsed: Value = match serde_json::from_str(json_line) {
+      Ok(v) => v,
+      Err(e) => {
+        error!("Failed to parse JSON-RPC message: {}", e);
+        return serde_json::to_value(JsonRpcResponse::error(None, -32700, format!("Parse error: {}", e))).ok();
+      },
+    };
+
+    match parsed {
+      Value::Array(batch) => {
+        if batch.is_empty() {
+          return serde_json::to_value(JsonRpcResponse::error(None, -32600, "Invalid Request: empty batch".to_string())).ok();
+        }
+        let mut responses = Vec::new();
+        for member in batch {
+          if let Some(resp) = self.dispatch(member).await {
+            match serde_json::to_value(resp) {
+              Ok(v) => responses.push(v),
+              Err(e) => error!("Failed to serialize batch member response: {}", e),
+            }
+          }
+        }
+        // A batch of pure notifications yields no response at all.
+        if responses.is_empty() { None } else { Some(Value::Array(responses)) }
+      },
+      single => self.dispatch(single).await.and_then(|r| serde_json::to_value(r).ok()),
+    }
+  }
+
+  async fn dispatch(&mut self, message: Value) -> Option<JsonRpcResponse> {
+    let request: JsonRpcRequest = match serde_json::from_value(message) {
       Ok(req) => req,
       Err(e) => {
         error!("Failed to parse JSON-RPC request: {}", e);
-        return Some(JsonRpcResponse::error(None, -32700, format!("Parse error: {}", e)));
+        return Some(JsonRpcResponse::error(None, -32600, format!("Invalid Request: {}", e)));
       },
     };
 
@@ -129,5 +162,57 @@ impl McpServer {
         }
       },
     }
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[tokio::test]
+  async fn single_request_still_works() {
+    let mut server = McpServer::new();
+    let resp = server.handle_request(r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#).await.unwrap();
+    assert_eq!(resp["id"], 1);
+    assert!(resp["result"]["tools"].is_array());
+  }
+
+  #[tokio::test]
+  async fn batch_requests_return_correlated_responses() {
+    let mut server = McpServer::new();
+    let batch = r#"[{"jsonrpc":"2.0","id":1,"method":"tools/list"},{"jsonrpc":"2.0","id":2,"method":"tools/list"}]"#;
+    let resp = server.handle_request(batch).await.unwrap();
+    let arr = resp.as_array().expect("batch responses must be an array");
+    assert_eq!(arr.len(), 2);
+    assert_eq!(arr[0]["id"], 1);
+    assert_eq!(arr[1]["id"], 2);
+  }
+
+  #[tokio::test]
+  async fn batch_notifications_produce_no_results() {
+    let mut server = McpServer::new();
+    // Only notifications -> no response at all.
+    let batch = r#"[{"jsonrpc":"2.0","method":"notifications/initialized"}]"#;
+    assert!(server.handle_request(batch).await.is_none());
+    // Mixed batch -> only the request gets a response.
+    let batch = r#"[{"jsonrpc":"2.0","method":"notifications/initialized"},{"jsonrpc":"2.0","id":7,"method":"tools/list"}]"#;
+    let resp = server.handle_request(batch).await.unwrap();
+    let arr = resp.as_array().unwrap();
+    assert_eq!(arr.len(), 1);
+    assert_eq!(arr[0]["id"], 7);
+  }
+
+  #[tokio::test]
+  async fn empty_batch_is_invalid_request() {
+    let mut server = McpServer::new();
+    let resp = server.handle_request("[]").await.unwrap();
+    assert_eq!(resp["error"]["code"], -32600);
+  }
+
+  #[tokio::test]
+  async fn malformed_line_is_parse_error() {
+    let mut server = McpServer::new();
+    let resp = server.handle_request("{not json").await.unwrap();
+    assert_eq!(resp["error"]["code"], -32700);
   }
 }
