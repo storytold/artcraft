@@ -269,6 +269,11 @@ class McpClient:
                 f"output dir {candidate!r} is outside the automation write root "
                 f"({root}); the server would reject it after paid jobs ran"
             )
+        if os.path.exists(resolved) and not os.path.isdir(resolved):
+            raise McpError(
+                f"output dir {candidate!r} exists and is not a directory; "
+                "the server could not create the download directory after paid jobs ran"
+            )
         return resolved
 
     def wait_for_jobs(self, job_tokens, timeout_s=600, interval_s=5, on_event=None):
