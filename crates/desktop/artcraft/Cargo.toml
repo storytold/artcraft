@@ -23,7 +23,7 @@ tauri-build = { version = "2.6.2", features = [] }
 
 [dependencies]
 craft-image-codecs.workspace = true
-craft-update = { git = "https://github.com/storytold/craft-libs", rev = "896144e9dacf255a4a52afa26d62739f0373a96b" }
+craft-update = { git = "https://github.com/storytold/craft-libs", rev = "50f595e43edb134d22c4726e3b47b8ba88901b49" }
 toml.workspace = true
 browser_emulation.workspace = true
 cookie_store_wrapper = { workspace = true, features = ["wreq"] }
