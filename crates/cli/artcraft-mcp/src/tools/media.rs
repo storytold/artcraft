@@ -12,7 +12,7 @@ use tokens::tokens::media_files::MediaFileToken;
 use crate::client::ArtCraftClient;
 use crate::types::{Tool, ToolContent};
 use crate::tools::http::{raw_json_get, raw_json_post, raw_multipart_upload, shared_client, TRANSFER_TIMEOUT};
-use crate::tools::safety::{audit, bounded_str, bounded_u64, open_upload_file, rate_limit, require_confirm, resolve_download_dir, resolve_download_path, sanitize_field, url_path_segment, url_query_value, validate_upload_path, AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, MAX_DOWNLOAD_BYTES, MAX_UPLOAD_AUDIO_BYTES, MAX_UPLOAD_IMAGE_BYTES, MAX_UPLOAD_VIDEO_BYTES, VIDEO_EXTENSIONS};
+use crate::tools::safety::{audit, bounded_str, bounded_u64, cleanup_temp_file, open_upload_file, rate_limit, require_confirm, resolve_download_dir, resolve_download_path, sanitize_field, url_path_segment, url_query_value, validate_upload_path, AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, MAX_DOWNLOAD_BYTES, MAX_UPLOAD_AUDIO_BYTES, MAX_UPLOAD_IMAGE_BYTES, MAX_UPLOAD_VIDEO_BYTES, VIDEO_EXTENSIONS};
 
 pub fn tools() -> Vec<Tool> {
   vec![
@@ -422,7 +422,7 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
   drop(file);
   if let Err(e) = write_result {
     // Only the temp file is removed — a pre-existing target stays intact.
-    let _ = tokio::fs::remove_file(&temp_file_path).await;
+    cleanup_temp_file(&download_dir, &temp_file_path).await;
     return Err(e);
   }
 
@@ -435,18 +435,18 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
     Ok(dir) => dir,
     Err(e) => {
       // The temp file is ours — remove it or the pid-keyed name blocks retries.
-      let _ = tokio::fs::remove_file(&temp_file_path).await;
+      cleanup_temp_file(&download_dir, &temp_file_path).await;
       return Err(e);
     },
   };
   if publish_dir != download_dir {
-    let _ = tokio::fs::remove_file(&temp_file_path).await;
+    cleanup_temp_file(&download_dir, &temp_file_path).await;
     bail!("download directory changed during the transfer");
   }
 
   if confirmed_overwrite {
     if let Err(e) = tokio::fs::rename(&temp_file_path, &target_file_path).await {
-      let _ = tokio::fs::remove_file(&temp_file_path).await;
+      cleanup_temp_file(&download_dir, &temp_file_path).await;
       return Err(anyhow!("failed to move completed download into place: {}", e));
     }
   } else {
@@ -455,21 +455,21 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
     // create-or-fail (the temp is a same-directory sibling, so same volume).
     match tokio::fs::hard_link(&temp_file_path, &target_file_path).await {
       Ok(()) => {
-        let _ = tokio::fs::remove_file(&temp_file_path).await;
+        cleanup_temp_file(&download_dir, &temp_file_path).await;
       },
       Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-        let _ = tokio::fs::remove_file(&temp_file_path).await;
+        cleanup_temp_file(&download_dir, &temp_file_path).await;
         bail!("download target appeared during the transfer and was preserved; rerun with confirm=true to overwrite: {}", target_file_path.display());
       },
       Err(e) => {
         // Filesystems without hard links (e.g. exFAT): re-check + rename.
         warn!("hard-link publish unsupported ({}), falling back to rename", e);
         if tokio::fs::symlink_metadata(&target_file_path).await.is_ok() {
-          let _ = tokio::fs::remove_file(&temp_file_path).await;
+          cleanup_temp_file(&download_dir, &temp_file_path).await;
           bail!("download target appeared during the transfer and was preserved; rerun with confirm=true to overwrite: {}", target_file_path.display());
         }
         if let Err(e) = tokio::fs::rename(&temp_file_path, &target_file_path).await {
-          let _ = tokio::fs::remove_file(&temp_file_path).await;
+          cleanup_temp_file(&download_dir, &temp_file_path).await;
           return Err(anyhow!("failed to move completed download into place: {}", e));
         }
       },
