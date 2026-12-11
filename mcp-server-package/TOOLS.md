@@ -16,6 +16,7 @@ running a script, and keep `--out-dir` targets inside the write root — the
 runners validate it before any paid job is submitted:
 
 ```bash
+mkdir -p ~/Artcraft/mcp-files
 cp keyframe.png ~/Artcraft/mcp-files/
 ```
 

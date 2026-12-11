@@ -255,9 +255,11 @@ class McpClient:
         write root — call before submitting paid work so a rejected path fails
         before credits are spent. Raises McpError on an escaping dir.
         """
-        candidate = str(dir_arg or self.write_root)
-        resolved = os.path.realpath(candidate)
         root = os.path.realpath(self.write_root)
+        candidate = str(dir_arg or self.write_root)
+        if not os.path.isabs(candidate):
+            candidate = os.path.join(root, candidate)  # relative means "inside the root"
+        resolved = os.path.realpath(candidate)
         try:
             inside = os.path.commonpath([resolved, root]) == root
         except ValueError:
