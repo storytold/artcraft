@@ -12,6 +12,10 @@
         ],
         "type": "string"
       },
+      "confirm": {
+        "description": "Must be true for 'set' or 'clear' — both discard existing tags.",
+        "type": "boolean"
+      },
       "media_token": {
         "type": "string"
       },

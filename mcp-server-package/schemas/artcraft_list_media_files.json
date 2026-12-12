@@ -8,7 +8,7 @@
         "type": "string"
       },
       "limit": {
-        "description": "Max entries to display (1-100, client-side truncation)",
+        "description": "Max entries to display (1-500, client-side truncation)",
         "type": "integer"
       }
     },

@@ -157,6 +157,11 @@ pub fn validate_filename_component(name: &str) -> Result<()> {
 struct AutomationRoots {
   read: PathBuf,
   write: PathBuf,
+  /// The roots as configured, before canonicalization — kept so the early
+  /// lexical outside-root check also accepts paths spelled through an alias
+  /// (symlink/junction) that canonicalizes back inside the root.
+  read_given: PathBuf,
+  write_given: PathBuf,
   read_dir: Arc<cap_std::fs::Dir>,
   write_dir: Arc<cap_std::fs::Dir>,
 }
@@ -169,7 +174,7 @@ impl AutomationRoots {
     let write = write_root.canonicalize().map_err(|e| anyhow!("automation write root does not resolve: {}", e))?;
     let read_dir = cap_std::fs::Dir::open_ambient_dir(&read, cap_std::ambient_authority()).map_err(|e| anyhow!("cannot open automation read root {}: {}", read.display(), e))?;
     let write_dir = cap_std::fs::Dir::open_ambient_dir(&write, cap_std::ambient_authority()).map_err(|e| anyhow!("cannot open automation write root {}: {}", write.display(), e))?;
-    Ok(Self { read, write, read_dir: Arc::new(read_dir), write_dir: Arc::new(write_dir) })
+    Ok(Self { read, write, read_given: read_root.to_path_buf(), write_given: write_root.to_path_buf(), read_dir: Arc::new(read_dir), write_dir: Arc::new(write_dir) })
   }
 }
 
@@ -330,7 +335,10 @@ fn validate_upload_path_in_roots(roots: &AutomationRoots, path_str: &str, allowe
   // canonicalized check below stays authoritative.
   if candidate.is_absolute() {
     let cand = comparable_path(&candidate);
-    if !(cand.starts_with(comparable_path(&roots.read)) || cand.starts_with(comparable_path(&roots.write))) {
+    // Accept any spelling that can land inside: the canonical roots or the
+    // roots as configured (an alias path canonicalizing back inside).
+    let inside = [&roots.read, &roots.write, &roots.read_given, &roots.write_given].iter().any(|root| cand.starts_with(comparable_path(root)));
+    if !inside {
       bail!("file_path is outside the automation roots (not under --automation-read-root or --automation-write-root)");
     }
   }

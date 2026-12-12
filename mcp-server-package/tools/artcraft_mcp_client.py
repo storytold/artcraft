@@ -174,7 +174,9 @@ class McpClient:
         try:
             self.proc.stdin.write(json.dumps(msg) + "\n")
             self.proc.stdin.flush()
-        except (BrokenPipeError, OSError) as e:
+        except (BrokenPipeError, OSError, ValueError) as e:
+            # ValueError covers writes after close() shut stdin — the session
+            # is gone and retries must fail as transport errors, not crash.
             raise McpError(f"MCP transport failed: {e}\nserver stderr:\n{self.stderr_text()}")
         # stdout.readline() cannot be timed out on a pipe; a daemon reader
         # thread plus a queue gives the call a deadline. On timeout the

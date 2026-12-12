@@ -98,13 +98,15 @@ def register_mcp(config_path, client_name, exe_path):
             import shutil
             shutil.copy2(config_path, config_path + ".bak")
 
-        # Write to a sibling temp file and replace atomically — a failed
-        # dump must not truncate the live configuration. Preserve the
-        # original file's permission bits: it may hold other servers' env
-        # secrets, and the fresh temp file would default to a looser mode.
-        tmp_path = config_path + ".tmp"
+        # Write to a private sibling temp file and replace atomically — a
+        # failed dump must not truncate the live configuration. mkstemp makes
+        # the temp 0600 so merged env secrets are never world-readable, even
+        # if the process dies mid-write; copymode then restores the original
+        # file's mode before the replace.
+        import tempfile
+        tmp_fd, tmp_path = tempfile.mkstemp(dir=os.path.dirname(config_path), prefix=os.path.basename(config_path) + ".", suffix=".tmp")
         try:
-            with open(tmp_path, "w", encoding="utf-8") as f:
+            with os.fdopen(tmp_fd, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=2)
             if os.path.exists(config_path):
                 shutil.copymode(config_path, tmp_path)

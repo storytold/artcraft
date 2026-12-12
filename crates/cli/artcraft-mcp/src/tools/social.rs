@@ -79,7 +79,8 @@ pub fn tools() -> Vec<Tool> {
           "properties": {
               "media_token": { "type": "string" },
               "tags": { "type": "array", "items": { "type": "string" }, "description": "Tag names to add or set (not needed for clear)" },
-              "action": { "type": "string", "enum": ["add", "set", "clear"], "description": "'add' merges tags, 'set' replaces all tags, 'clear' removes all tags" }
+              "action": { "type": "string", "enum": ["add", "set", "clear"], "description": "'add' merges tags, 'set' replaces all tags, 'clear' removes all tags" },
+              "confirm": { "type": "boolean", "description": "Must be true for 'set' or 'clear' — both discard existing tags." }
           },
           "required": ["media_token", "action"]
       })),
@@ -240,6 +241,11 @@ pub async fn list_tags(arguments: Value, client: &ArtCraftClient) -> Result<Vec<
 pub async fn set_tags(arguments: Value, client: &ArtCraftClient) -> Result<Vec<ToolContent>> {
   let media_token = arguments["media_token"].as_str().ok_or_else(|| anyhow!("media_token is required"))?;
   let action = arguments["action"].as_str().ok_or_else(|| anyhow!("action is required ('add', 'set', or 'clear')"))?;
+
+  // 'set' and 'clear' discard existing tags; 'add' only merges.
+  if matches!(action, "set" | "clear") {
+    require_confirm(&arguments, "replace or clear tags on a media file")?;
+  }
 
   let api_hostname = client.api_host.to_api_hostname_and_scheme();
 
