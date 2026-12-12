@@ -15,6 +15,8 @@ pub enum CommonImageModel {
   Flux1Dev,
   #[serde(rename = "flux_1_schnell")]
   Flux1Schnell,
+  #[serde(rename = "flux_3p1_image")]
+  Flux3p1Image,
   #[serde(rename = "flux_pro_1p1")]
   FluxPro11,
   #[serde(rename = "flux_pro_1p1_ultra")]
@@ -77,6 +79,7 @@ impl CommonImageModel {
     match self {
       Self::Flux1Dev => CommonModelType::Flux1Dev,
       Self::Flux1Schnell => CommonModelType::Flux1Schnell,
+      Self::Flux3p1Image => CommonModelType::Flux3p1Image,
       Self::FluxPro11 => CommonModelType::FluxPro11,
       Self::FluxPro11Ultra => CommonModelType::FluxPro11Ultra,
       Self::GptImage1 => CommonModelType::GptImage1,
@@ -122,6 +125,7 @@ mod tests {
     fn serialization() {
       assert_serialization(CommonImageModel::Flux1Dev, "flux_1_dev");
       assert_serialization(CommonImageModel::Flux1Schnell, "flux_1_schnell");
+      assert_serialization(CommonImageModel::Flux3p1Image, "flux_3p1_image");
       assert_serialization(CommonImageModel::FluxPro11, "flux_pro_1p1");
       assert_serialization(CommonImageModel::FluxPro11Ultra, "flux_pro_1p1_ultra");
       assert_serialization(CommonImageModel::GptImage1, "gpt_image_1");
@@ -156,6 +160,7 @@ mod tests {
       let models = [
         (CommonImageModel::Flux1Dev, CommonModelType::Flux1Dev),
         (CommonImageModel::Flux1Schnell, CommonModelType::Flux1Schnell),
+        (CommonImageModel::Flux3p1Image, CommonModelType::Flux3p1Image),
         (CommonImageModel::FluxPro11, CommonModelType::FluxPro11),
         (CommonImageModel::FluxPro11Ultra, CommonModelType::FluxPro11Ultra),
         (CommonImageModel::GptImage1, CommonModelType::GptImage1),
@@ -209,7 +214,7 @@ mod tests {
     #[test]
     fn variant_count() {
       use strum::IntoEnumIterator;
-      assert_eq!(CommonImageModel::iter().len(), 29);
+      assert_eq!(CommonImageModel::iter().len(), 30);
     }
 
     #[test]

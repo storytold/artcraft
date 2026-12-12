@@ -334,6 +334,7 @@ fn description(id: &str) -> &'static str {
     "flux_pro_1p1" => "High quality model",
     "flux_1_dev" => "Fast, but lower quality",
     "flux_1_schnell" => "Fastest image gen, but lowest quality",
+    "flux_3p1_image" => "Image generation and editing up to 4K",
     "nano_banana" | "nano_banana_2" => "Fast instructive editing",
     "nano_banana_2p1" => "Fast image generation and editing up to 4K",
     "nano_banana_3" => "Image generation and editing up to 4K",
