@@ -1,7 +1,7 @@
 use std::sync::OnceLock;
 
 use log::{debug, error, info, warn};
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use crate::auth::load_credentials;
 use crate::client::ArtCraftClient;
@@ -74,6 +74,13 @@ impl McpServer {
       },
     };
 
+    // JSON-RPC 2.0 requires the "2.0" marker and a string, number, or null
+    // id; anything else is an Invalid Request, reported with a null id.
+    let id_valid = request.id.as_ref().is_none_or(|id| id.is_string() || id.is_number() || id.is_null());
+    if request.jsonrpc != "2.0" || !id_valid {
+      return Some(JsonRpcResponse::error(None, -32600, "Invalid Request: expected jsonrpc \"2.0\" and a string, number, or null id".to_string()));
+    }
+
     debug!("Received method: {}", request.method);
 
     // Notifications (requests without an id) get no response, per JSON-RPC 2.0.
@@ -81,6 +88,7 @@ impl McpServer {
 
     let response = match request.method.as_str() {
       "initialize" => Some(self.handle_initialize(request)),
+      "ping" => Some(JsonRpcResponse::success(request.id, json!({}))),
       "notifications/initialized" => {
         self.initialized = true;
         info!("MCP client initialized");

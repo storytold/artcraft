@@ -29,17 +29,20 @@ def main():
         sys.exit(1)
 
     print("=== ArtCraft Credit & Cost Inspector ===")
+    failures = 0
 
     try:
         print("\n[Credit Balance]:")
         print(client.call_text("artcraft_get_credits"))
     except McpError as e:
+        failures += 1
         print(f"[-] credits: {e}")
 
     try:
         print("\n[Active Subscription]:")
         print(client.call_text("artcraft_get_subscription"))
     except McpError as e:
+        failures += 1
         print(f"[-] subscription: {e}")
 
     print(f"\n[*] Estimating Video Cost for '{args.video_model}' ({args.duration}s)...")
@@ -51,6 +54,7 @@ def main():
             "aspect_ratio": args.aspect_ratio,
         }))
     except McpError as e:
+        failures += 1
         print(f"[-] video estimate: {e}")
 
     print(f"\n[*] Estimating Image Cost for '{args.image_model}' ({args.count} item(s))...")
@@ -63,9 +67,11 @@ def main():
             "batch_count": args.count,
         }))
     except McpError as e:
+        failures += 1
         print(f"[-] image estimate: {e}")
 
     client.close()
+    sys.exit(1 if failures else 0)
 
 
 if __name__ == "__main__":

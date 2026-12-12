@@ -13,6 +13,7 @@ behalf — running one of these scripts IS the confirmation.
 
 import json
 import os
+import queue
 import re
 import subprocess
 import sys
@@ -23,6 +24,10 @@ from pathlib import Path
 
 PROTOCOL_VERSION = "2024-11-05"
 CLIENT_VERSION = "1.0.0"
+
+# A response must arrive within this window; a wedged server cannot hold a
+# script open forever on a blocking readline().
+RESPONSE_TIMEOUT_S = 300
 
 # Terminal job statuses on the backend (non-terminal: pending, started,
 # attempt_failed — the job retries after an attempt failure).
@@ -159,8 +164,9 @@ class McpClient:
         """Return the captured stderr tail (up to STDERR_TAIL_LINES) for error context."""
         return "\n".join(self.stderr_tail)
 
-    def send_request(self, method, params=None):
-        """Write one JSON-RPC request and read its response; raises McpError on transport failure."""
+    def send_request(self, method, params=None, timeout_s=RESPONSE_TIMEOUT_S):
+        """Write one JSON-RPC request and read its response; raises McpError on
+        transport failure or when no response arrives within timeout_s."""
         msg = {"jsonrpc": "2.0", "id": self.req_id, "method": method}
         if params is not None:
             msg["params"] = params
@@ -168,9 +174,30 @@ class McpClient:
         try:
             self.proc.stdin.write(json.dumps(msg) + "\n")
             self.proc.stdin.flush()
-            line = self.proc.stdout.readline()
         except (BrokenPipeError, OSError) as e:
             raise McpError(f"MCP transport failed: {e}\nserver stderr:\n{self.stderr_text()}")
+        # stdout.readline() cannot be timed out on a pipe; a daemon reader
+        # thread plus a queue gives the call a deadline. On timeout the
+        # session is treated as broken — the abandoned reader dies with the
+        # process when close() terminates the server.
+        done: queue.Queue = queue.Queue(maxsize=1)
+
+        def _read():
+            try:
+                done.put(self.proc.stdout.readline())
+            except (OSError, ValueError) as e:
+                done.put(e)
+
+        threading.Thread(target=_read, daemon=True).start()
+        try:
+            line = done.get(timeout=timeout_s)
+        except queue.Empty:
+            raise McpError(
+                f"MCP response timed out after {timeout_s}s for {method!r}.\n"
+                f"server stderr:\n{self.stderr_text()}"
+            )
+        if isinstance(line, Exception):
+            raise McpError(f"MCP transport failed: {line}\nserver stderr:\n{self.stderr_text()}")
         if not line:
             raise McpError(
                 f"MCP server closed stdout (crashed?).\nserver stderr:\n{self.stderr_text()}"
@@ -258,7 +285,7 @@ class McpClient:
         before credits are spent. Raises McpError on an escaping dir.
         """
         root = os.path.realpath(self.write_root)
-        candidate = str(dir_arg or self.write_root)
+        candidate = str(dir_arg) if dir_arg else root
         if not os.path.isabs(candidate):
             candidate = os.path.join(root, candidate)  # relative means "inside the root"
         resolved = os.path.realpath(candidate)
@@ -321,18 +348,28 @@ class McpClient:
         return final
 
     def close(self):
-        """Close all pipes and terminate the server process (kill on timeout)."""
-        for stream in (self.proc.stdin, self.proc.stdout, self.proc.stderr):
-            try:
-                if stream:
-                    stream.close()
-            except OSError:
-                pass
+        """Terminate the server, then close the pipes (kill on timeout).
+
+        stderr must be closed after the process exits: the drain thread holds
+        the buffered reader's lock while blocked in a read, and closing it
+        first can wait on that lock indefinitely.
+        """
+        try:
+            if self.proc.stdin:
+                self.proc.stdin.close()
+        except OSError:
+            pass
         try:
             self.proc.terminate()
             self.proc.wait(timeout=3)
         except (OSError, subprocess.TimeoutExpired):
             self.proc.kill()
+        for stream in (self.proc.stdout, self.proc.stderr):
+            try:
+                if stream:
+                    stream.close()
+            except OSError:
+                pass
 
     def __enter__(self):
         """Context-manager entry: returns self."""

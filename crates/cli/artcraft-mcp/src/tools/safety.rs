@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use anyhow::{anyhow, bail, Result};
 use log::info;
 use serde_json::Value;
+use tokio::io::AsyncReadExt;
 
 // Upload size caps by media kind.
 pub const MAX_UPLOAD_IMAGE_BYTES: u64 = 50 * 1024 * 1024;
@@ -381,6 +382,18 @@ async fn open_validated_upload_file(roots: &AutomationRoots, canonical: &Path, p
   Ok(file)
 }
 
+/// Read an opened upload handle while enforcing the size cap during the read,
+/// not only at the earlier metadata check. `take` bounds what can be sent even
+/// if another writer appends after validation.
+pub(crate) async fn read_upload_bytes(file: tokio::fs::File, max_bytes: u64) -> Result<Vec<u8>> {
+  let mut bytes = Vec::new();
+  file.take(max_bytes.saturating_add(1)).read_to_end(&mut bytes).await?;
+  if bytes.len() as u64 > max_bytes {
+    bail!("file grew beyond the {} byte upload limit while reading", max_bytes);
+  }
+  Ok(bytes)
+}
+
 /// Choose the retained root handle that owns `canonical`.
 fn upload_anchor<'a>(roots: &'a AutomationRoots, canonical: &'a Path) -> Result<(&'a Path, &'a cap_std::fs::Dir)> {
   if canonical.starts_with(&roots.read) {
@@ -677,7 +690,7 @@ mod tests {
       let roots = AutomationRoots::new(&read, &write).unwrap();
       let canonical = validate_upload_path_in_roots(&roots, inside.to_str().unwrap(), IMAGE_EXTENSIONS, 1024).unwrap();
 
-      std::fs::remove_dir(&sub).unwrap();
+      std::fs::remove_dir_all(&sub).unwrap();
       std::os::unix::fs::symlink(&outside, &sub).unwrap();
 
       assert!(open_validated_upload_file(&roots, &canonical, inside.to_str().unwrap(), 1024).await.is_err());

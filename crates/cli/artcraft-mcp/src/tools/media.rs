@@ -1,7 +1,7 @@
 use anyhow::{anyhow, bail, Result};
 use log::warn;
 use serde_json::{json, Value};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::AsyncWriteExt;
 
 use artcraft_client::endpoints::media_files::delete_media_file::delete_media_file as client_delete_media_file;
 use artcraft_client::endpoints::media_files::get_media_file::GetMediaFileSuccessResponse;
@@ -10,7 +10,7 @@ use tokens::tokens::media_files::MediaFileToken;
 use crate::client::ArtCraftClient;
 use crate::types::{Tool, ToolContent};
 use crate::tools::http::{raw_json_get, raw_json_post, raw_multipart_upload, shared_client, TRANSFER_TIMEOUT};
-use crate::tools::safety::{audit, bounded_str, bounded_u64, open_download_dir, open_upload_file, rate_limit, require_confirm, resolve_download_path, sanitize_field, url_path_segment, url_query_value, AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, MAX_DOWNLOAD_BYTES, MAX_FILENAME_LEN, MAX_UPLOAD_AUDIO_BYTES, MAX_UPLOAD_IMAGE_BYTES, MAX_UPLOAD_VIDEO_BYTES, VIDEO_EXTENSIONS};
+use crate::tools::safety::{audit, bounded_str, bounded_u64, open_download_dir, open_upload_file, rate_limit, read_upload_bytes, require_confirm, resolve_download_path, sanitize_field, url_path_segment, url_query_value, AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, MAX_DOWNLOAD_BYTES, MAX_FILENAME_LEN, MAX_UPLOAD_AUDIO_BYTES, MAX_UPLOAD_IMAGE_BYTES, MAX_UPLOAD_VIDEO_BYTES, VIDEO_EXTENSIONS};
 
 pub fn tools() -> Vec<Tool> {
   vec![
@@ -539,18 +539,6 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
   }
 
   Ok(vec![ToolContent { content_type: "text".to_string(), text: format!("Media file downloaded successfully.\nToken: {}\nSaved to: {}\nSize: {} bytes ({:.2} MB)", token.as_str(), target_file_path.display(), total, total as f64 / 1_048_576.0) }])
-}
-
-/// Read an opened upload handle while enforcing the size cap during the read,
-/// not only at the earlier metadata check. `take` bounds what can be sent even
-/// if another writer appends after validation.
-async fn read_upload_bytes(file: tokio::fs::File, max_bytes: u64) -> Result<Vec<u8>> {
-  let mut bytes = Vec::new();
-  file.take(max_bytes.saturating_add(1)).read_to_end(&mut bytes).await?;
-  if bytes.len() as u64 > max_bytes {
-    bail!("file grew beyond the {} byte upload limit while reading", max_bytes);
-  }
-  Ok(bytes)
 }
 
 /// Extract the required media token from an upload response; a successful HTTP

@@ -46,6 +46,9 @@ def main():
                 except McpError as e:
                     failed.append(token)
                     print(f"[-] Download failed for {media}: {e}", flush=True)
+            else:
+                failed.append(token)
+                print(f"[-] {label} completed but returned no media token.", flush=True)
         else:
             failed.append(token)
             print(f"[-] {label} ended with status: {state}", flush=True)

@@ -59,6 +59,9 @@ def main():
                 except McpError as e:
                     failed.append(token)
                     print(f"[-] Download failed for {media}: {e}", flush=True)
+            else:
+                failed.append(token)
+                print(f"[-] {label} completed but returned no media token.", flush=True)
         else:
             failed.append(token)
             print(f"[-] {label} ended with status: {state}", flush=True)
@@ -102,6 +105,9 @@ def main():
                     if jtoken:
                         print(f"[+] Mesh Job Enqueued: {jtoken}", flush=True)
                         job_labels[jtoken] = f"3D_Mesh {jtoken}"
+                    else:
+                        failed.append("mesh-enqueue")
+                        print(f"[-] Mesh enqueue returned no job token: {text[:200]}", flush=True)
                 except McpError as e:
                     failed.append("mesh-enqueue")
                     print(f"[-] Mesh enqueue failed: {e}", flush=True)
@@ -120,6 +126,9 @@ def main():
                 if jtoken:
                     print(f"[+] Splat Job Enqueued: {jtoken}", flush=True)
                     job_labels[jtoken] = f"Gaussian_Splat {jtoken}"
+                else:
+                    failed.append("splat-enqueue")
+                    print(f"[-] Splat enqueue returned no job token: {text[:200]}", flush=True)
             except McpError as e:
                 failed.append("splat-enqueue")
                 print(f"[-] Splat enqueue failed: {e}", flush=True)

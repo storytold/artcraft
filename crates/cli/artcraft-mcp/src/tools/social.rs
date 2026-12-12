@@ -247,7 +247,7 @@ pub async fn set_tags(arguments: Value, client: &ArtCraftClient) -> Result<Vec<T
     "clear" => ("Cleared tags on", format!("{}/v1/tags/media_file/clear/{}", api_hostname, url_path_segment(media_token)), json!({})),
     "add" | "set" => {
       let raw_tags = bounded_array(&arguments, "tags", 32)?.ok_or_else(|| anyhow!("tags array is required for action '{}'", action))?;
-      let tags: Vec<String> = raw_tags.iter().map(|v| v.as_str().filter(|s| !s.is_empty() && s.len() <= 64).map(|s| s.to_string()).ok_or_else(|| anyhow!("each tag must be a non-empty string of at most 64 chars"))).collect::<Result<Vec<_>>>()?;
+      let tags: Vec<String> = raw_tags.iter().map(|v| v.as_str().filter(|s| !s.is_empty() && s.chars().count() <= 64).map(|s| s.to_string()).ok_or_else(|| anyhow!("each tag must be a non-empty string of at most 64 chars"))).collect::<Result<Vec<_>>>()?;
 
       let verb = if action == "add" { "Added tags to" } else { "Set tags on" };
       (verb, format!("{}/v1/tags/media_file/{}/{}", api_hostname, action, url_path_segment(media_token)), json!({ "maybe_tags_list": tags }))
