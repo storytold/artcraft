@@ -5,14 +5,12 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use artcraft_client::endpoints::media_files::delete_media_file::delete_media_file as client_delete_media_file;
 use artcraft_client::endpoints::media_files::get_media_file::GetMediaFileSuccessResponse;
-use artcraft_client::endpoints::media_files::upload_image_media_file_from_file::{upload_image_media_file_from_file, UploadImageFromFileArgs};
-use artcraft_client::endpoints::media_files::upload_video_media_file_from_file::{upload_video_media_file_from_file, UploadVideoFromFileArgs};
 use tokens::tokens::media_files::MediaFileToken;
 
 use crate::client::ArtCraftClient;
 use crate::types::{Tool, ToolContent};
 use crate::tools::http::{raw_json_get, raw_json_post, raw_multipart_upload, shared_client, TRANSFER_TIMEOUT};
-use crate::tools::safety::{audit, bounded_str, bounded_u64, open_download_dir, open_upload_file, rate_limit, require_confirm, resolve_download_path, sanitize_field, url_path_segment, url_query_value, validate_upload_path, AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, MAX_DOWNLOAD_BYTES, MAX_UPLOAD_AUDIO_BYTES, MAX_UPLOAD_IMAGE_BYTES, MAX_UPLOAD_VIDEO_BYTES, VIDEO_EXTENSIONS};
+use crate::tools::safety::{audit, bounded_str, bounded_u64, open_download_dir, open_upload_file, rate_limit, require_confirm, resolve_download_path, sanitize_field, url_path_segment, url_query_value, AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, MAX_DOWNLOAD_BYTES, MAX_FILENAME_LEN, MAX_UPLOAD_AUDIO_BYTES, MAX_UPLOAD_IMAGE_BYTES, MAX_UPLOAD_VIDEO_BYTES, VIDEO_EXTENSIONS};
 
 pub fn tools() -> Vec<Tool> {
   vec![
@@ -156,14 +154,22 @@ pub async fn upload_image(arguments: Value, client: &ArtCraftClient) -> Result<V
   rate_limit("artcraft_upload_image")?;
 
   let file_path = arguments["file_path"].as_str().ok_or_else(|| anyhow!("file_path is required"))?;
-  let path = validate_upload_path(file_path, IMAGE_EXTENSIONS, MAX_UPLOAD_IMAGE_BYTES)?;
+  // The opened handle binds the read to the validated inode — a leaf swapped
+  // to a symlink (or a different file) after validation cannot smuggle an
+  // outside-root file into the request.
+  let (path, mut file) = open_upload_file(file_path, IMAGE_EXTENSIONS, MAX_UPLOAD_IMAGE_BYTES).await?;
 
-  let args = UploadImageFromFileArgs { api_host: &client.api_host, maybe_creds: client.creds_ref(), path: path.to_str().ok_or_else(|| anyhow!("file path is not valid UTF-8"))?, is_intermediate_system_file: false, maybe_prompt_token: None, maybe_generation_provider: None, maybe_batch_token: None };
+  let mut bytes = Vec::new();
+  file.read_to_end(&mut bytes).await?;
+  let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("upload.bin").to_string();
 
-  let response = upload_image_media_file_from_file(args).await?;
+  let api_hostname = client.api_host.to_api_hostname_and_scheme();
+  let url = format!("{}/v1/media_files/upload/image", api_hostname);
+  let response = raw_multipart_upload(&url, bytes, file_name, Vec::new(), client.creds_ref()).await?;
   audit("upload_image", path.to_string_lossy().as_ref(), "success");
 
-  Ok(vec![ToolContent { content_type: "text".to_string(), text: format!("Image uploaded successfully.\nMedia token: {}", response.media_file_token.as_str()) }])
+  let media_token = response.get("media_file_token").and_then(|v| v.as_str()).unwrap_or("?");
+  Ok(vec![ToolContent { content_type: "text".to_string(), text: format!("Image uploaded successfully.\nMedia token: {}", media_token) }])
 }
 
 pub async fn upload_video(arguments: Value, client: &ArtCraftClient) -> Result<Vec<ToolContent>> {
@@ -171,14 +177,19 @@ pub async fn upload_video(arguments: Value, client: &ArtCraftClient) -> Result<V
   rate_limit("artcraft_upload_video")?;
 
   let file_path = arguments["file_path"].as_str().ok_or_else(|| anyhow!("file_path is required"))?;
-  let path = validate_upload_path(file_path, VIDEO_EXTENSIONS, MAX_UPLOAD_VIDEO_BYTES)?;
+  let (path, mut file) = open_upload_file(file_path, VIDEO_EXTENSIONS, MAX_UPLOAD_VIDEO_BYTES).await?;
 
-  let args = UploadVideoFromFileArgs { api_host: &client.api_host, maybe_creds: client.creds_ref(), path: path.to_str().ok_or_else(|| anyhow!("file path is not valid UTF-8"))?, maybe_prompt_token: None, maybe_generation_provider: None };
+  let mut bytes = Vec::new();
+  file.read_to_end(&mut bytes).await?;
+  let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("upload.bin").to_string();
 
-  let response = upload_video_media_file_from_file(args).await?;
+  let api_hostname = client.api_host.to_api_hostname_and_scheme();
+  let url = format!("{}/v1/media_files/upload/new_video", api_hostname);
+  let response = raw_multipart_upload(&url, bytes, file_name, Vec::new(), client.creds_ref()).await?;
   audit("upload_video", path.to_string_lossy().as_ref(), "success");
 
-  Ok(vec![ToolContent { content_type: "text".to_string(), text: format!("Video uploaded successfully.\nMedia token: {}", response.media_file_token.as_str()) }])
+  let media_token = response.get("media_file_token").and_then(|v| v.as_str()).unwrap_or("?");
+  Ok(vec![ToolContent { content_type: "text".to_string(), text: format!("Video uploaded successfully.\nMedia token: {}", media_token) }])
 }
 
 pub async fn upload_audio(arguments: Value, client: &ArtCraftClient) -> Result<Vec<ToolContent>> {
@@ -341,14 +352,20 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
     std::path::Path::new(path).extension().and_then(|s| s.to_str()).map(|s| s.to_string()).unwrap_or_else(|| "bin".to_string())
   };
 
-  let filename = if let Some(name) = bounded_str(&arguments, "filename", 255)? {
+  let filename = if let Some(name) = bounded_str(&arguments, "filename", MAX_FILENAME_LEN)? {
     name.to_string()
   } else {
     let base_name = info.maybe_title.as_deref().unwrap_or(token.as_str());
     let safe_name: String = base_name.chars().map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect();
     let safe_name = safe_name.trim_matches(|c| c == '.' || c == '_');
     let safe_name = if safe_name.is_empty() { token.as_str() } else { safe_name };
-    format!("{}.{}", safe_name, extension)
+    // validate_filename_component caps names at MAX_FILENAME_LEN bytes, so a
+    // long title must lose stem bytes, not the extension.
+    let max_stem = MAX_FILENAME_LEN.saturating_sub(extension.len() + 1);
+    let mut stem_bytes = 0usize;
+    let stem: String = safe_name.chars().take_while(|c| { stem_bytes += c.len_utf8(); stem_bytes <= max_stem }).collect();
+    let stem = stem.trim_matches(|c| c == '.' || c == '_');
+    format!("{}.{}", stem, extension)
   };
 
   let target_file_path = resolve_download_path(&download_dir, &filename)?;
@@ -369,7 +386,8 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
       require_confirm(&arguments, "overwrite an existing local file")?;
       confirmed_overwrite = true;
     },
-    Err(_) => {},
+    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {},
+    Err(e) => return Err(anyhow!("cannot stat download target {}: {}", target_file_path.display(), e)),
   }
 
   // Download to a unique sibling temp file and rename into place on success:

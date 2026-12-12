@@ -353,6 +353,9 @@ pub async fn open_upload_file(path_str: &str, allowed_exts: &[&str], max_bytes: 
   if !opened_meta.is_file() {
     bail!("file_path is not a regular file: {}", path_str);
   }
+  if opened_meta.len() == 0 {
+    bail!("file is empty");
+  }
   if opened_meta.len() > max_bytes {
     bail!("file is {} bytes; maximum allowed is {} bytes ({:.0} MB)", opened_meta.len(), max_bytes, max_bytes as f64 / 1_048_576.0);
   }
@@ -423,9 +426,12 @@ pub fn audit(action: &str, target: &str, result: &str) {
 pub fn sanitize_field(raw: &str) -> String {
   const SUFFIX: &str = "…[truncated]";
   let limit = MAX_TEXT_FIELD_LEN.saturating_sub(SUFFIX.chars().count());
-  let cleaned: String = raw.chars().filter(|c| !c.is_control() || *c == '\n').take(limit).collect();
-  if cleaned.len() < raw.len() {
-    format!("{}{}", cleaned, SUFFIX)
+  // Take one extra char so filtering alone cannot masquerade as truncation:
+  // the suffix is only appended when content was actually capped.
+  let cleaned: String = raw.chars().filter(|c| !c.is_control() || *c == '\n').take(limit + 1).collect();
+  if cleaned.chars().count() > limit {
+    let capped: String = cleaned.chars().take(limit).collect();
+    format!("{}{}", capped, SUFFIX)
   } else {
     cleaned
   }
