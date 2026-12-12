@@ -458,35 +458,48 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
         // temp file into it. A check-then-rename here could replace a file a
         // concurrent writer created between the check and the rename.
         warn!("hard-link publish unsupported ({}), falling back to exclusive create", e);
+        // Open the temp reader before the claim and capture the claimed
+        // file's identity without allocating a descriptor — under descriptor
+        // exhaustion nothing here can strand an unremovable empty leaf.
+        let temp_in = match dir.open(&temp_name) {
+          Ok(f) => f,
+          Err(e) => {
+            let _ = dir.remove_file(&temp_name);
+            return Err(anyhow!("cannot reopen temp download file {}: {}", temp_name, e));
+          },
+        };
         let mut opts = cap_std::fs::OpenOptions::new();
         opts.write(true).create_new(true);
         let copy_err = match dir.open_with(&filename, &opts) {
           Ok(final_file) => {
-            // The claimed file's identity — rollback below unlinks the leaf
-            // only while it is still this file; a replacement planted after
-            // the claim is not ours to delete.
-            let claimed_std = final_file.into_std();
-            let claimed = claimed_std.try_clone().ok().and_then(|f| same_file::Handle::from_file(f).ok());
-            match dir.open(&temp_name) {
-            Ok(temp_in) => {
-              let mut input = tokio::fs::File::from_std(temp_in.into_std());
-              let mut out = tokio::fs::File::from_std(claimed_std);
-              let result = match tokio::io::copy(&mut input, &mut out).await {
-                Ok(_) => out.sync_all().await.map_err(|e| anyhow!("failed to flush download: {}", e)),
-                Err(e) => Err(anyhow!("failed to publish download: {}", e)),
-              };
-              drop(input);
-              drop(out);
-              result.err().map(|e| (e, claimed))
-            },
-            Err(e) => Some((anyhow!("cannot reopen temp download file {}: {}", temp_name, e), claimed)),
+            // The Handle owns the claimed descriptor — identity tracking
+            // allocates nothing; the copy's writer is the only new fd here.
+            let claimed = same_file::Handle::from_file(final_file.into_std()).ok();
+            let mut input = tokio::fs::File::from_std(temp_in.into_std());
+            match claimed.as_ref().and_then(|h| h.as_file().try_clone().ok()) {
+              Some(out_std) => {
+                let mut out = tokio::fs::File::from_std(out_std);
+                let result = match tokio::io::copy(&mut input, &mut out).await {
+                  Ok(_) => out.sync_all().await.map_err(|e| anyhow!("failed to flush download: {}", e)),
+                  Err(e) => Err(anyhow!("failed to publish download: {}", e)),
+                };
+                drop(input);
+                drop(out);
+                result.err().map(|e| (e, claimed))
+              },
+              None => {
+                drop(input);
+                Some((anyhow!("cannot duplicate the claimed download descriptor"), claimed))
+              },
             }
           },
           Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            drop(temp_in);
             let _ = dir.remove_file(&temp_name);
             bail!("download target appeared during the transfer and was preserved; rerun with confirm=true to overwrite: {}", target_file_path.display());
           },
           Err(e) => {
+            drop(temp_in);
             let _ = dir.remove_file(&temp_name);
             return Err(anyhow!("failed to move completed download into place: {}", e));
           },
@@ -496,12 +509,7 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
           // call created — create_new established ownership at claim time,
           // so a swapped-in replacement is preserved rather than deleted.
           let ours = match &claimed {
-            Some(claimed) => dir
-              .open(&filename)
-              .ok()
-              .and_then(|f| same_file::Handle::from_file(f.into_std()).ok())
-              .map(|now| now == *claimed)
-              .unwrap_or(false),
+            Some(claimed) => same_leaf(&dir, &filename, claimed),
             None => false,
           };
           if ours {
@@ -516,6 +524,23 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
   }
 
   Ok(vec![ToolContent { content_type: "text".to_string(), text: format!("Media file downloaded successfully.\nToken: {}\nSaved to: {}\nSize: {} bytes ({:.2} MB)", token.as_str(), target_file_path.display(), total, total as f64 / 1_048_576.0) }])
+}
+
+/// Whether `name` inside `dir` is still the file `claimed` identifies.
+/// Unix answers with a stat — no descriptor needed, so rollback still works
+/// under descriptor exhaustion. Other platforms reopen the leaf through the
+/// sandbox (a swapped symlink resolves to a different identity or fails) and
+/// compare handle identities.
+#[cfg(any(target_os = "redox", unix))]
+fn same_leaf(dir: &cap_std::fs::Dir, name: &str, claimed: &same_file::Handle) -> bool {
+  use cap_std::fs::MetadataExt;
+  dir.symlink_metadata(name).map(|now| now.dev() == claimed.dev() && now.ino() == claimed.ino()).unwrap_or(false)
+}
+
+/// Non-unix variant of `same_leaf` — see above.
+#[cfg(not(any(target_os = "redox", unix)))]
+fn same_leaf(dir: &cap_std::fs::Dir, name: &str, claimed: &same_file::Handle) -> bool {
+  dir.open(name).ok().and_then(|f| same_file::Handle::from_file(f.into_std()).ok()).map(|now| now == *claimed).unwrap_or(false)
 }
 
 /// Fetch media-file details with the caller's credentials. The upstream
