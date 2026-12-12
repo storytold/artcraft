@@ -171,27 +171,27 @@ mod tests {
   #[test]
   fn load_secret_file_returns_none_when_missing() {
     let path = Path::new("definitely/does/not/exist_7f3a1c.txt");
-    assert!(load_secret_file(&path, "session").is_none());
+    assert!(load_secret_file(path, "session").is_none());
   }
 
   #[test]
   fn load_secret_file_trims_whitespace() {
     let mut f = tempfile::NamedTempFile::new().unwrap();
     writeln!(f, "  session_token_value  ").unwrap();
-    assert_eq!(load_secret_file(&f.path().to_path_buf(), "session"), Some("session_token_value".to_string()));
+    assert_eq!(load_secret_file(f.path(), "session"), Some("session_token_value".to_string()));
   }
 
   #[test]
   fn load_secret_file_rejects_empty() {
     let f = tempfile::NamedTempFile::new().unwrap();
-    assert!(load_secret_file(&f.path().to_path_buf(), "session").is_none());
+    assert!(load_secret_file(f.path(), "session").is_none());
   }
 
   #[test]
   fn cookie_store_parses_session_and_visitor() {
     let url = api_url();
     let f = write_store(&url, &["session=abc123; Secure; Path=/; Max-Age=3600", "visitor=avt456; Secure; Path=/; Max-Age=3600"]);
-    let (session, avt) = load_credentials_from_cookie_store(&f.path().to_path_buf(), &url).unwrap();
+    let (session, avt) = load_credentials_from_cookie_store(f.path(), &url).unwrap();
     assert!(session.is_some());
     assert!(avt.is_some());
   }
@@ -201,7 +201,7 @@ mod tests {
     let url = api_url();
     let other = Url::parse("https://unrelated.example/").unwrap();
     let f = write_store(&other, &["session=wrong-host; Secure; Path=/; Max-Age=3600"]);
-    let (session, avt) = load_credentials_from_cookie_store(&f.path().to_path_buf(), &url).unwrap();
+    let (session, avt) = load_credentials_from_cookie_store(f.path(), &url).unwrap();
     assert!(session.is_none());
     assert!(avt.is_none());
   }
@@ -210,7 +210,7 @@ mod tests {
   fn cookie_store_ignores_expired_cookies() {
     let url = api_url();
     let f = write_store(&url, &["session=expired; Secure; Path=/; Max-Age=0"]);
-    let (session, avt) = load_credentials_from_cookie_store(&f.path().to_path_buf(), &url).unwrap();
+    let (session, avt) = load_credentials_from_cookie_store(f.path(), &url).unwrap();
     assert!(session.is_none());
     assert!(avt.is_none());
   }
@@ -219,7 +219,7 @@ mod tests {
   fn cookie_store_rejects_invalid_json() {
     let mut f = tempfile::NamedTempFile::new().unwrap();
     write!(f, "not json at all").unwrap();
-    assert!(load_credentials_from_cookie_store(&f.path().to_path_buf(), &api_url()).is_none());
+    assert!(load_credentials_from_cookie_store(f.path(), &api_url()).is_none());
   }
 
   fn api_url() -> Url {

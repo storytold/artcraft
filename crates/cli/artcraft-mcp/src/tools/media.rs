@@ -551,8 +551,13 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
 /// compare handle identities.
 #[cfg(any(target_os = "redox", unix))]
 fn same_leaf(dir: &cap_std::fs::Dir, name: &str, claimed: &same_file::Handle) -> bool {
-  use cap_std::fs::MetadataExt;
-  dir.symlink_metadata(name).map(|now| now.dev() == claimed.dev() && now.ino() == claimed.ino()).unwrap_or(false)
+  use cap_std::fs::MetadataExt as CapMetadataExt;
+  use std::os::unix::fs::MetadataExt as StdMetadataExt;
+  let claimed_meta = match claimed.as_file().metadata() {
+    Ok(m) => m,
+    Err(_) => return false,
+  };
+  dir.symlink_metadata(name).map(|now| now.dev() == claimed_meta.dev() && now.ino() == claimed_meta.ino()).unwrap_or(false)
 }
 
 /// Non-unix variant of `same_leaf` — see above.
@@ -568,4 +573,23 @@ async fn get_media_file_authed(token: &MediaFileToken, client: &ArtCraftClient) 
   let url = format!("{}/v1/media_files/file/{}", client.api_host.to_api_hostname_and_scheme(), url_path_segment(token.as_str()));
   let value = raw_json_get(&url, client.creds_ref()).await?;
   serde_json::from_value(value).map_err(|e| anyhow!("invalid media_file response: {}", e))
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn same_leaf_detects_the_claimed_file() {
+    let temp = tempfile::tempdir().unwrap();
+    let a = temp.path().join("a.bin");
+    let b = temp.path().join("b.bin");
+    std::fs::write(&a, b"a").unwrap();
+    std::fs::write(&b, b"b").unwrap();
+    let dir = cap_std::fs::Dir::open_ambient_dir(temp.path(), cap_std::ambient_authority()).unwrap();
+    let claimed = same_file::Handle::from_file(std::fs::File::open(&a).unwrap()).unwrap();
+    assert!(same_leaf(&dir, "a.bin", &claimed));
+    assert!(!same_leaf(&dir, "b.bin", &claimed));
+    assert!(!same_leaf(&dir, "missing.bin", &claimed));
+  }
 }

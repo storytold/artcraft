@@ -344,10 +344,16 @@ pub async fn open_upload_file(path_str: &str, allowed_exts: &[&str], max_bytes: 
   if link_meta.file_type().is_symlink() {
     bail!("file_path is a symlink: {}", path_str);
   }
+  #[cfg(windows)]
+  let link_handle = same_file::Handle::from_path(&canonical).map_err(|e| anyhow!("cannot bind reference upload file: {}", e))?;
   let file = open_no_follow(&canonical).await?;
   let opened_meta = file.metadata().await?;
   #[cfg(unix)]
-  if !same_file(&link_meta, &opened_meta) {
+  if !same_metadata(&link_meta, &opened_meta) {
+    bail!("file_path changed during validation; refusing to upload: {}", path_str);
+  }
+  #[cfg(windows)]
+  if !same_upload_file(&link_handle, &file).await? {
     bail!("file_path changed during validation; refusing to upload: {}", path_str);
   }
   if !opened_meta.is_file() {
@@ -390,9 +396,19 @@ async fn open_no_follow(path: &Path) -> Result<tokio::fs::File> {
 /// handle is the checked entry; a symlink or same-name swap reports different
 /// ids.
 #[cfg(unix)]
-fn same_file(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
+fn same_metadata(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
   use std::os::unix::fs::MetadataExt;
   a.ino() == b.ino() && a.dev() == b.dev()
+}
+
+/// Windows variant: compare a `same_file` handle captured at the checked entry
+/// with the opened upload file's handle. `std::fs::Metadata` does not expose a
+/// stable file identifier on Windows, so `same-file` supplies the identity.
+#[cfg(windows)]
+async fn same_upload_file(link_handle: &same_file::Handle, file: &tokio::fs::File) -> Result<bool> {
+  let opened_clone = file.try_clone().await.map_err(|e| anyhow!("cannot duplicate opened upload file: {}", e))?;
+  let opened_handle = same_file::Handle::from_file(opened_clone.into_std().await).map_err(|e| anyhow!("cannot bind opened upload file: {}", e))?;
+  Ok(*link_handle == opened_handle)
 }
 
 /// Sliding-window rate limiter for sensitive (paid/destructive) operations.
@@ -636,6 +652,39 @@ mod tests {
     fn test_roots() -> AutomationRoots {
       let temp = std::env::temp_dir().canonicalize().unwrap();
       AutomationRoots { read: temp.clone(), write: temp }
+    }
+  }
+
+  mod identity_tests {
+    use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn same_metadata_distinguishes_files() {
+      let dir = tempfile::tempdir().unwrap();
+      let a = dir.path().join("a.png");
+      let b = dir.path().join("b.png");
+      std::fs::write(&a, b"a").unwrap();
+      std::fs::write(&b, b"b").unwrap();
+      let a_meta = std::fs::symlink_metadata(&a).unwrap();
+      let b_meta = std::fs::symlink_metadata(&b).unwrap();
+      assert!(same_metadata(&a_meta, &a_meta));
+      assert!(!same_metadata(&a_meta, &b_meta));
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn same_upload_file_distinguishes_files() {
+      let dir = tempfile::tempdir().unwrap();
+      let a = dir.path().join("a.png");
+      let b = dir.path().join("b.png");
+      std::fs::write(&a, b"a").unwrap();
+      std::fs::write(&b, b"b").unwrap();
+      let file = tokio::fs::File::open(&a).await.unwrap();
+      let a_handle = same_file::Handle::from_path(&a).unwrap();
+      let b_handle = same_file::Handle::from_path(&b).unwrap();
+      assert!(same_upload_file(&a_handle, &file).await.unwrap());
+      assert!(!same_upload_file(&b_handle, &file).await.unwrap());
     }
   }
 }
