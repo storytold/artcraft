@@ -1,7 +1,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf};
-use std::sync::{Mutex, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, bail, Result};
@@ -153,20 +153,32 @@ pub fn validate_filename_component(name: &str) -> Result<()> {
 struct AutomationRoots {
   read: PathBuf,
   write: PathBuf,
+  read_dir: Arc<cap_std::fs::Dir>,
+  write_dir: Arc<cap_std::fs::Dir>,
+}
+
+impl AutomationRoots {
+  fn new(read_root: &Path, write_root: &Path) -> Result<Self> {
+    std::fs::create_dir_all(read_root)?;
+    std::fs::create_dir_all(write_root)?;
+    let read = read_root.canonicalize().map_err(|e| anyhow!("automation read root does not resolve: {}", e))?;
+    let write = write_root.canonicalize().map_err(|e| anyhow!("automation write root does not resolve: {}", e))?;
+    let read_dir = cap_std::fs::Dir::open_ambient_dir(&read, cap_std::ambient_authority()).map_err(|e| anyhow!("cannot open automation read root {}: {}", read.display(), e))?;
+    let write_dir = cap_std::fs::Dir::open_ambient_dir(&write, cap_std::ambient_authority()).map_err(|e| anyhow!("cannot open automation write root {}: {}", write.display(), e))?;
+    Ok(Self { read, write, read_dir: Arc::new(read_dir), write_dir: Arc::new(write_dir) })
+  }
 }
 
 static AUTOMATION_ROOTS: RwLock<Option<AutomationRoots>> = RwLock::new(None);
 
 /// Set the automation roots the entry point was launched with. Both
-/// directories are created if missing, then canonicalized. `main` calls this
-/// once before serving.
+/// directories are created if missing, canonicalized, and opened; the retained
+/// directory handles are the trust anchors for later sandboxed traversal.
+/// `main` calls this once before serving.
 pub fn set_automation_roots(read_root: &Path, write_root: &Path) -> Result<()> {
-  std::fs::create_dir_all(read_root)?;
-  std::fs::create_dir_all(write_root)?;
-  let read = read_root.canonicalize().map_err(|e| anyhow!("automation read root does not resolve: {}", e))?;
-  let write = write_root.canonicalize().map_err(|e| anyhow!("automation write root does not resolve: {}", e))?;
+  let roots = AutomationRoots::new(read_root, write_root)?;
   let mut guard = AUTOMATION_ROOTS.write().map_err(|_| anyhow!("automation roots lock poisoned"))?;
-  *guard = Some(AutomationRoots { read, write });
+  *guard = Some(roots);
   Ok(())
 }
 
@@ -235,26 +247,23 @@ fn resolve_within_root(root: &Path, candidate: &Path) -> Result<PathBuf> {
 
 /// Resolve a caller-supplied download directory to a canonicalized path
 /// inside the automation write root and return it together with a
-/// `cap_std::fs::Dir` bound to it. Only the write root is opened ambiently —
-/// that open is the trust anchor. Traversal to a subdirectory is sandboxed,
-/// so an ancestor swapped to a symlink after validation cannot carry the
-/// handle (or the directory creation) outside the root. Creates the
-/// directory if needed.
+/// `cap_std::fs::Dir` bound to it. The retained write-root handle is the trust
+/// anchor. Traversal to a subdirectory is sandboxed, so an ancestor swapped to
+/// a symlink after validation cannot carry the handle (or the directory
+/// creation) outside the root. Creates the directory if needed.
 pub fn open_download_dir(dir_arg: Option<&str>) -> Result<(PathBuf, cap_std::fs::Dir)> {
   let roots = automation_roots()?;
   let download_dir = resolve_download_dir_in_roots(&roots, dir_arg)?;
-  let root_dir = cap_std::fs::Dir::open_ambient_dir(&roots.write, cap_std::ambient_authority())
-    .map_err(|e| anyhow!("cannot open automation write root {}: {}", roots.write.display(), e))?;
   // Guaranteed by resolve_within_root — both paths are canonical and the
   // result was checked to start with the root.
   let rel = download_dir.strip_prefix(&roots.write).map_err(|_| anyhow!("download directory escapes the write root"))?;
   if !rel.as_os_str().is_empty() {
-    root_dir.create_dir_all(rel).map_err(|e| anyhow!("cannot create download directory {}: {}", download_dir.display(), e))?;
+    roots.write_dir.create_dir_all(rel).map_err(|e| anyhow!("cannot create download directory {}: {}", download_dir.display(), e))?;
   }
   let dir = if rel.as_os_str().is_empty() {
-    root_dir
+    roots.write_dir.as_ref().try_clone().map_err(|e| anyhow!("cannot clone automation write root handle: {}", e))?
   } else {
-    root_dir.open_dir(rel).map_err(|e| anyhow!("cannot open download directory {}: {}", download_dir.display(), e))?
+    roots.write_dir.open_dir(rel).map_err(|e| anyhow!("cannot open download directory {}: {}", download_dir.display(), e))?
   };
   Ok((download_dir, dir))
 }
@@ -290,13 +299,8 @@ pub fn resolve_download_path(download_dir: &Path, filename: &str) -> Result<Path
 
 /// Validate a caller-supplied local file for upload: must exist, be a regular
 /// file inside an allowed root, have an allow-listed extension, and be under
-/// the size cap. Returns the canonicalized path.
-pub fn validate_upload_path(path_str: &str, allowed_exts: &[&str], max_bytes: u64) -> Result<PathBuf> {
-  validate_upload_path_in_roots(&automation_roots()?, path_str, allowed_exts, max_bytes)
-}
-
-/// `validate_upload_path` against caller-supplied roots; tests use this to
-/// avoid mutating the global `AUTOMATION_ROOTS`.
+/// the size cap. Returns the canonicalized path. Tests use this against
+/// caller-supplied roots to avoid mutating the global `AUTOMATION_ROOTS`.
 fn validate_upload_path_in_roots(roots: &AutomationRoots, path_str: &str, allowed_exts: &[&str], max_bytes: u64) -> Result<PathBuf> {
   if path_str.trim().is_empty() || path_str.len() > 4096 {
     bail!("file_path must be 1-4096 characters");
@@ -330,32 +334,41 @@ fn validate_upload_path_in_roots(roots: &AutomationRoots, path_str: &str, allowe
   Ok(canonical)
 }
 
-/// `validate_upload_path` plus an open of the validated file: callers read
-/// bytes from the returned handle, which binds the read to the inode that
-/// passed validation — a same-name replacement between validation and the
-/// read cannot swap in a file outside the automation roots.
+/// `validate_upload_path` plus an open of the validated file through the
+/// retained automation-root directory handle. Callers read bytes from the
+/// returned handle: sandboxed traversal keeps ancestor swaps inside the root,
+/// and the identity compare binds the read to the entry that passed
+/// validation.
 pub async fn open_upload_file(path_str: &str, allowed_exts: &[&str], max_bytes: u64) -> Result<(PathBuf, tokio::fs::File)> {
-  let canonical = validate_upload_path(path_str, allowed_exts, max_bytes)?;
-  // `File::open` follows symlinks, so a leaf swapped to a symlink after
-  // validation would read an outside-root file. Open with no-follow
-  // semantics per platform, then bind the opened inode to the entry
-  // `symlink_metadata` just observed (unix): on a swap the two disagree.
-  let link_meta = tokio::fs::symlink_metadata(&canonical).await?;
+  let roots = automation_roots()?;
+  let canonical = validate_upload_path_in_roots(&roots, path_str, allowed_exts, max_bytes)?;
+  let file = open_validated_upload_file(&roots, &canonical, path_str, max_bytes).await?;
+  Ok((canonical, file))
+}
+
+/// Open an already-validated upload path through the root that contains it.
+/// `cap_std::fs::Dir` resolves `rel` beneath the retained handle, so replacing
+/// an ancestor with an outside-root symlink cannot redirect the open. The
+/// first open is only an identity reference; `symlink_metadata` still rejects
+/// a checked leaf symlink, and the second open must resolve to the same file.
+async fn open_validated_upload_file(roots: &AutomationRoots, canonical: &Path, path_str: &str, max_bytes: u64) -> Result<tokio::fs::File> {
+  let (anchor_path, anchor_dir) = upload_anchor(roots, canonical)?;
+  let rel = canonical.strip_prefix(anchor_path).map_err(|_| anyhow!("upload path escapes the automation root"))?;
+  if rel.as_os_str().is_empty() {
+    bail!("file_path is not a regular file: {}", path_str);
+  }
+  let reference = anchor_dir.open(rel).map_err(|e| anyhow!("cannot bind reference upload file: {}", e))?;
+  let link_handle = same_file::Handle::from_file(reference.into_std()).map_err(|e| anyhow!("cannot bind reference upload file: {}", e))?;
+  let link_meta = anchor_dir.symlink_metadata(rel).map_err(|e| anyhow!("cannot inspect upload file: {}", e))?;
   if link_meta.file_type().is_symlink() {
     bail!("file_path is a symlink: {}", path_str);
   }
-  #[cfg(windows)]
-  let link_handle = same_file::Handle::from_path(&canonical).map_err(|e| anyhow!("cannot bind reference upload file: {}", e))?;
-  let file = open_no_follow(&canonical).await?;
-  let opened_meta = file.metadata().await?;
-  #[cfg(unix)]
-  if !same_metadata(&link_meta, &opened_meta) {
-    bail!("file_path changed during validation; refusing to upload: {}", path_str);
-  }
-  #[cfg(windows)]
+  let opened = anchor_dir.open(rel).map_err(|e| anyhow!("cannot open upload file: {}", e))?;
+  let file = tokio::fs::File::from_std(opened.into_std());
   if !same_upload_file(&link_handle, &file).await? {
     bail!("file_path changed during validation; refusing to upload: {}", path_str);
   }
+  let opened_meta = file.metadata().await?;
   if !opened_meta.is_file() {
     bail!("file_path is not a regular file: {}", path_str);
   }
@@ -365,46 +378,23 @@ pub async fn open_upload_file(path_str: &str, allowed_exts: &[&str], max_bytes: 
   if opened_meta.len() > max_bytes {
     bail!("file is {} bytes; maximum allowed is {} bytes ({:.0} MB)", opened_meta.len(), max_bytes, max_bytes as f64 / 1_048_576.0);
   }
-  Ok((canonical, file))
+  Ok(file)
 }
 
-/// Open a file without following a final-component symlink.
-///
-/// Windows: `FILE_FLAG_OPEN_REPARSE_POINT` opens a symlink as itself instead
-/// of resolving it; the reparse attribute then rejects it. unix keeps the
-/// default open — the inode compare in `open_upload_file` detects the swap
-/// just as reliably as `O_NOFOLLOW` would, without a new dependency.
-#[cfg(windows)]
-async fn open_no_follow(path: &Path) -> Result<tokio::fs::File> {
-  use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
-  const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
-  const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
-  let file = std::fs::OpenOptions::new().read(true).custom_flags(FILE_FLAG_OPEN_REPARSE_POINT).open(path)?;
-  if file.metadata()?.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-    bail!("file_path is a symlink or reparse point: {}", path.display());
+/// Choose the retained root handle that owns `canonical`.
+fn upload_anchor<'a>(roots: &'a AutomationRoots, canonical: &'a Path) -> Result<(&'a Path, &'a cap_std::fs::Dir)> {
+  if canonical.starts_with(&roots.read) {
+    return Ok((&roots.read, roots.read_dir.as_ref()));
   }
-  Ok(tokio::fs::File::from_std(file))
+  if canonical.starts_with(&roots.write) {
+    return Ok((&roots.write, roots.write_dir.as_ref()));
+  }
+  bail!("file_path is outside the automation roots (not under --automation-read-root or --automation-write-root)")
 }
 
-#[cfg(not(windows))]
-async fn open_no_follow(path: &Path) -> Result<tokio::fs::File> {
-  Ok(tokio::fs::File::open(path).await?)
-}
-
-/// Identity compare between a `symlink_metadata` observation and the metadata
-/// of the file `File::open` produced. Equal inode+device proves the opened
-/// handle is the checked entry; a symlink or same-name swap reports different
-/// ids.
-#[cfg(unix)]
-fn same_metadata(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
-  use std::os::unix::fs::MetadataExt;
-  a.ino() == b.ino() && a.dev() == b.dev()
-}
-
-/// Windows variant: compare a `same_file` handle captured at the checked entry
-/// with the opened upload file's handle. `std::fs::Metadata` does not expose a
-/// stable file identifier on Windows, so `same-file` supplies the identity.
-#[cfg(windows)]
+/// Compare a `same_file` handle captured at the checked entry with the opened
+/// upload file's handle. This supplies the same file identity on unix and
+/// Windows without relying on path stability.
 async fn same_upload_file(link_handle: &same_file::Handle, file: &tokio::fs::File) -> Result<bool> {
   let opened_clone = file.try_clone().await.map_err(|e| anyhow!("cannot duplicate opened upload file: {}", e))?;
   let opened_handle = same_file::Handle::from_file(opened_clone.into_std().await).map_err(|e| anyhow!("cannot bind opened upload file: {}", e))?;
@@ -606,10 +596,8 @@ mod tests {
       std::fs::write(&file, b"png-bytes").unwrap();
       // A file that exists and passes every check still fails outside the roots:
       // point them at a nested dir that does not contain it.
-      let narrow = std::env::temp_dir().join("artcraft_mcp_narrow_root");
-      std::fs::create_dir_all(&narrow).unwrap();
-      let narrow = narrow.canonicalize().unwrap();
-      let roots = AutomationRoots { read: narrow.clone(), write: narrow };
+      let narrow = tempfile::tempdir().unwrap();
+      let roots = AutomationRoots::new(narrow.path(), narrow.path()).unwrap();
       assert!(validate_upload_path_in_roots(&roots, file.to_str().unwrap(), IMAGE_EXTENSIONS, u64::MAX).is_err());
     }
 
@@ -647,32 +635,17 @@ mod tests {
       assert!(normalize_path(Path::new("/../x")).is_err());
     }
 
-    /// Roots canonicalized the same way `set_automation_roots` canonicalizes
-    /// them, both pointed at the OS temp dir so test files stay inside.
+    /// Roots canonicalized and opened the same way `set_automation_roots`
+    /// does, both pointed at the OS temp dir so test files stay inside.
     fn test_roots() -> AutomationRoots {
-      let temp = std::env::temp_dir().canonicalize().unwrap();
-      AutomationRoots { read: temp.clone(), write: temp }
+      let temp = std::env::temp_dir();
+      AutomationRoots::new(&temp, &temp).unwrap()
     }
   }
 
   mod identity_tests {
     use super::*;
 
-    #[cfg(unix)]
-    #[test]
-    fn same_metadata_distinguishes_files() {
-      let dir = tempfile::tempdir().unwrap();
-      let a = dir.path().join("a.png");
-      let b = dir.path().join("b.png");
-      std::fs::write(&a, b"a").unwrap();
-      std::fs::write(&b, b"b").unwrap();
-      let a_meta = std::fs::symlink_metadata(&a).unwrap();
-      let b_meta = std::fs::symlink_metadata(&b).unwrap();
-      assert!(same_metadata(&a_meta, &a_meta));
-      assert!(!same_metadata(&a_meta, &b_meta));
-    }
-
-    #[cfg(windows)]
     #[tokio::test]
     async fn same_upload_file_distinguishes_files() {
       let dir = tempfile::tempdir().unwrap();
@@ -685,6 +658,29 @@ mod tests {
       let b_handle = same_file::Handle::from_path(&b).unwrap();
       assert!(same_upload_file(&a_handle, &file).await.unwrap());
       assert!(!same_upload_file(&b_handle, &file).await.unwrap());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn ancestor_symlink_swap_cannot_redirect_upload_open() {
+      let temp = tempfile::tempdir().unwrap();
+      let read = temp.path().join("read");
+      let write = temp.path().join("write");
+      let outside = temp.path().join("outside");
+      let sub = read.join("sub");
+      std::fs::create_dir_all(&sub).unwrap();
+      std::fs::create_dir_all(&write).unwrap();
+      std::fs::create_dir_all(&outside).unwrap();
+      let inside = sub.join("inside.png");
+      std::fs::write(&inside, b"inside").unwrap();
+      std::fs::write(outside.join("inside.png"), b"outside").unwrap();
+      let roots = AutomationRoots::new(&read, &write).unwrap();
+      let canonical = validate_upload_path_in_roots(&roots, inside.to_str().unwrap(), IMAGE_EXTENSIONS, 1024).unwrap();
+
+      std::fs::remove_dir(&sub).unwrap();
+      std::os::unix::fs::symlink(&outside, &sub).unwrap();
+
+      assert!(open_validated_upload_file(&roots, &canonical, inside.to_str().unwrap(), 1024).await.is_err());
     }
   }
 }

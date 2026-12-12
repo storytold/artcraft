@@ -157,18 +157,17 @@ pub async fn upload_image(arguments: Value, client: &ArtCraftClient) -> Result<V
   // The opened handle binds the read to the validated inode — a leaf swapped
   // to a symlink (or a different file) after validation cannot smuggle an
   // outside-root file into the request.
-  let (path, mut file) = open_upload_file(file_path, IMAGE_EXTENSIONS, MAX_UPLOAD_IMAGE_BYTES).await?;
+  let (path, file) = open_upload_file(file_path, IMAGE_EXTENSIONS, MAX_UPLOAD_IMAGE_BYTES).await?;
 
-  let mut bytes = Vec::new();
-  file.read_to_end(&mut bytes).await?;
+  let bytes = read_upload_bytes(file, MAX_UPLOAD_IMAGE_BYTES).await?;
   let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("upload.bin").to_string();
 
   let api_hostname = client.api_host.to_api_hostname_and_scheme();
   let url = format!("{}/v1/media_files/upload/image", api_hostname);
   let response = raw_multipart_upload(&url, bytes, file_name, Vec::new(), client.creds_ref()).await?;
+  let media_token = upload_media_token(&response)?;
   audit("upload_image", path.to_string_lossy().as_ref(), "success");
 
-  let media_token = response.get("media_file_token").and_then(|v| v.as_str()).unwrap_or("?");
   Ok(vec![ToolContent { content_type: "text".to_string(), text: format!("Image uploaded successfully.\nMedia token: {}", media_token) }])
 }
 
@@ -177,18 +176,17 @@ pub async fn upload_video(arguments: Value, client: &ArtCraftClient) -> Result<V
   rate_limit("artcraft_upload_video")?;
 
   let file_path = arguments["file_path"].as_str().ok_or_else(|| anyhow!("file_path is required"))?;
-  let (path, mut file) = open_upload_file(file_path, VIDEO_EXTENSIONS, MAX_UPLOAD_VIDEO_BYTES).await?;
+  let (path, file) = open_upload_file(file_path, VIDEO_EXTENSIONS, MAX_UPLOAD_VIDEO_BYTES).await?;
 
-  let mut bytes = Vec::new();
-  file.read_to_end(&mut bytes).await?;
+  let bytes = read_upload_bytes(file, MAX_UPLOAD_VIDEO_BYTES).await?;
   let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("upload.bin").to_string();
 
   let api_hostname = client.api_host.to_api_hostname_and_scheme();
   let url = format!("{}/v1/media_files/upload/new_video", api_hostname);
   let response = raw_multipart_upload(&url, bytes, file_name, Vec::new(), client.creds_ref()).await?;
+  let media_token = upload_media_token(&response)?;
   audit("upload_video", path.to_string_lossy().as_ref(), "success");
 
-  let media_token = response.get("media_file_token").and_then(|v| v.as_str()).unwrap_or("?");
   Ok(vec![ToolContent { content_type: "text".to_string(), text: format!("Video uploaded successfully.\nMedia token: {}", media_token) }])
 }
 
@@ -197,19 +195,18 @@ pub async fn upload_audio(arguments: Value, client: &ArtCraftClient) -> Result<V
   rate_limit("artcraft_upload_audio")?;
 
   let file_path = arguments["file_path"].as_str().ok_or_else(|| anyhow!("file_path is required"))?;
-  let (path, mut file) = open_upload_file(file_path, AUDIO_EXTENSIONS, MAX_UPLOAD_AUDIO_BYTES).await?;
+  let (path, file) = open_upload_file(file_path, AUDIO_EXTENSIONS, MAX_UPLOAD_AUDIO_BYTES).await?;
 
-  let mut bytes = Vec::new();
-  file.read_to_end(&mut bytes).await?;
+  let bytes = read_upload_bytes(file, MAX_UPLOAD_AUDIO_BYTES).await?;
   let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("upload.bin").to_string();
 
   let api_hostname = client.api_host.to_api_hostname_and_scheme();
   let url = format!("{}/v1/media_files/upload/audio", api_hostname);
   let fields = vec![("maybe_visibility".to_string(), "private".to_string())];
   let response = raw_multipart_upload(&url, bytes, file_name, fields, client.creds_ref()).await?;
+  let media_token = upload_media_token(&response)?;
   audit("upload_audio", path.to_string_lossy().as_ref(), "success");
 
-  let media_token = response.get("media_file_token").and_then(|v| v.as_str()).unwrap_or("?");
   Ok(vec![ToolContent { content_type: "text".to_string(), text: format!("Audio uploaded successfully.\nMedia token: {}", media_token) }])
 }
 
@@ -544,6 +541,24 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
   Ok(vec![ToolContent { content_type: "text".to_string(), text: format!("Media file downloaded successfully.\nToken: {}\nSaved to: {}\nSize: {} bytes ({:.2} MB)", token.as_str(), target_file_path.display(), total, total as f64 / 1_048_576.0) }])
 }
 
+/// Read an opened upload handle while enforcing the size cap during the read,
+/// not only at the earlier metadata check. `take` bounds what can be sent even
+/// if another writer appends after validation.
+async fn read_upload_bytes(file: tokio::fs::File, max_bytes: u64) -> Result<Vec<u8>> {
+  let mut bytes = Vec::new();
+  file.take(max_bytes.saturating_add(1)).read_to_end(&mut bytes).await?;
+  if bytes.len() as u64 > max_bytes {
+    bail!("file grew beyond the {} byte upload limit while reading", max_bytes);
+  }
+  Ok(bytes)
+}
+
+/// Extract the required media token from an upload response; a successful HTTP
+/// response without it is not a successful upload for tool purposes.
+fn upload_media_token(response: &Value) -> Result<&str> {
+  response.get("media_file_token").and_then(|v| v.as_str()).ok_or_else(|| anyhow!("upload response missing media_file_token"))
+}
+
 /// Whether `name` inside `dir` is still the file `claimed` identifies.
 /// Unix answers with a stat — no descriptor needed, so rollback still works
 /// under descriptor exhaustion. Other platforms reopen the leaf through the
@@ -591,5 +606,32 @@ mod tests {
     assert!(same_leaf(&dir, "a.bin", &claimed));
     assert!(!same_leaf(&dir, "b.bin", &claimed));
     assert!(!same_leaf(&dir, "missing.bin", &claimed));
+  }
+
+  mod upload_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn read_upload_bytes_accepts_a_file_within_the_cap() {
+      let f = tempfile::NamedTempFile::new().unwrap();
+      std::fs::write(f.path(), b"12345").unwrap();
+      let file = tokio::fs::File::open(f.path()).await.unwrap();
+      assert_eq!(read_upload_bytes(file, 5).await.unwrap(), b"12345");
+    }
+
+    #[tokio::test]
+    async fn read_upload_bytes_rejects_growth_past_the_cap() {
+      let f = tempfile::NamedTempFile::new().unwrap();
+      std::fs::write(f.path(), b"123456").unwrap();
+      let file = tokio::fs::File::open(f.path()).await.unwrap();
+      assert!(read_upload_bytes(file, 5).await.is_err());
+    }
+
+    #[test]
+    fn upload_media_token_is_required() {
+      assert_eq!(upload_media_token(&json!({"media_file_token": "mf_123"})).unwrap(), "mf_123");
+      assert!(upload_media_token(&json!({})).is_err());
+      assert!(upload_media_token(&json!({"media_file_token": null})).is_err());
+    }
   }
 }
