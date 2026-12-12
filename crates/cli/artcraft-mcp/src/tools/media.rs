@@ -461,19 +461,26 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
         let mut opts = cap_std::fs::OpenOptions::new();
         opts.write(true).create_new(true);
         let copy_err = match dir.open_with(&filename, &opts) {
-          Ok(final_file) => match dir.open(&temp_name) {
+          Ok(final_file) => {
+            // The claimed file's identity — rollback below unlinks the leaf
+            // only while it is still this file; a replacement planted after
+            // the claim is not ours to delete.
+            let claimed_std = final_file.into_std();
+            let claimed = claimed_std.try_clone().ok().and_then(|f| same_file::Handle::from_file(f).ok());
+            match dir.open(&temp_name) {
             Ok(temp_in) => {
               let mut input = tokio::fs::File::from_std(temp_in.into_std());
-              let mut out = tokio::fs::File::from_std(final_file.into_std());
+              let mut out = tokio::fs::File::from_std(claimed_std);
               let result = match tokio::io::copy(&mut input, &mut out).await {
                 Ok(_) => out.sync_all().await.map_err(|e| anyhow!("failed to flush download: {}", e)),
                 Err(e) => Err(anyhow!("failed to publish download: {}", e)),
               };
               drop(input);
               drop(out);
-              result.err()
+              result.err().map(|e| (e, claimed))
             },
-            Err(e) => Some(anyhow!("cannot reopen temp download file {}: {}", temp_name, e)),
+            Err(e) => Some((anyhow!("cannot reopen temp download file {}: {}", temp_name, e), claimed)),
+            }
           },
           Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
             let _ = dir.remove_file(&temp_name);
@@ -484,10 +491,22 @@ pub async fn download_media_file(arguments: Value, client: &ArtCraftClient) -> R
             return Err(anyhow!("failed to move completed download into place: {}", e));
           },
         };
-        if let Some(e) = copy_err {
-          // The claimed leaf is ours (create_new succeeded), so removing it
-          // on failure cannot touch another writer's file.
-          let _ = dir.remove_file(&filename);
+        if let Some((e, claimed)) = copy_err {
+          // Unlink the claimed leaf only while it is still the file this
+          // call created — create_new established ownership at claim time,
+          // so a swapped-in replacement is preserved rather than deleted.
+          let ours = match &claimed {
+            Some(claimed) => dir
+              .open(&filename)
+              .ok()
+              .and_then(|f| same_file::Handle::from_file(f.into_std()).ok())
+              .map(|now| now == *claimed)
+              .unwrap_or(false),
+            None => false,
+          };
+          if ours {
+            let _ = dir.remove_file(&filename);
+          }
           let _ = dir.remove_file(&temp_name);
           return Err(e);
         }

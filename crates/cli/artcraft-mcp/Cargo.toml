@@ -46,6 +46,7 @@ reqwest = { workspace = true, features = ["json", "multipart"] }
 cookie_store = { version = "0.21", features = ["serde"] }
 url.workspace = true
 cap-std = "4.0.3"
+same-file = "1.0"
 
 # MCP / JSON-RPC
 # Using manual JSON-RPC implementation over stdio for minimal dependencies

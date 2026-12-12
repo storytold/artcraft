@@ -451,6 +451,7 @@ dependencies = [
  "errors",
  "log",
  "reqwest 0.12.23",
+ "same-file",
  "serde",
  "serde_derive",
  "serde_json",
