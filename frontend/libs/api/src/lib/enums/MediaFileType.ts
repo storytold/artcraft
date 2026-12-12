@@ -7,7 +7,7 @@ export enum MediaFileType {
   // It is compatible with our engine.
   BVH = "bvh",
 
-  // GLTF is the text-based format of GLB. Unforunately it requires a
+  // GLTF is the text-based format of GLB. Unfortunately it requires a
   // second file to include the visual data, so we strongly discourage
   // the use of this format in favor of GLB.
   GLTF = "gltf",
