@@ -82,7 +82,7 @@ pub async fn create_character(arguments: Value, client: &ArtCraftClient) -> Resu
   });
   let response = raw_json_post(&url, body, client.creds_ref()).await?;
 
-  let job_token = response.get("inference_job_token").and_then(|v| v.as_str()).unwrap_or("?");
+  let job_token = response.get("inference_job_token").and_then(|v| v.as_str()).ok_or_else(|| anyhow!("character creation response did not include an inference_job_token"))?;
   audit("create_character", name, "queued");
 
   Ok(vec![ToolContent { content_type: "text".to_string(), text: format!("Character creation queued.\nJob token: {}\n\nPoll for results using artcraft_get_job_status with job_token '{}'", job_token, job_token) }])

@@ -254,7 +254,7 @@ pub async fn list_media_files(arguments: Value, client: &ArtCraftClient) -> Resu
     // FULL page, so printing it would strand the middle range. Tell the caller
     // to widen `limit` instead.
     lines.push(format!("Showing first {} of {} items on this page; pass a larger limit to reach the rest.", limit, page_total));
-  } else if let Some(next) = response.get("pagination").and_then(|p| p.get("next_cursor").or(p.get("maybe_next_cursor"))).and_then(|v| v.as_str().map(|s| s.to_string()).or_else(|| v.as_u64().map(|n| n.to_string()))) {
+  } else if let Some(next) = response.get("pagination").and_then(|p| p.get("maybe_next").or(p.get("next")).or(p.get("next_cursor")).or(p.get("maybe_next_cursor"))).and_then(|v| v.as_str().map(|s| s.to_string()).or_else(|| v.as_u64().map(|n| n.to_string()))) {
     lines.push(format!("Next cursor: {}", next));
   }
 

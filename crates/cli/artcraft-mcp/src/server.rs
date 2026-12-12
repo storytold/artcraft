@@ -19,6 +19,12 @@ pub struct McpServer {
   initialized: bool,
 }
 
+/// One accepted frame is bounded at 16 MiB, but a batch fans out into one
+/// full response per member — `tools/list` clones the whole catalog each
+/// time — so member count needs its own cap or a single frame can balloon
+/// into gigabytes of retained responses.
+const MAX_BATCH_MEMBERS: usize = 64;
+
 impl McpServer {
   pub fn new() -> Self {
     let credentials = load_credentials();
@@ -43,6 +49,9 @@ impl McpServer {
       Value::Array(batch) => {
         if batch.is_empty() {
           return serde_json::to_value(JsonRpcResponse::error(None, -32600, "Invalid Request: empty batch".to_string())).ok();
+        }
+        if batch.len() > MAX_BATCH_MEMBERS {
+          return serde_json::to_value(JsonRpcResponse::error(None, -32600, format!("Invalid Request: batch exceeds {} members", MAX_BATCH_MEMBERS))).ok();
         }
         let mut responses = Vec::new();
         for member in batch {
@@ -248,6 +257,16 @@ mod tests {
   async fn empty_batch_is_invalid_request() {
     let mut server = McpServer::new();
     let resp = server.handle_request("[]").await.unwrap();
+    assert_eq!(resp["error"]["code"], -32600);
+  }
+
+  #[tokio::test]
+  async fn oversized_batch_is_rejected_before_dispatch() {
+    let mut server = McpServer::new();
+    // Notifications-only batches count too: dispatching a flood of them is
+    // work a single 16 MiB frame should not be able to request.
+    let members = std::iter::repeat_n(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#, MAX_BATCH_MEMBERS + 1).collect::<Vec<_>>().join(",");
+    let resp = server.handle_request(&format!("[{}]", members)).await.unwrap();
     assert_eq!(resp["error"]["code"], -32600);
   }
 

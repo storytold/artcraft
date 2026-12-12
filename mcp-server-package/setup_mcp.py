@@ -18,16 +18,16 @@ def find_mcp_binary():
 
     script_dir = os.path.dirname(os.path.abspath(__file__))
     repo_root = os.path.dirname(script_dir)
-    candidates = [
-        os.path.join(script_dir, "bin", "artcraft-mcp.exe"),
-        os.path.join(script_dir, "artcraft-mcp.exe"),
-        os.path.join(script_dir, "bin", "artcraft-mcp"),
-        os.path.join(script_dir, "artcraft-mcp"),
-        os.path.join(repo_root, "target", "release", "artcraft-mcp.exe"),
-        os.path.join(repo_root, "target", "release", "artcraft-mcp"),
-        os.path.join(repo_root, "target", "debug", "artcraft-mcp.exe"),
-        os.path.join(repo_root, "target", "debug", "artcraft-mcp"),
+    # Prefer this platform's binary first — a package may ship both, and on
+    # macOS/Linux the .exe (a PE binary) is not runnable.
+    exe_names = ("artcraft-mcp.exe", "artcraft-mcp") if os.name == "nt" else ("artcraft-mcp", "artcraft-mcp.exe")
+    search_dirs = [
+        os.path.join(script_dir, "bin"),
+        script_dir,
+        os.path.join(repo_root, "target", "release"),
+        os.path.join(repo_root, "target", "debug"),
     ]
+    candidates = [os.path.join(d, name) for d in search_dirs for name in exe_names]
     for c in candidates:
         if os.path.exists(c):
             return os.path.abspath(c)
@@ -99,11 +99,15 @@ def register_mcp(config_path, client_name, exe_path):
             shutil.copy2(config_path, config_path + ".bak")
 
         # Write to a sibling temp file and replace atomically — a failed
-        # dump must not truncate the live configuration.
+        # dump must not truncate the live configuration. Preserve the
+        # original file's permission bits: it may hold other servers' env
+        # secrets, and the fresh temp file would default to a looser mode.
         tmp_path = config_path + ".tmp"
         try:
             with open(tmp_path, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=2)
+            if os.path.exists(config_path):
+                shutil.copymode(config_path, tmp_path)
             os.replace(tmp_path, config_path)
         except Exception:
             try:

@@ -390,6 +390,11 @@ async fn open_validated_upload_file(roots: &AutomationRoots, canonical: &Path, p
   if link_meta.file_type().is_symlink() {
     bail!("file_path is a symlink: {}", path_str);
   }
+  // Anything that is not a regular file at the leaf — FIFO, socket, device —
+  // either blocks `open` or reads as garbage; reject it by type.
+  if !link_meta.file_type().is_file() {
+    bail!("file_path is not a regular file: {}", path_str);
+  }
   let opened = anchor_dir.open(rel).map_err(|e| anyhow!("cannot open upload file: {}", e))?;
   let file = tokio::fs::File::from_std(opened.into_std());
   if !same_upload_file(&link_handle, &file).await? {

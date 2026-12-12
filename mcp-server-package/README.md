@@ -164,11 +164,13 @@ PYTHONUTF8=1 python tools/artcraft_runner.py \
   --prompt "Cinematic cyberpunk alleyway at dusk, neon reflections" \
   --model seedance_2p0 --copies 2 --duration 5
 
-# 3D mesh + Gaussian splat (paid)
-PYTHONUTF8=1 python tools/artcraft_3d_runner.py --image ref.png --mode both
+# 3D mesh + Gaussian splat (paid) — input lives under the read root
+PYTHONUTF8=1 python tools/artcraft_3d_runner.py \
+  --image ~/Artcraft/mcp-files/ref.png --mode both
 
 # Camera-angle orbit matrix (paid)
-PYTHONUTF8=1 python tools/artcraft_angle_matrix.py --image subject.png
+PYTHONUTF8=1 python tools/artcraft_angle_matrix.py \
+  --image ~/Artcraft/mcp-files/subject.png
 
 # Music / SFX generation (paid)
 PYTHONUTF8=1 python tools/artcraft_audio_weaver.py \

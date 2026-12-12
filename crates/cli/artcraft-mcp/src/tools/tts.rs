@@ -10,7 +10,7 @@ pub fn tools() -> Vec<Tool> {
   vec![
     Tool {
       name: "artcraft_tts_generate".to_string(),
-      description: "Generate speech from text using a TTS model. PAID action (queues a generation job); requires confirm: true.".to_string(),
+      description: "Generate speech from text using a TTS model. PAID action (queues a generation job); requires confirm: true. Deprecated upstream — the endpoint may return a synthetic, nonfunctional job token.".to_string(),
       input_schema: Some(json!({
           "type": "object",
           "properties": {

@@ -27,8 +27,18 @@ def main():
     client = McpClient(client_name="artcraft-schema-generator")
 
     try:
-        res = client.send_request("tools/list", {})
-        tools = res["result"]["tools"]
+        # Follow nextCursor pagination — without it a paginated server would
+        # silently delete schemas for tools past the first page.
+        tools = []
+        params = {}
+        while True:
+            res = client.send_request("tools/list", params)
+            result = res.get("result", {})
+            tools.extend(result.get("tools", []))
+            cursor = result.get("nextCursor")
+            if not cursor:
+                break
+            params = {"cursor": cursor}
     finally:
         client.close()
 
