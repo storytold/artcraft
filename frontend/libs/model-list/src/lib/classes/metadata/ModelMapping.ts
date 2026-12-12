@@ -49,6 +49,7 @@ export const getModelDisplayName = (
     // Flux — Black Forest Labs
     flux_1_dev: "Flux 1 Dev",
     flux_1_schnell: "Flux 1 Schnell",
+    flux_3p1_image: "FLUX 3.1 Image",
     flux_pro_1p1: "Flux Pro 1.1",
     flux_pro_1p1_ultra: "Flux Pro 1.1 Ultra",
     flux_pro_kontext_max: "Flux Pro Kontext Max",

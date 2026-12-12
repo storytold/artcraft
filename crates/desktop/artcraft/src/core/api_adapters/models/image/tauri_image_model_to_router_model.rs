@@ -8,6 +8,7 @@ pub fn tauri_image_model_to_router_model(model: TauriImageModel) -> Option<Route
   match model {
     TauriImageModel::Flux1Dev => Some(RouterImageModel::Flux1Dev), // Text-to-Image
     TauriImageModel::Flux1Schnell => Some(RouterImageModel::Flux1Schnell), // Text-to-Image
+    TauriImageModel::Flux3p1Image => Some(RouterImageModel::Flux3p1Image), // Text-to-Image
     TauriImageModel::FluxPro1 => Some(RouterImageModel::FluxPro11), // TODO: Might be a slight mismatch
     TauriImageModel::FluxPro11 => Some(RouterImageModel::FluxPro11), // Text-to-Image
     TauriImageModel::FluxPro11Ultra => Some(RouterImageModel::FluxPro11Ultra), // Text-to-Image

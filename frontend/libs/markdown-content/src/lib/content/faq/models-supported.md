@@ -15,6 +15,7 @@ slug: models-supported
 - Flux Pro 1.1
 - Flux 1 Dev
 - Flux 1 Schnell
+- FLUX 3.1 Image
 - Nano Banana
 - Nano Banana Pro
 - GPT Image 1 (GPT-4o)

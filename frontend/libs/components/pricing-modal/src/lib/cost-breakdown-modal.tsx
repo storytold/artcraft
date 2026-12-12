@@ -286,6 +286,7 @@ export function CostBreakdownModal({ activeTabId }: CostBreakdownModalProps) {
   const MODELS_WITH_COST_DATA = new Set([
     "flux_1_dev",
     "flux_1_schnell",
+    "flux_3p1_image",
     "flux_pro_11", // Legacy id
     "flux_pro_1p1",
     "flux_pro_11_ultra", // Legacy id

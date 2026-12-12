@@ -18,6 +18,8 @@ pub enum TauriImageModel {
   Flux1Dev,
   #[serde(rename = "flux_1_schnell")]
   Flux1Schnell,
+  #[serde(rename = "flux_3p1_image")]
+  Flux3p1Image,
   #[serde(rename = "flux_pro_11", alias = "flux_pro_1p1")]
   FluxPro11,
   #[serde(rename = "flux_pro_11_ultra", alias = "flux_pro_1p1_ultra")]
