@@ -20,8 +20,10 @@ static SHARED_CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
 
 /// One pooled client for all API requests: connection reuse plus hard
 /// total/connect timeouts so a stalled request cannot hang the stdio loop.
+/// A failed build is fatal — a fallback `Client::new()` would silently drop
+/// the timeout guarantees this pool exists to provide.
 pub fn shared_client() -> &'static reqwest::Client {
-  SHARED_CLIENT.get_or_init(|| reqwest::Client::builder().timeout(REQUEST_TIMEOUT).connect_timeout(CONNECT_TIMEOUT).build().unwrap_or_else(|_| reqwest::Client::new()))
+  SHARED_CLIENT.get_or_init(|| reqwest::Client::builder().timeout(REQUEST_TIMEOUT).connect_timeout(CONNECT_TIMEOUT).build().expect("failed to build the shared reqwest client"))
 }
 
 fn with_auth(request: reqwest::RequestBuilder, maybe_creds: Option<&StorytellerCredentialSet>) -> reqwest::RequestBuilder {

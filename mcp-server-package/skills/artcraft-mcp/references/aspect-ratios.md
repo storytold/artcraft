@@ -61,5 +61,9 @@ payload), not a JSON-RPC `-32602` invalid-params error; check
 
 Caveat on `artcraft_estimate_cost`: `quality` only affects *image*
 estimates — the video/splat estimate API has no quality field, so a
-bad `quality` value passes unnoticed there. An estimate is not a
-substitute for validating the generation call itself.
+bad `quality` value passes unnoticed there. The same applies to other
+params outside the estimate API for a media type — a `splat` estimate
+reads only `model` and `has_reference_image`, so `aspect_ratio`,
+`resolution`, `duration_seconds`, and `batch_count` are ignored, not
+validated. An estimate is not a substitute for validating the
+generation call itself.

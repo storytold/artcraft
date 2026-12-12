@@ -192,9 +192,13 @@ class McpClient:
         try:
             line = done.get(timeout=timeout_s)
         except queue.Empty:
+            # The abandoned reader thread keeps stdout and could consume a
+            # later response out of order, so the session can no longer be
+            # trusted — terminate it rather than let callers retry on it.
+            self.close()
             raise McpError(
-                f"MCP response timed out after {timeout_s}s for {method!r}.\n"
-                f"server stderr:\n{self.stderr_text()}"
+                f"MCP response timed out after {timeout_s}s for {method!r}; "
+                f"the server was terminated.\nserver stderr:\n{self.stderr_text()}"
             )
         if isinstance(line, Exception):
             raise McpError(f"MCP transport failed: {line}\nserver stderr:\n{self.stderr_text()}")
@@ -229,7 +233,7 @@ class McpClient:
             raise McpError(f"initialized notification failed: {e}")
         self.server_info = res.get("result", {}).get("serverInfo", {})
 
-    def call_tool(self, name, arguments=None, confirm=False, idempotency_token=None):
+    def call_tool(self, name, arguments=None, confirm=False, idempotency_token=None, timeout_s=None):
         """Call an artcraft_* tool. Returns the result object; raises McpError
         on JSON-RPC errors and result.isError tool failures."""
         args = dict(arguments or {})
@@ -238,7 +242,10 @@ class McpClient:
         if idempotency_token:
             args["idempotency_token"] = idempotency_token
 
-        res = self.send_request("tools/call", {"name": name, "arguments": args})
+        res = self.send_request(
+            "tools/call", {"name": name, "arguments": args},
+            timeout_s=timeout_s if timeout_s is not None else RESPONSE_TIMEOUT_S,
+        )
         if "error" in res:
             raise McpError(f"{name} JSON-RPC error: {res['error']}")
         result = res.get("result", {})
@@ -262,9 +269,9 @@ class McpClient:
         text = self.call_text(tool, {"file_path": str(file_path)}, confirm=True)
         return extract_token("media", text)
 
-    def get_job_status_text(self, job_token):
+    def get_job_status_text(self, job_token, timeout_s=None):
         """Fetch one job's status text via artcraft_get_job_status."""
-        return self.call_text("artcraft_get_job_status", {"job_token": job_token})
+        return self.call_text("artcraft_get_job_status", {"job_token": job_token}, timeout_s=timeout_s)
 
     def download(self, media_token, download_dir=None, filename=None):
         """Download a media token via artcraft_download_media_file; return the saved path."""
@@ -298,10 +305,18 @@ class McpClient:
                 f"output dir {candidate!r} is outside the automation write root "
                 f"({root}); the server would reject it after paid jobs ran"
             )
-        if os.path.exists(resolved) and not os.path.isdir(resolved):
+        # A regular file anywhere in the path — the target itself or an
+        # ancestor — blocks directory creation on the server side too;
+        # catch it before paid work runs.
+        probe = resolved
+        while not os.path.exists(probe):
+            parent = os.path.dirname(probe)
+            if parent == probe:
+                break
+            probe = parent
+        if os.path.exists(probe) and not os.path.isdir(probe):
             raise McpError(
-                f"output dir {candidate!r} exists and is not a directory; "
-                "the server could not create the download directory after paid jobs ran"
+                f"output dir {candidate!r} cannot be created: {probe!r} is a file"
             )
         return resolved
 
@@ -325,7 +340,9 @@ class McpClient:
         while pending and time.time() < deadline:
             for token in sorted(pending):
                 try:
-                    text = self.get_job_status_text(token)
+                    # Each status request must also finish before the polling
+                    # deadline — a wedged read cannot outlive the timeout.
+                    text = self.get_job_status_text(token, timeout_s=max(1.0, deadline - time.time()))
                 except McpError as e:
                     poll_errors[token] = poll_errors.get(token, 0) + 1
                     if poll_errors[token] >= MAX_POLL_ERRORS:

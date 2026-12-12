@@ -39,9 +39,13 @@ pub fn require_confirm(arguments: &Value, action_description: &str) -> Result<()
 /// Optional client-supplied idempotency token; falls back to a fresh UUID so
 /// retries with the same key cannot duplicate paid work.
 pub fn idempotency_token(arguments: &Value) -> Result<String> {
-  match arguments.get("idempotency_token").and_then(|v| v.as_str()) {
-    Some(t) => {
-      let t = t.trim();
+  match arguments.get("idempotency_token") {
+    // A non-string token is a caller error, not an absent token: silently
+    // substituting a fresh UUID would defeat the dedupe the caller asked for.
+    Some(v) if !v.is_string() && !v.is_null() => bail!("idempotency_token must be a string"),
+    None | Some(Value::Null) => Ok(uuid::Uuid::new_v4().to_string()),
+    Some(v) => {
+      let t = v.as_str().unwrap_or_default().trim();
       if t.is_empty() || t.len() > MAX_IDEMPOTENCY_TOKEN_LEN {
         bail!("idempotency_token must be 1-{} characters", MAX_IDEMPOTENCY_TOKEN_LEN);
       }
@@ -50,7 +54,6 @@ pub fn idempotency_token(arguments: &Value) -> Result<String> {
       }
       Ok(t.to_string())
     },
-    None => Ok(uuid::Uuid::new_v4().to_string()),
   }
 }
 
@@ -207,6 +210,18 @@ fn normalize_path(path: &Path) -> Result<PathBuf> {
   Ok(out)
 }
 
+/// The form used when comparing a caller-supplied path against the
+/// canonicalized automation roots without touching the filesystem: lexically
+/// normalized, with the Windows `\\?\` verbatim prefix dropped so a canonical
+/// root and a plain `C:\...` path compare under the same prefix.
+fn comparable_path(path: &Path) -> PathBuf {
+  let normalized = normalize_path(path).unwrap_or_else(|_| path.to_path_buf());
+  match normalized.as_os_str().to_str().and_then(|s| s.strip_prefix(r"\\?\")) {
+    Some(rest) => PathBuf::from(rest),
+    None => normalized,
+  }
+}
+
 /// Canonicalize the longest existing prefix of `path` and append the rest, so
 /// a not-yet-created path still resolves symlinks in every existing ancestor.
 /// The path must already be normalized.
@@ -308,6 +323,17 @@ fn validate_upload_path_in_roots(roots: &AutomationRoots, path_str: &str, allowe
   }
 
   let candidate = PathBuf::from(path_str);
+  // Reject obviously-outside absolute paths before any filesystem access.
+  // The lexical compare only works once both sides share a form: canonical
+  // roots carry a `\\?\` verbatim prefix on Windows while callers pass plain
+  // `C:\...` paths, so `comparable_path` normalizes and strips it. The
+  // canonicalized check below stays authoritative.
+  if candidate.is_absolute() {
+    let cand = comparable_path(&candidate);
+    if !(cand.starts_with(comparable_path(&roots.read)) || cand.starts_with(comparable_path(&roots.write))) {
+      bail!("file_path is outside the automation roots (not under --automation-read-root or --automation-write-root)");
+    }
+  }
   let canonical = candidate.canonicalize().map_err(|_| anyhow!("file_path does not exist or cannot be resolved: {}", path_str))?;
 
   let meta = std::fs::metadata(&canonical)?;
@@ -562,6 +588,13 @@ mod tests {
       assert!(idempotency_token(&json!({"idempotency_token": ""})).is_err());
       assert!(idempotency_token(&json!({"idempotency_token": "x".repeat(200)})).is_err());
       assert!(idempotency_token(&json!({"idempotency_token": "a b\nc"})).is_err());
+      // A non-string token must not silently regenerate a fresh UUID — that
+      // would drop the caller's dedupe intent. Explicit null is an absent
+      // token and still generates one.
+      assert!(idempotency_token(&json!({"idempotency_token": 42})).is_err());
+      assert!(idempotency_token(&json!({"idempotency_token": true})).is_err());
+      assert!(idempotency_token(&json!({"idempotency_token": ["a"]})).is_err());
+      assert!(idempotency_token(&json!({"idempotency_token": null})).is_ok());
     }
   }
 

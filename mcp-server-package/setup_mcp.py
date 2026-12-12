@@ -98,8 +98,19 @@ def register_mcp(config_path, client_name, exe_path):
             import shutil
             shutil.copy2(config_path, config_path + ".bak")
 
-        with open(config_path, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2)
+        # Write to a sibling temp file and replace atomically — a failed
+        # dump must not truncate the live configuration.
+        tmp_path = config_path + ".tmp"
+        try:
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=2)
+            os.replace(tmp_path, config_path)
+        except Exception:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+            raise
         print(f"[+] Successfully registered ArtCraft MCP in {client_name} ({config_path})")
         return True
     except Exception as e:

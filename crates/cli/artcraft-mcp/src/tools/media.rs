@@ -94,7 +94,7 @@ pub fn tools() -> Vec<Tool> {
           "type": "object",
           "properties": {
               "cursor": { "type": "string", "description": "Pagination cursor from a previous response" },
-              "limit": { "type": "integer", "description": "Max entries to display (1-100, client-side truncation)" }
+              "limit": { "type": "integer", "description": "Max entries to display (1-500, client-side truncation)" }
           }
       })),
     },
@@ -223,7 +223,7 @@ pub async fn get_media_file(arguments: Value, client: &ArtCraftClient) -> Result
 }
 
 pub async fn list_media_files(arguments: Value, client: &ArtCraftClient) -> Result<Vec<ToolContent>> {
-  let limit = bounded_u64(&arguments, "limit", 1, 100)?.unwrap_or(25) as usize;
+  let limit = bounded_u64(&arguments, "limit", 1, 500)?.unwrap_or(25) as usize;
   let cursor = bounded_str(&arguments, "cursor", 512)?;
 
   let api_hostname = client.api_host.to_api_hostname_and_scheme();

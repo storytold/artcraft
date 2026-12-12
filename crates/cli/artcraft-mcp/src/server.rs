@@ -66,6 +66,11 @@ impl McpServer {
     if !message.is_object() {
       return Some(JsonRpcResponse::error(None, -32600, "Invalid Request: expected an object".to_string()));
     }
+    // Presence of the "id" member decides request-vs-notification: an
+    // explicit "id": null is a request (and gets a response with a null id),
+    // while an absent member is a notification. serde collapses both to
+    // `id: None`, so presence must be checked on the raw object first.
+    let has_id_key = message.get("id").is_some();
     let request: JsonRpcRequest = match serde_json::from_value(message) {
       Ok(req) => req,
       Err(e) => {
@@ -84,7 +89,7 @@ impl McpServer {
     debug!("Received method: {}", request.method);
 
     // Notifications (requests without an id) get no response, per JSON-RPC 2.0.
-    let is_notification = request.id.is_none();
+    let is_notification = !has_id_key;
 
     let response = match request.method.as_str() {
       "initialize" => Some(self.handle_initialize(request)),
@@ -157,6 +162,12 @@ impl McpServer {
     };
 
     info!("Tool call: {}", tool_request.name);
+
+    // An unknown tool name is an invalid-params error at the protocol level;
+    // isError tool results are reserved for tools that exist but fail.
+    if !tools::get_all_tools().iter().any(|t| t.name == tool_request.name) {
+      return JsonRpcResponse::error(request.id, -32602, format!("Unknown tool: {}", tool_request.name));
+    }
 
     let result = tools::execute_tool(&tool_request.name, tool_request.arguments, &self.client).await;
 

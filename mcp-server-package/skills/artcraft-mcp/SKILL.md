@@ -128,17 +128,23 @@ required; optional `generation_mode`, `input_image_count`, `aspect_ratio`,
   `artcraft_inpaint_image`, `artcraft_edit_video`,
   `artcraft_edit_image_angle` (`image_media_token`, `horizontal_angle`,
   `vertical_angle`, `zoom`).
-- **Characters**: `create/list/get/delete_character`.
+- **Characters**: `artcraft_create_character`, `artcraft_list_characters`,
+  `artcraft_get_character`, `artcraft_delete_character`.
 - **Prompts**: `artcraft_create_prompt` (`text`), `artcraft_get_prompt`.
 - **TTS**: `artcraft_tts_generate` (`text`, `tts_model_token`),
   `artcraft_tts_search_models`.
-- **Voice**: `artcraft_voice_convert`, `list_voice_conversion_models`,
-  `create_voice`, `list_voices`, `create_voice_dataset`,
-  `upload_voice_sample` (`file_path` + `confirm`).
-- **Weights**: `list/search/get/delete_weights` (delete needs confirm).
-- **Social**: `create/list_bookmarks`, `rate_media`, `create/list_comments`
-  (`create_comment` needs `confirm`), `list/set_tags`.
-- **Referrals**: `create/list_referral_codes`.
+- **Voice**: `artcraft_voice_convert`, `artcraft_list_voice_conversion_models`,
+  `artcraft_create_voice`, `artcraft_list_voices`,
+  `artcraft_create_voice_dataset`,
+  `artcraft_upload_voice_sample` (`file_path` + `confirm`).
+- **Weights**: `artcraft_list_weights`, `artcraft_search_weights`,
+  `artcraft_get_weight`, `artcraft_delete_weight` (delete needs confirm).
+- **Social**: `artcraft_create_bookmark`, `artcraft_list_bookmarks`,
+  `artcraft_rate_media`, `artcraft_create_comment`, `artcraft_list_comments`
+  (`create_comment` needs `confirm`), `artcraft_list_tags`,
+  `artcraft_set_tags`.
+- **Referrals**: `artcraft_create_referral_code`,
+  `artcraft_list_referral_codes`.
 - **Studio**: `artcraft_studio_gen2` (`image_media_token` + `video_media_token`, paid).
 
 ## Standard workflow

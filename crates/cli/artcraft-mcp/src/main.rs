@@ -90,7 +90,9 @@ fn parse_automation_roots(args: &[String]) -> Result<(PathBuf, PathBuf)> {
 
 #[tokio::main]
 async fn main() {
-  env_logger::init();
+  // Default to warn so credential-permission warnings (README) reach the
+  // user when RUST_LOG is unset; explicit RUST_LOG still wins.
+  env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn")).init();
 
   let argv: Vec<String> = std::env::args().skip(1).collect();
   let (read_root, write_root) = match parse_automation_roots(&argv) {

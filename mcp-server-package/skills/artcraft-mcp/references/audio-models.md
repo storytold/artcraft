@@ -35,8 +35,7 @@ it searches the weights catalog for `text_to_speech` entries.
 - `artcraft_voice_convert` — convert audio via a trained voice model
   (`audio_media_token`, `model_token`, paid/confirm).
 - `artcraft_list_voice_conversion_models` — list available models.
-- `artcraft_create_voice` (`name`, `description`, `confirm`) /
-  `artcraft_list_voices` / `artcraft_get_voice` (if present) — manage
+- `artcraft_create_voice` (`name`) / `artcraft_list_voices` — manage
   custom voices.
 - `artcraft_create_voice_dataset` (`name`, `confirm`) /
   `artcraft_upload_voice_sample` (`file_path`, `dataset_token`, `confirm`)
