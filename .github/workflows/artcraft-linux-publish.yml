@@ -144,6 +144,7 @@ jobs:
           path: dist/release/*.pkg.tar.zst
           if-no-files-found: error
   flatpak:
+    environment: release
     if: always() && !cancelled()
     needs: build
     runs-on: ${{ matrix.runner }}
@@ -173,7 +174,7 @@ jobs:
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - uses: storytold/craft-common-actions/actions/import-signing-key@main
         with:
-          key: ${{ secrets.LINUX_SIGNING_KEY }}
+          key: ${{ secrets.RELEASE_LINUX_SIGNING_KEY }}
       - name: Build Flatpak and publish OCI
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -188,6 +189,7 @@ jobs:
             dist/release/*.oci-manifest.json
           if-no-files-found: error
   release:
+    environment: release
     needs: [packaging-check, build, arch, flatpak]
     runs-on: ubuntu-latest
     permissions:
@@ -203,7 +205,7 @@ jobs:
         run: echo "value=$(jq -r .version crates/desktop/artcraft/tauri.conf.json)" >> "$GITHUB_OUTPUT"
       - name: Require signing key
         env:
-          SIGNING_KEY: ${{ secrets.LINUX_SIGNING_KEY }}
+          SIGNING_KEY: ${{ secrets.RELEASE_LINUX_SIGNING_KEY }}
         run: test -n "$SIGNING_KEY"
       - uses: storytold/craft-common-actions/actions/draft-release@main
         with:
@@ -213,4 +215,4 @@ jobs:
           retain: "true"
           allow-published: "true"
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          signing-key: ${{ secrets.LINUX_SIGNING_KEY }}
+          signing-key: ${{ secrets.RELEASE_LINUX_SIGNING_KEY }}
