@@ -48,11 +48,11 @@ jobs:
           packages: libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev libclang-dev libasound2-dev libxdo-dev libdbus-1-dev build-essential clang file jq perl cmake nasm rpm zsync gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
       - uses: storytold/craft-common-actions/actions/install-riscv64-cross@main
         if: matrix.arch == 'riscv64'
-      - name: Remove conflicting host Pango development files
+      - name: Remove conflicting host development packages
         if: matrix.arch == 'riscv64'
-        # Ubuntu's Pango GIR differs by architecture despite being in a shared path.
+        # Ubuntu's Pango GIR and TIFF man pages differ between architectures at shared paths.
         # Only the target GTK development packages are needed for this cross build.
-        run: sudo apt-get remove -y libpango1.0-dev:amd64
+        run: sudo apt-get remove -y libpango1.0-dev:amd64 libtiff-dev:amd64
       - name: Install RISC-V WebKitGTK dependencies
         if: matrix.arch == 'riscv64'
         uses: storytold/craft-common-actions/actions/install-apt-packages@main
