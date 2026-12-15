@@ -1595,13 +1595,15 @@ export const GalleryModal = React.memo(
     }, [selectedItemIds, onSelectItem]);
 
     const handleUseSelected = useCallback(() => {
-      // Selected items can live in the root library (groupedItems) or inside
-      // the active folder (folderGroupedItems). Search both, deduping by id,
-      // so picks made while browsing a folder still resolve to real items.
+      // Selected items can live in the root library (groupedItems), inside
+      // the active folder (folderGroupedItems) or in the tag view
+      // (tagGroupedItems). Search all three, deduping by id, so picks made
+      // while browsing a folder or a tag still resolve to real items.
       const itemsById = new Map<string, GalleryItem>();
       for (const item of [
         ...Object.values(groupedItems).flat(),
         ...Object.values(folderGroupedItems).flat(),
+        ...Object.values(tagGroupedItems).flat(),
       ]) {
         itemsById.set(item.id, item);
       }
@@ -1609,7 +1611,7 @@ export const GalleryModal = React.memo(
         .map((id: string) => itemsById.get(id))
         .filter((item): item is GalleryItem => item !== undefined);
       onUseSelected?.(selectedItems);
-    }, [groupedItems, folderGroupedItems, selectedItemIds, onUseSelected]);
+    }, [groupedItems, folderGroupedItems, tagGroupedItems, selectedItemIds, onUseSelected]);
 
     const handleItemDeleted = useCallback((id: string) => {
       // Drop from local state (functional setter — must stay pure).
