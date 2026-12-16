@@ -87,7 +87,7 @@ More previews are coming for image inpainting and image ingredients.
 | ----------- | -------------------------------------------------------------------------------------------------------------------- |
 | Nano Banana | Nano Banana; Nano Banana 2; Nano Banana Pro                                                                          |
 | GPT Image   | GPT Image 1.5; GPT Image 2; GPT Image 2.5 Flare; GPT Image 2.5 Sunburst; GPT Image 2.6 Flare; GPT Image 2.6 Sunburst |
-| FLUX        | FLUX.1 [dev]; FLUX.1 [schnell]; FLUX 1.1 [pro]; FLUX 1.1 [pro] ultra                                                 |
+| FLUX        | FLUX.1 [dev]; FLUX.1 [schnell]; FLUX 1.1 [pro]; FLUX 1.1 [pro] ultra; FLUX 3.1 Image                                 |
 | Seedream    | Seedream 4; Seedream 4.5; Seedream 5 Lite; Seedream 5.0 Pro; Seedream 5.0 Pro Ultra; Seedream 5.5                    |
 
 #### Video

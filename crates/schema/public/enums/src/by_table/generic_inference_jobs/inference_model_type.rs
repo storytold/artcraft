@@ -85,6 +85,7 @@ impl InferenceModelType {
       // Image models
       CommonModelType::Flux1Dev => Self::Flux1Dev,
       CommonModelType::Flux1Schnell => Self::Flux1Schnell,
+      CommonModelType::Flux3p1Image => Self::Flux3p1Image,
       CommonModelType::FluxDevJuggernaut => Self::FluxDevJuggernaut,
       CommonModelType::FluxPro1 => Self::FluxPro1,
       CommonModelType::FluxPro11 => Self::FluxPro11,
@@ -244,6 +245,7 @@ mod tests {
       // Image models (mirror of CommonModelType)
       assert_serialization(InferenceModelType::Flux1Dev, "flux_1_dev");
       assert_serialization(InferenceModelType::Flux1Schnell, "flux_1_schnell");
+      assert_serialization(InferenceModelType::Flux3p1Image, "flux_3p1_image");
       assert_serialization(InferenceModelType::FluxDevJuggernaut, "flux_dev_juggernaut");
       assert_serialization(InferenceModelType::FluxPro1, "flux_pro_1");
       assert_serialization(InferenceModelType::FluxPro11, "flux_pro_1p1");
@@ -388,6 +390,7 @@ mod tests {
       // Image models (mirror of CommonModelType)
       assert_eq!(InferenceModelType::Flux1Dev.to_str(), "flux_1_dev");
       assert_eq!(InferenceModelType::Flux1Schnell.to_str(), "flux_1_schnell");
+      assert_eq!(InferenceModelType::Flux3p1Image.to_str(), "flux_3p1_image");
       assert_eq!(InferenceModelType::FluxDevJuggernaut.to_str(), "flux_dev_juggernaut");
       assert_eq!(InferenceModelType::FluxPro1.to_str(), "flux_pro_1");
       assert_eq!(InferenceModelType::FluxPro11.to_str(), "flux_pro_1p1");
@@ -534,6 +537,7 @@ mod tests {
       // Image models (mirror of CommonModelType)
       assert_eq!(InferenceModelType::from_str("flux_1_dev").unwrap(), InferenceModelType::Flux1Dev);
       assert_eq!(InferenceModelType::from_str("flux_1_schnell").unwrap(), InferenceModelType::Flux1Schnell);
+      assert_eq!(InferenceModelType::from_str("flux_3p1_image").unwrap(), InferenceModelType::Flux3p1Image);
       assert_eq!(InferenceModelType::from_str("flux_dev_juggernaut").unwrap(), InferenceModelType::FluxDevJuggernaut);
       assert_eq!(InferenceModelType::from_str("flux_pro_1").unwrap(), InferenceModelType::FluxPro1);
       assert_eq!(InferenceModelType::from_str("flux_pro_1p1").unwrap(), InferenceModelType::FluxPro11);

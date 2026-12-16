@@ -293,6 +293,7 @@ fn task_model_type_to_generation_model(model: TaskModelType) -> Option<Generatio
     TaskModelType::Unknown(model) => Some(GenerationModel::Unknown(model)),
     TaskModelType::Flux1Dev => Some(GenerationModel::Flux1Dev),
     TaskModelType::Flux1Schnell => Some(GenerationModel::Flux1Schnell),
+    TaskModelType::Flux3p1Image => Some(GenerationModel::Flux3p1Image),
     TaskModelType::FluxPro1 => Some(GenerationModel::FluxPro1),
     TaskModelType::FluxPro11 => Some(GenerationModel::FluxPro11),
     TaskModelType::FluxPro11Ultra => Some(GenerationModel::FluxPro11Ultra),

@@ -6,6 +6,7 @@ pub fn tauri_image_model_to_generation_model(model: TauriImageModel) -> Generati
   match model {
     TauriImageModel::Flux1Dev => GenerationModel::Flux1Dev,
     TauriImageModel::Flux1Schnell => GenerationModel::Flux1Schnell,
+    TauriImageModel::Flux3p1Image => GenerationModel::Flux3p1Image,
     TauriImageModel::FluxPro11 => GenerationModel::FluxPro11,
     TauriImageModel::FluxPro11Ultra => GenerationModel::FluxPro11Ultra,
     TauriImageModel::GrokImage => GenerationModel::GrokImage,

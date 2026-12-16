@@ -185,6 +185,7 @@ impl From<ListImageModelsModelCreator> for String {
 pub enum ListImageModelsImageModel {
   Flux1Dev,
   Flux1Schnell,
+  Flux3p1Image,
   FluxPro11,
   FluxPro11Ultra,
   GptImage1,
@@ -218,6 +219,7 @@ impl From<ApiClientImageModel> for ListImageModelsImageModel {
     match value {
       ApiClientImageModel::Flux1Dev => Self::Flux1Dev,
       ApiClientImageModel::Flux1Schnell => Self::Flux1Schnell,
+      ApiClientImageModel::Flux3p1Image => Self::Flux3p1Image,
       ApiClientImageModel::FluxPro11 => Self::FluxPro11,
       ApiClientImageModel::FluxPro11Ultra => Self::FluxPro11Ultra,
       ApiClientImageModel::GptImage1 => Self::GptImage1,
@@ -253,6 +255,7 @@ impl From<ListImageModelsImageModel> for String {
     match value {
       ListImageModelsImageModel::Flux1Dev => "flux_1_dev".to_string(),
       ListImageModelsImageModel::Flux1Schnell => "flux_1_schnell".to_string(),
+      ListImageModelsImageModel::Flux3p1Image => "flux_3p1_image".to_string(),
       ListImageModelsImageModel::FluxPro11 => "flux_pro_1p1".to_string(),
       ListImageModelsImageModel::FluxPro11Ultra => "flux_pro_1p1_ultra".to_string(),
       ListImageModelsImageModel::GptImage1 => "gpt_image_1".to_string(),

@@ -1,6 +1,3 @@
-use std::sync::Arc;
-
-use artcraft_api_defs::omni_gen::cost_and_generate_requests::omni_gen_image_cost_and_generate_request::OmniGenImageCostAndGenerateRequest;
 use enums::common::generation::common_image_model::CommonImageModel;
 use serde_json::{json, Value};
 
@@ -10,32 +7,19 @@ use crate::api::router_image_model::RouterImageModel;
 use crate::api::router_provider::RouterProvider;
 use crate::api::router_quality::RouterQuality;
 use crate::api::router_resolution::RouterResolution;
-use crate::client::router_client::RouterClient;
 use crate::errors::artcraft_router_error::ArtcraftRouterError;
 use crate::errors::client_error::ClientError;
 use crate::generate::generate_image::generate_image_request_builder::GenerateImageRequestBuilder;
-use crate::generate::generate_image::generate_image_response::{FalImageResponsePayload, GenerateImageResponse};
-use crate::generate::generate_image::image_generation_cost_estimate::ImageGenerationCostEstimate;
 use crate::generate::generate_image::image_generation_draft_or_request::ImageGenerationDraftOrRequest;
 use crate::generate::generate_image::image_generation_request::ImageGenerationRequest;
 use crate::generate::generate_image::providers::artcraft::build_common::{build_artcraft_omni_image_request, max_batch_count, plan_batch_count_with_max};
-use crate::generate::generate_image::providers::artcraft::request_common::send_artcraft_omni_image_request;
+use super::request_common::{FalImageRequest, Request};
 
 // Retail multipliers in basis points. Round up per output image.
 const GPT_IMAGE_RETAIL_BASIS_POINTS: u64 = 10_500;
 const SEEDREAM_RETAIL_BASIS_POINTS: u64 = 11_500;
 
-#[derive(Clone, Debug)]
-pub struct GptImage2p6OrSeedream5p5Request {
-  cost_cents: u64,
-  request: Request,
-}
-
-#[derive(Clone, Debug)]
-enum Request {
-  Artcraft(OmniGenImageCostAndGenerateRequest),
-  Fal { endpoint: &'static str, payload: Value },
-}
+pub type GptImage2p6OrSeedream5p5Request = FalImageRequest;
 
 pub fn build_gpt_image_2p6_or_seedream_5p5(builder: GenerateImageRequestBuilder) -> Result<ImageGenerationDraftOrRequest, ArtcraftRouterError> {
   let (model, generation_endpoint, edit_endpoint, reference_limit) = match builder.model {
@@ -87,29 +71,6 @@ pub fn build_gpt_image_2p6_or_seedream_5p5(builder: GenerateImageRequestBuilder)
   };
 
   Ok(ImageGenerationDraftOrRequest::Request(ImageGenerationRequest::GptImage2p6OrSeedream5p5(GptImage2p6OrSeedream5p5Request { cost_cents, request })))
-}
-
-impl GptImage2p6OrSeedream5p5Request {
-  pub fn provider(&self) -> RouterProvider {
-    match self.request {
-      Request::Artcraft(_) => RouterProvider::Artcraft,
-      Request::Fal { .. } => RouterProvider::Fal,
-    }
-  }
-
-  pub fn estimate_cost(&self) -> ImageGenerationCostEstimate {
-    ImageGenerationCostEstimate { cost_in_credits: Some(self.cost_cents), cost_in_usd_cents: Some(self.cost_cents), is_free: false, is_unlimited: false, is_rate_limited: false, has_watermark: false, failures_are_refunded: None }
-  }
-
-  pub async fn send(&self, client: &RouterClient) -> Result<GenerateImageResponse, ArtcraftRouterError> {
-    match &self.request {
-      Request::Artcraft(request) => send_artcraft_omni_image_request(request, client.get_artcraft_client_ref()?).await,
-      Request::Fal { endpoint, payload } => {
-        let submitted = client.get_fal_client_ref()?.submit(endpoint, payload).await?;
-        Ok(GenerateImageResponse::Fal(FalImageResponsePayload { request_id: submitted.request_id, gateway_request_id: submitted.gateway_request_id, maybe_status_url: submitted.status_url, maybe_response_url: submitted.response_url, maybe_outbound_request: Some(Arc::new(payload.clone())) }))
-      },
-    }
-  }
 }
 
 fn validate_image_size(builder: &GenerateImageRequestBuilder, seedream: bool) -> Result<(), ArtcraftRouterError> {

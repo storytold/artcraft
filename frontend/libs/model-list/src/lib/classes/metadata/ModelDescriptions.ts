@@ -11,6 +11,7 @@ const MODEL_DESCRIPTIONS: Record<string, string> = {
   gpt_image_2: "4K images with crisp text rendering",
   gpt_image_2p5_flare: "Fast, precise edits that keep subjects intact",
   gpt_image_2p5_sunburst: "Premium detail and fidelity, slower",
+  flux_3p1_image: "Image generation and editing up to 4K",
   gpt_image_2p6_flare: "Fast image generation and precise edits",
   gpt_image_2p6_sunburst: "Detailed images and edits",
   midjourney_7: "Signature artistic, stylized imagery",

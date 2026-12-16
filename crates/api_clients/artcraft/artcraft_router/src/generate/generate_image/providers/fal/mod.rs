@@ -1,6 +1,7 @@
 pub mod flux_1_dev;
 pub mod flux_1_schnell;
 pub mod flux_2_lora_angles;
+pub mod flux_3p1_image;
 pub mod flux_pro_1p1;
 pub mod flux_pro_1p1_ultra;
 pub mod gpt_image_1;
@@ -17,3 +18,4 @@ pub mod seedream_4;
 pub mod seedream_4p5;
 pub mod seedream_5_lite;
 pub mod gpt_image_2p6_and_seedream_5p5;
+pub mod request_common;

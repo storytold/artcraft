@@ -58,6 +58,7 @@ impl CommonModelType {
       // Image models
       Self::Flux1Dev => CommonModelClass::Image,
       Self::Flux1Schnell => CommonModelClass::Image,
+      Self::Flux3p1Image => CommonModelClass::Image,
       Self::FluxDevJuggernaut => CommonModelClass::Image,
       Self::FluxPro1 => CommonModelClass::Image,
       Self::FluxPro11 => CommonModelClass::Image,
@@ -201,6 +202,7 @@ mod tests {
       // Image models
       assert_serialization(CommonModelType::Flux1Dev, "flux_1_dev");
       assert_serialization(CommonModelType::Flux1Schnell, "flux_1_schnell");
+      assert_serialization(CommonModelType::Flux3p1Image, "flux_3p1_image");
       assert_serialization(CommonModelType::FluxDevJuggernaut, "flux_dev_juggernaut");
       assert_serialization(CommonModelType::FluxPro1, "flux_pro_1");
       assert_serialization(CommonModelType::FluxPro11, "flux_pro_1p1");
@@ -326,6 +328,7 @@ mod tests {
       // Image models
       assert_eq!(CommonModelType::Flux1Dev.to_str(), "flux_1_dev");
       assert_eq!(CommonModelType::Flux1Schnell.to_str(), "flux_1_schnell");
+      assert_eq!(CommonModelType::Flux3p1Image.to_str(), "flux_3p1_image");
       assert_eq!(CommonModelType::FluxDevJuggernaut.to_str(), "flux_dev_juggernaut");
       assert_eq!(CommonModelType::FluxPro1.to_str(), "flux_pro_1");
       assert_eq!(CommonModelType::FluxPro11.to_str(), "flux_pro_1p1");
@@ -455,6 +458,7 @@ mod tests {
       // Image models
       assert_eq!(CommonModelType::from_str("flux_1_dev").unwrap(), CommonModelType::Flux1Dev);
       assert_eq!(CommonModelType::from_str("flux_1_schnell").unwrap(), CommonModelType::Flux1Schnell);
+      assert_eq!(CommonModelType::from_str("flux_3p1_image").unwrap(), CommonModelType::Flux3p1Image);
       assert_eq!(CommonModelType::from_str("flux_dev_juggernaut").unwrap(), CommonModelType::FluxDevJuggernaut);
       assert_eq!(CommonModelType::from_str("flux_pro_1").unwrap(), CommonModelType::FluxPro1);
       assert_eq!(CommonModelType::from_str("flux_pro_1p1").unwrap(), CommonModelType::FluxPro11);
@@ -579,10 +583,11 @@ mod tests {
     #[test]
     fn all_variants() {
       let mut variants = CommonModelType::all_variants();
-      assert_eq!(variants.len(), 117);
+      assert_eq!(variants.len(), 118);
       // Image models
       assert_eq!(variants.pop_first(), Some(CommonModelType::Flux1Dev));
       assert_eq!(variants.pop_first(), Some(CommonModelType::Flux1Schnell));
+      assert_eq!(variants.pop_first(), Some(CommonModelType::Flux3p1Image));
       assert_eq!(variants.pop_first(), Some(CommonModelType::FluxDevJuggernaut));
       assert_eq!(variants.pop_first(), Some(CommonModelType::FluxPro1));
       assert_eq!(variants.pop_first(), Some(CommonModelType::FluxPro11));

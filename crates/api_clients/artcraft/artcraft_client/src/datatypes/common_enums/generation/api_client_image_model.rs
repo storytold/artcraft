@@ -10,6 +10,7 @@ use serde_derive::{Deserialize, Serialize};
 pub enum ApiClientImageModel {
   Flux1Dev,
   Flux1Schnell,
+  Flux3p1Image,
   FluxPro11,
   FluxPro11Ultra,
   GptImage1,
@@ -44,6 +45,7 @@ impl From<String> for ApiClientImageModel {
     match value.as_str() {
       "flux_1_dev" => Self::Flux1Dev,
       "flux_1_schnell" => Self::Flux1Schnell,
+      "flux_3p1_image" => Self::Flux3p1Image,
       "flux_pro_1p1" => Self::FluxPro11,
       "flux_pro_1p1_ultra" => Self::FluxPro11Ultra,
       "gpt_image_1" => Self::GptImage1,
@@ -79,6 +81,7 @@ impl From<ApiClientImageModel> for String {
     match value {
       ApiClientImageModel::Flux1Dev => "flux_1_dev".to_string(),
       ApiClientImageModel::Flux1Schnell => "flux_1_schnell".to_string(),
+      ApiClientImageModel::Flux3p1Image => "flux_3p1_image".to_string(),
       ApiClientImageModel::FluxPro11 => "flux_pro_1p1".to_string(),
       ApiClientImageModel::FluxPro11Ultra => "flux_pro_1p1_ultra".to_string(),
       ApiClientImageModel::GptImage1 => "gpt_image_1".to_string(),
@@ -132,6 +135,7 @@ mod tests {
     let all = [
       (ApiClientImageModel::Flux1Dev, "flux_1_dev"),
       (ApiClientImageModel::Flux1Schnell, "flux_1_schnell"),
+      (ApiClientImageModel::Flux3p1Image, "flux_3p1_image"),
       (ApiClientImageModel::FluxPro11, "flux_pro_1p1"),
       (ApiClientImageModel::FluxPro11Ultra, "flux_pro_1p1_ultra"),
       (ApiClientImageModel::GptImage1, "gpt_image_1"),

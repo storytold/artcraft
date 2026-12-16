@@ -7,6 +7,7 @@ pub fn tauri_image_model_to_common_model_type(model: TauriImageModel) -> CommonM
   match model {
     TauriImageModel::Flux1Dev => CommonModelType::Flux1Dev,
     TauriImageModel::Flux1Schnell => CommonModelType::Flux1Schnell,
+    TauriImageModel::Flux3p1Image => CommonModelType::Flux3p1Image,
     TauriImageModel::FluxPro11 => CommonModelType::FluxPro11,
     TauriImageModel::FluxPro11Ultra => CommonModelType::FluxPro11Ultra,
     TauriImageModel::GrokImage => CommonModelType::GrokImage,

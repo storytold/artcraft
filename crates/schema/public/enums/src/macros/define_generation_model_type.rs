@@ -12,6 +12,7 @@ macro_rules! define_generation_model_type {
         // Image models
         Flux1Dev = "flux_1_dev",
         Flux1Schnell = "flux_1_schnell",
+        Flux3p1Image = "flux_3p1_image",
         FluxDevJuggernaut = "flux_dev_juggernaut",
         FluxPro1 = "flux_pro_1",
         FluxPro11 = "flux_pro_1p1",

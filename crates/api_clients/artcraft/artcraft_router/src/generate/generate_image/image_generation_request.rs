@@ -1,3 +1,4 @@
+use crate::generate::generate_image::providers::fal::flux_3p1_image::Flux3p1ImageRequest;
 use crate::generate::generate_image::providers::fal::gpt_image_2p6_and_seedream_5p5::GptImage2p6OrSeedream5p5Request;
 use crate::generate::generate_image::providers::midjourney::request::MidjourneyRequestState;
 use crate::generate::generate_image::providers::midjourney::cost::MidjourneyCostState;
@@ -97,6 +98,7 @@ use crate::generate::generate_image::providers::kinovi::seedream_5p0_pro::reques
 #[derive(Clone, Debug)]
 pub enum ImageGenerationRequest {
   GptImage2p6OrSeedream5p5(GptImage2p6OrSeedream5p5Request),
+  Flux3p1Image(Flux3p1ImageRequest),
   MidjourneyRequest(MidjourneyRequestState),
   // ── Artcraft provider (omni-gen image endpoint) ──
   ArtcraftFlux1Dev(ArtcraftFlux1DevRequestState),
@@ -153,6 +155,7 @@ impl ImageGenerationRequest {
   pub fn get_provider(&self) -> RouterProvider {
     match self {
       Self::GptImage2p6OrSeedream5p5(request) => request.provider(),
+      Self::Flux3p1Image(request) => request.provider(),
       Self::MidjourneyRequest(_) => RouterProvider::Midjourney,
       Self::ArtcraftFlux1Dev(_) => RouterProvider::Artcraft,
       Self::ArtcraftFlux1Schnell(_) => RouterProvider::Artcraft,
@@ -206,6 +209,7 @@ impl ImageGenerationRequest {
   pub fn estimate_cost(&self) -> Result<ImageGenerationCostEstimate, ArtcraftRouterError> {
     match self {
       Self::GptImage2p6OrSeedream5p5(request) => Ok(request.estimate_cost()),
+      Self::Flux3p1Image(request) => Ok(request.estimate_cost()),
       Self::MidjourneyRequest(request) => Ok(MidjourneyCostState::from_request(request).estimate_cost()),
       // ── Artcraft ──
       Self::ArtcraftFlux1Dev(request) => {
@@ -305,6 +309,7 @@ impl ImageGenerationRequest {
   pub async fn send_request(&self, client: &RouterClient) -> Result<GenerateImageResponse, ArtcraftRouterError> {
     match self {
       Self::GptImage2p6OrSeedream5p5(request) => request.send(client).await,
+      Self::Flux3p1Image(request) => request.send(client).await,
       Self::MidjourneyRequest(request) => request.send(client.get_midjourney_client_ref()?).await,
       // ── Artcraft (omni-gen image endpoint) ──
       Self::ArtcraftFlux1Dev(request) => {
