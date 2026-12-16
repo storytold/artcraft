@@ -219,7 +219,7 @@ export function LoginModal({
         >
           <div className="fixed inset-0 cursor-pointer bg-black/80" />
         </TransitionChild>
-        <div className="fixed inset-0 flex items-center justify-center p-4">
+        <div className="fixed inset-0 flex overflow-y-auto p-4">
           <TransitionChild
             enter="ease-out duration-300"
             enterFrom="opacity-0 scale-95"
@@ -230,7 +230,7 @@ export function LoginModal({
           >
             <div
               role="presentation"
-              className={`relative w-full ${loggedInUsername !== null ? "max-w-md" : "max-w-lg lg:max-w-5xl"}`}
+              className={`relative m-auto w-full ${loggedInUsername !== null ? "max-w-md" : "max-w-lg lg:max-w-5xl"}`}
               onClick={(e) => e.stopPropagation()}
             >
               <div
