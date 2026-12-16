@@ -341,6 +341,54 @@ mod tests {
     }
   }
 
+  mod meshy_v7p1_tests {
+    use super::*;
+    use crate::requests::api::mesh::meshy_v7p1::{
+      MeshyV7p1ImageToMeshRequest, MeshyV7p1Mode, MeshyV7p1Options, MeshyV7p1TextToMeshRequest,
+    };
+    use crate::requests::traits::fal_endpoint_trait::FalEndpoint;
+
+    #[tokio::test]
+    async fn mesh_text_and_image_queue_distinct_versioned_requests() {
+      assert_queue_request(
+        MeshyV7p1TextToMeshRequest {
+          prompt: "A ceramic vase".to_string(),
+          mode: Some(MeshyV7p1Mode::Preview),
+          options: MeshyV7p1Options::default(),
+        },
+        "POST /fal-ai/meshy/v7.1/text-to-3d HTTP/1.1",
+        json!({"prompt": "A ceramic vase", "mode": "preview"}),
+      ).await;
+      assert_queue_request(
+        MeshyV7p1ImageToMeshRequest {
+          image_url: "https://example.com/vase.png".to_string(),
+          should_texture: Some(false),
+          options: MeshyV7p1Options::default(),
+        },
+        "POST /fal-ai/meshy/v7.1/image-to-3d HTTP/1.1",
+        json!({"image_url": "https://example.com/vase.png", "should_texture": false}),
+      ).await;
+    }
+
+    async fn assert_queue_request<R: FalEndpoint>(request: R, request_line: &str, body: Value) {
+      let (base_url, captured) = spawn_capture_server(QUEUE_RESPONSE_BODY).await;
+      let response = FalRequest::<R::RawRequest, R::RawResponse>::new(
+        R::ENDPOINT,
+        request.to_raw_request().ok().expect("serialize request"),
+      )
+      .with_api_key(API_KEY)
+      .with_queue_base_url(base_url)
+      .queue_request()
+      .await
+      .expect("enqueue Meshy 7.1");
+
+      assert_eq!(response.request_id, "01a082d7-767c-7fb3-bae3-ce9cd1d0a360");
+      let captured = captured.await.unwrap();
+      assert_eq!(captured.request_line, request_line);
+      assert_eq!(serde_json::from_str::<Value>(&captured.body).unwrap(), body);
+    }
+  }
+
   mod base_url_tests {
     use super::*;
 
