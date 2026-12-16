@@ -4,6 +4,8 @@ runtime-version: '51'
 sdk: org.gnome.Sdk
 command: artcraft
 finish-args:
+  # Read fonts kept in Craft apps only from the shared store.
+  - --filesystem=xdg-data/craft-fonts:ro
   # The shared updater inspects and replaces this signed release bundle on the host.
   - --talk-name=org.freedesktop.Flatpak
   # Honor launcher-pinned versions without access to other host application data.
