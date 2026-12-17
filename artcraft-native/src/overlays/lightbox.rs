@@ -239,7 +239,7 @@ impl Lightbox {
     if let Some(p) = prompt {
       if let Some(ar) = &p.maybe_aspect_ratio {
         info_row(ui, "Aspect Ratio", |ui| {
-          ui.label(egui::RichText::new(crate::models::aspect_label(ar)).size(12.5));
+          i18n::label(ui, &crate::models::aspect_label(ar), |r| r.size(12.5));
         });
       }
       if let Some(res) = &p.maybe_resolution {

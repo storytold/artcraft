@@ -1,9 +1,9 @@
-//! Probes `CRAFT_FONTS_DIR` at compile time for an optional Hebrew UI font (`NotoSansHebrew-Regular.ttf`)
-//! without embedding third-party binary font assets into the repository.
+//! Probes `CRAFT_FONTS_DIR` at compile time for an optional Hebrew UI font (`NotoSansHebrew-Regular.ttf`
+//! or `NotoSansHebrew[wdth,wght].ttf`) without embedding third-party binary font assets into the repository.
 
 use std::path::{Path, PathBuf};
 
-const HEBREW_FONT_NAME: &str = "NotoSansHebrew-Regular.ttf";
+const HEBREW_FONT_NAMES: &[&str] = &["NotoSansHebrew-Regular.ttf", "NotoSansHebrew[wdth,wght].ttf"];
 
 fn absolutize(path: &Path) -> PathBuf {
   if path.is_absolute() {
@@ -25,12 +25,14 @@ fn main() {
   }
   let abs_dir = absolutize(Path::new(dir));
   println!("cargo::rerun-if-changed={}", abs_dir.display());
-  let sub_dir = abs_dir.join("fonts/noto-sans-hebrew");
-  if sub_dir.is_dir() {
-    println!("cargo::rerun-if-changed={}", sub_dir.display());
+  let search_dirs = [abs_dir.clone(), abs_dir.join("fonts/noto-sans-hebrew"), abs_dir.join("noto-sans-hebrew")];
+  for sub_dir in search_dirs.iter().skip(1) {
+    if sub_dir.is_dir() {
+      println!("cargo::rerun-if-changed={}", sub_dir.display());
+    }
   }
-  let candidates = [abs_dir.join(HEBREW_FONT_NAME), sub_dir.join(HEBREW_FONT_NAME)];
-  if let Some(found) = candidates.into_iter().find(|p| p.is_file()) {
+  let found = search_dirs.iter().flat_map(|base| HEBREW_FONT_NAMES.iter().map(move |name| base.join(name))).find(|p| p.is_file());
+  if let Some(found) = found {
     let abs = std::fs::canonicalize(&found).unwrap_or(found);
     println!("cargo::rerun-if-changed={}", abs.display());
     println!("cargo::rustc-env=HEBREW_CRAFT_FONT_PATH={}", abs.display());

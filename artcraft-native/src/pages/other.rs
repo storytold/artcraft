@@ -158,7 +158,7 @@ mod tests {
     i18n::set_current(lang);
     let mut rects = Vec::new();
     let mut out = ctx.run_ui(egui::RawInput { screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1200.0, 800.0))), ..Default::default() }, |ui| {
-      egui::CentralPanel::default().show_inside(ui, |ui| {
+      egui::CentralPanel::default().show(ui, |ui| {
         let rtl = i18n::is_rtl();
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_size(pos2(120.0, 56.0), vec2(960.0, 400.0))).layout(egui::Layout::top_down(i18n::align_for_text(rtl))));
         rects = home_cards(&mut child, 960.0, rtl).1;

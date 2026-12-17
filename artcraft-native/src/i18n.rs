@@ -135,7 +135,7 @@ pub fn normalize_language_tag(tag: &str) -> String {
 }
 
 fn is_rtl_script_tag(script: &str) -> bool {
-  matches!(script, "arab" | "hebr" | "nkoo" | "rohg" | "syrc" | "thaa" | "yezi")
+  matches!(script, "adlm" | "arab" | "hebr" | "mand" | "mend" | "nkoo" | "rohg" | "samr" | "syrc" | "thaa" | "yezi")
 }
 
 /// Whether `code` names a right-to-left language or ISO 15924 script (normalizing legacy `iw` to
@@ -157,7 +157,7 @@ pub fn is_rtl_code(code: &str) -> bool {
   if primary.len() == 4 && primary.bytes().all(|b| b.is_ascii_alphabetic()) {
     return is_rtl_script_tag(primary);
   }
-  matches!(primary, "ar" | "ckb" | "dv" | "fa" | "he" | "iw" | "ps" | "sd" | "syr" | "ug" | "ur" | "yi")
+  matches!(primary, "ar" | "arc" | "ckb" | "dv" | "fa" | "he" | "iw" | "ji" | "nqo" | "ps" | "sd" | "syr" | "ug" | "ur" | "yi")
 }
 
 /// Whether the active interface language uses right-to-left script direction.
@@ -1013,6 +1013,11 @@ mod tests {
       let signed_in = fmt_for(Lang::Hebrew, "Signed in as @{user}", &[("user", "alice")]);
       assert_eq!(signed_in, "@alice בתור מחובר");
       assert!(!signed_in.contains("{user}"));
+
+      // Hebrew prefix + hyphen + Latin product name keeps the hyphen between tokens.
+      assert_eq!(t_for(Lang::Hebrew, "Sign in to ArtCraft"), "ArtCraft-ל התחברות");
+      assert_eq!(fmt_logical_for(Lang::Hebrew, "{kind} generation complete!", &[("kind", tl_for(Lang::Hebrew, "Video"))]), "יצירת וידאו הושלמה!");
+      assert_eq!(fmt_logical_for(Lang::Hebrew, "Total {kind} duration cannot exceed {secs}s", &[("kind", tl_for(Lang::Hebrew, "audio")), ("secs", "60")]), "המשך הכולל של שמע לא יכול לעלות על 60 שניות");
     }
 
     #[test]

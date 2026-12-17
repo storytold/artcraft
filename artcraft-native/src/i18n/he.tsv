@@ -1,4 +1,6 @@
 # ArtCraft Native Hebrew localization (logical RTL order; visual_rtl reorders for egui 0.36).
+# Clean room: every entry was written from the plain meaning of the English text in ordinary
+# computing vocabulary without consulting or copying another product's localization.
 # Shell & Navigation
 Home	בית
 Image	תמונה
@@ -56,7 +58,7 @@ Sign in to start	יש להתחבר כדי להתחיל
 Sign in to create	יש להתחבר כדי ליצור
 Sign in to see everything you've generated.	יש להתחבר כדי לצפות בכל מה שנוצר.
 Your generations will appear here.	היצירות יופיעו כאן.
-This tool is coming to the native app. You can use it in the ArtCraft web app in the meantime.	כלי זה יגיע בקרוב לאפליקציית שולחן העבודה. בינתיים ניתן להשתמש בו באפליקציית האינטרנט של ArtCraft.
+This tool is coming to the native app. You can use it in the ArtCraft web app in the meantime.	כלי זה יגיע בקרוב ליישום שולחן העבודה. בינתיים ניתן להשתמש בו ביישום האינטרנט של ArtCraft.
 Open in web app	פתיחה ביישום האינטרנט
 
 # Prompt Box & Reference Deck
@@ -91,10 +93,6 @@ Images	תמונות
 Videos	סרטונים
 Frames	פריימים
 Starting frame required	נדרש פריים פתיחה
-Reference audio required	נדרש קובץ שמע לייחוס
-{noun} is required	נדרש {noun}
-Starting frame & audio required	נדרשים פריים פתיחה ושמע
-{n} files failed to upload	העלאת {n} קבצים נכשלה
 
 # Model Selector, Pickers & Parameters
 Model	מודל
@@ -121,7 +119,7 @@ Input Mode	מצב קלט
 Input mode	מצב קלט
 Keyframe	פריים מפתח
 First/Last frame	פריים ראשון/אחרון
-Omni Reference	ייחוס רב-ערוצי
+Omni Reference	ייחוס כולל
 Multi-media ref	ייחוס מולטימדיה
 @Characters	@דמויות
 Characters	דמויות
@@ -151,13 +149,13 @@ Low	נמוכה
 Normal	רגיל
 
 # Create Image / Video / Audio Pages
-Add a prompt, then generate	יש להוסיף הנחיה וללחוץ על יצירה
+Add a prompt, then generate	יש להוסיף הנחיה ולהתחיל ביצירה
 Describe what you want in the image...	תיאור של מה שיופיע בתמונה...
 Video or audio	וידאו או שמע
 Image generation enqueued!	יצירת התמונה נוספה לתור!
 Max {max} image reference	עד {max} קובץ ייחוס של תמונה
 Max {max} image references	עד {max} קובצי ייחוס של תמונות
-Choose an image, add a prompt, then generate	יש לבחור תמונה, להוסיף הנחיה וללחוץ על יצירה
+Choose an image, add a prompt, then generate	יש לבחור תמונה, להוסיף הנחיה ולהתחיל ביצירה
 Describe what you want to happen in the video...	תיאור של מה שיתרחש בסרטון...
 Use @Image1, @Video1, @Audio1... to reference uploads in prompt...	ניתן להשתמש ב-@Image1, @Video1, @Audio1... כדי לאזכר קבצים בהנחיה...
 This model can't generate from text alone - add a starting frame to animate your prompt.	מודל זה אינו יכול ליצור מטקסט בלבד — יש להוסיף פריים פתיחה להנפשת ההנחיה.
@@ -174,7 +172,7 @@ Style: e.g. dreamy synth-pop, female vocals	סגנון: למשל סינת׳-פו
 Couldn't start generation - the service is temporarily unavailable. Try again shortly.	לא ניתן להתחיל ביצירה — השירות אינו זמין זמנית. יש לנסות שוב בעוד זמן קצר.
 Audio generation enqueued!	יצירת השמע נוספה לתור!
 Instrumental	אינסטרומנטלי
-Keep lyrics	שמירה על מילים
+Keep lyrics	שמירה על מילות השיר
 Loop	לולאה
 {label}: ON	{label}: פעיל
 {label}: OFF	{label}: כבוי
@@ -183,9 +181,7 @@ Auto BPM	BPM אוטומטי
 Beat	קצב
 Beat & Key	קצב וסולם
 BPM	BPM
-Musical Key	סולם מוזיקלי
 Tuning	כוונון
-Sample Rate	קצב דגימה
 Speed	מהירות
 Pitch	גובה צליל
 Audio Track ({count}/{max})	רצועת שמע ({count}/{max})
@@ -215,7 +211,7 @@ Please wait for your references to finish uploading	יש להמתין לסיום
 A reference image is missing its link. Please add it again.	חסר קישור לתמונת הייחוס. יש להוסיף אותה מחדש.
 Add a starting image before generating	יש להוסיף תמונת פתיחה לפני היצירה
 {file} isn't a supported file	{file} אינו קובץ נתמך
-Total {kind} duration cannot exceed {secs}s	משך ה{kind} הכולל לא יכול לעלות על {secs} שניות
+Total {kind} duration cannot exceed {secs}s	המשך הכולל של {kind} לא יכול לעלות על {secs} שניות
 Please enter a prompt to generate video	יש להזין הנחיה ליצירת וידאו
 Please select a model to generate video	יש לבחור מודל ליצירת וידאו
 Please add a starting frame image to generate video	יש להוסיף תמונת פריים פתיחה ליצירת וידאו
@@ -287,7 +283,6 @@ General	כללי
 Language	שפה
 Choose the interface language.	בחירת שפת הממשק.
 System default	ברירת מחדל של המערכת
-Hebrew (unavailable)	עברית (לא זמינה בגרסה זו)
 Create account	יצירת חשבון
 Forgot password	שכחתי סיסמה
 audio	שמע
@@ -305,7 +300,7 @@ ArtCraft native {version}	ArtCraft בגרסת שולחן עבודה {version}
 Open data folder	פתיחת תיקיית הנתונים
 Connect account	חיבור חשבון
 Set up {name}	הגדרת {name}
-Add your {name} account to ArtCraft!	הוספת חשבון {name} אל ArtCraft
+Add your {name} account to ArtCraft!	הוספת חשבון {name} ל-ArtCraft!
 Paste your {name} API key to generate with your own {name} account. You can add all of your AI accounts to ArtCraft to use them all in one place and build the ultimate AI art tool.	יש להדביק את מפתח ה-API של {name} כדי ליצור באמצעות החשבון ב-{name}. ניתן לחבר את כל חשבונות ה-AI אל ArtCraft במקום אחד לבניית כלי יצירה מאוחד.
 You can add your {name} account to ArtCraft by simply logging in. Use your credits and account directly within ArtCraft. You can add all of your AI accounts to ArtCraft to use them all in one place and build the ultimate AI art tool.	ניתן להוסיף את חשבון {name} אל ArtCraft בהתחברות פשוטה, ולהשתמש ישירות בקרדיטים ובחשבון מתוך ArtCraft במקום אחד.
 Midjourney account	חשבון Midjourney
@@ -359,14 +354,13 @@ Next	הבא
 # App Toasts & Requests
 Couldn't load models: {message}	לא ניתן לטעון מודלים: {message}
 Character “{name}” failed to create	יצירת הדמות "{name}" נכשלה
-{kind} generation complete!	יצירת ה{kind} הושלמה!
+{kind} generation complete!	יצירת {kind} הושלמה!
 Couldn't load your library: {message}	לא ניתן לטעון את הספרייה: {message}
 Character “{name}” is being created	הדמות "{name}" בתהליך יצירה
 Image generation complete!	יצירת התמונה הושלמה!
-Downloaded {file}	הקובץ {file} הורד
+Downloaded {file}	ההורדה של {file} הושלמה
 Could not load the original prompt.	לא ניתן לטעון את ההנחיה המקורית.
 Share link copied	קישור השיתוף הועתק
 Prompt copied	ההנחיה הועתקה
 Couldn't open the file: {err}	לא ניתן לפתוח את הקובץ: {err}
 Midjourney connected	חשבון Midjourney חובר
-Loading...	טעינה...

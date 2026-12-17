@@ -225,6 +225,11 @@ fn install_fonts(ctx: &egui::Context) {
   ctx.set_fonts(fonts);
 }
 
+const HEBREW_ALPHABET: &str = "אבגדהוזחטיךכלםמןנסעףפץצקרשת";
+
+#[cfg(all(not(target_arch = "wasm32"), not(has_hebrew_craft_font)))]
+const USER_HEBREW_FONT_FILES: &[(&str, &str)] = &[("user-noto-sans-hebrew", "NotoSansHebrew-Regular.ttf"), ("user-noto-sans-hebrew-var", "NotoSansHebrew[wdth,wght].ttf"), ("user-arial-hebrew", "Arial Hebrew.ttf")];
+
 fn is_valid_hebrew_font(name: &str, bytes: &[u8]) -> bool {
   if bytes.is_empty() {
     log::warn!("Skipping empty Hebrew fallback font {name}");
@@ -237,11 +242,33 @@ fn is_valid_hebrew_font(name: &str, bytes: &[u8]) -> bool {
       return false;
     },
   };
-  if face.charmap().map('א').is_none() || face.charmap().map('ת').is_none() {
-    log::warn!("Skipping fallback font {name} without Hebrew glyph coverage");
+  let charmap = face.charmap();
+  if !HEBREW_ALPHABET.chars().all(|ch| charmap.map(ch).is_some()) {
+    log::warn!("Skipping fallback font {name} without complete Hebrew glyph coverage");
     return false;
   }
   true
+}
+
+#[cfg(all(not(target_arch = "wasm32"), not(has_hebrew_craft_font)))]
+fn user_hebrew_font_dirs() -> Vec<std::path::PathBuf> {
+  let mut dirs = Vec::new();
+  if let Ok(xdg) = std::env::var("XDG_DATA_HOME") {
+    let trimmed = xdg.trim();
+    if !trimmed.is_empty() {
+      dirs.push(std::path::PathBuf::from(trimmed).join("fonts"));
+    }
+  }
+  if let Ok(home) = std::env::var("HOME") {
+    let trimmed = home.trim();
+    if !trimmed.is_empty() {
+      let home_path = std::path::PathBuf::from(trimmed);
+      dirs.push(home_path.join("Library/Fonts"));
+      dirs.push(home_path.join(".local/share/fonts"));
+      dirs.push(home_path.join(".fonts"));
+    }
+  }
+  dirs
 }
 
 fn hebrew_fallback_font(fonts: &mut FontDefinitions) -> Option<String> {
@@ -261,8 +288,19 @@ fn hebrew_fallback_font(fonts: &mut FontDefinitions) -> Option<String> {
     for (name, path) in HEBREW_FONT_CANDIDATES {
       if let Ok(bytes) = std::fs::read(path) {
         if is_valid_hebrew_font(name, &bytes) {
-          fonts.font_data.insert(name.to_owned(), Arc::new(FontData::from_owned(bytes)));
-          return Some(name.to_owned());
+          fonts.font_data.insert((*name).to_owned(), Arc::new(FontData::from_owned(bytes)));
+          return Some((*name).to_owned());
+        }
+      }
+    }
+    for dir in user_hebrew_font_dirs() {
+      for (name, file) in USER_HEBREW_FONT_FILES {
+        let candidate = dir.join(file);
+        if let Ok(bytes) = std::fs::read(&candidate) {
+          if is_valid_hebrew_font(name, &bytes) {
+            fonts.font_data.insert((*name).to_owned(), Arc::new(FontData::from_owned(bytes)));
+            return Some((*name).to_owned());
+          }
         }
       }
     }
