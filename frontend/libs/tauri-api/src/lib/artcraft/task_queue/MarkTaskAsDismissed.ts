@@ -17,6 +17,3 @@ export const MarkTaskAsDismissed = async (task_id: string) : Promise<MarkTaskAsD
     throw error;
   }
 }
-
-// Temporary just for testing -
-(window as any).test_mark_task_as_dismissed = MarkTaskAsDismissed;
