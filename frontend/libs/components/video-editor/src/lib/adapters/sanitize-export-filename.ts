@@ -9,7 +9,8 @@ function stripControlChars(value: string): string {
   return result;
 }
 
-const WINDOWS_RESERVED_STEM_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
+const WINDOWS_RESERVED_STEM_RE =
+  /^(con|prn|aux|nul|com[1-9\u00B9\u00B2\u00B3]|lpt[1-9\u00B9\u00B2\u00B3])$/i;
 
 /**
  * Sanitizes an export filename (or project-name stem) into a single safe

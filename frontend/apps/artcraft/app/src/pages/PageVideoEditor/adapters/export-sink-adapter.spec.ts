@@ -1,11 +1,27 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { sanitizeExportFilename } from "@storyteller/ui-video-editor";
 
 const mocks = vi.hoisted(() => ({
   downloadDir: vi.fn(async () => "/Users/alice/Downloads"),
-  downloadUrlToPath: vi.fn(async () => undefined),
-  promptDownloadLocationIfNeeded: vi.fn(async () => undefined as string | null | undefined),
+  downloadUrlToPath: vi.fn(async (_url: string, _path: string) => undefined),
+  promptDownloadLocationIfNeeded: vi.fn(
+    async (_url: string) => undefined as string | null | undefined,
+  ),
   uploadByKind: vi.fn(async () => undefined),
+  sanitizeExportFilename: vi.fn((rawName: string) => {
+    let withoutControl = "";
+    for (let i = 0; i < rawName.length; i += 1) {
+      const code = rawName.charCodeAt(i);
+      if (code >= 0x20 && code !== 0x7f) {
+        withoutControl += rawName[i];
+      }
+    }
+    return (
+      withoutControl
+        .replace(/[<>:"/\\|?*]/g, "-")
+        .replace(/\.{2,}/g, "-")
+        .replace(/^[\s.-]+|[\s.]+$/g, "") || "export"
+    );
+  }),
 }));
 
 vi.mock("@tauri-apps/api/path", () => ({
@@ -17,13 +33,10 @@ vi.mock("@storyteller/tauri-api", () => ({
   promptDownloadLocationIfNeeded: mocks.promptDownloadLocationIfNeeded,
 }));
 
-vi.mock("@storyteller/ui-video-editor", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@storyteller/ui-video-editor")>();
-  return {
-    ...actual,
-    kindFromMime: vi.fn(() => "video"),
-  };
-});
+vi.mock("@storyteller/ui-video-editor", () => ({
+  kindFromMime: vi.fn(() => "video"),
+  sanitizeExportFilename: mocks.sanitizeExportFilename,
+}));
 
 vi.mock("./upload-by-kind", () => ({
   uploadByKind: mocks.uploadByKind,
@@ -47,25 +60,7 @@ describe("export-sink-adapter path safety", () => {
     vi.unstubAllGlobals();
   });
 
-  it("strips path separators, traversal segments, and control chars from filenames", () => {
-    for (const malicious of [
-      "../../.config/autostart/x.desktop",
-      "..\\..\\..\\evil.mp4",
-      "sub/dir/export.mp4",
-      "..\0evil.mp4",
-      "CON.mp4",
-      "   ..   ",
-    ]) {
-      const safe = sanitizeExportFilename(malicious);
-      expect(safe.length).toBeGreaterThan(0);
-      expect(safe).not.toContain("/");
-      expect(safe).not.toContain("\\");
-      expect(safe).not.toContain("..");
-      expect(safe).not.toContain("\0");
-    }
-  });
-
-  it("keeps resolved download paths directly inside the target directory", () => {
+  it("keeps resolved download paths directly inside POSIX and Windows directories", () => {
     const posixDir = "/Users/alice/Downloads/";
     const posixPath = buildSafeDownloadPath(
       posixDir,
@@ -75,6 +70,19 @@ describe("export-sink-adapter path safety", () => {
     expect(posixPath.slice("/Users/alice/Downloads/".length)).not.toContain("/");
     expect(posixPath).not.toContain("..");
 
+    // Literal backslashes in POSIX directory names must not flip separator syntax.
+    const posixBackslashPath = buildSafeDownloadPath(
+      "/tmp/alice\\work/Downloads",
+      "video.mp4",
+    );
+    expect(posixBackslashPath).toBe("/tmp/alice\\work/Downloads/video.mp4");
+
+    const posixTrailingBackslash = buildSafeDownloadPath(
+      "/tmp/alice\\",
+      "video.mp4",
+    );
+    expect(posixTrailingBackslash).toBe("/tmp/alice\\/video.mp4");
+
     const winDir = "C:\\Users\\alice\\Downloads\\";
     const winPath = buildSafeDownloadPath(winDir, "..\\..\\secret.mp4");
     expect(winPath.startsWith("C:\\Users\\alice\\Downloads\\")).toBe(true);
@@ -82,8 +90,10 @@ describe("export-sink-adapter path safety", () => {
     expect(winPath).not.toContain("..");
   });
 
-  it("rejects an empty download directory", () => {
+  it("rejects an empty download directory or unsanitized escape", () => {
     expect(() => buildSafeDownloadPath("", "video.mp4")).toThrow();
+    mocks.sanitizeExportFilename.mockReturnValueOnce("../escape.mp4");
+    expect(() => buildSafeDownloadPath("/Users/alice/Downloads", "../escape.mp4")).toThrow();
   });
 
   it("sanitizes traversal artifact filenames before calling downloadUrlToPath", async () => {

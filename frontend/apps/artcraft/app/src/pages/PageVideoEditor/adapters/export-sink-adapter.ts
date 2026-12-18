@@ -31,12 +31,16 @@ export function buildSafeDownloadPath(
   directory: string,
   filename: string,
 ): string {
-  const separator = directory.includes("\\") ? "\\" : "/";
+  const isWindowsPath =
+    /^[A-Za-z]:(?:[\\/]|$)/.test(directory) || directory.startsWith("\\\\");
+  const separator = isWindowsPath ? "\\" : "/";
   const normalizedDir = /^[A-Za-z]:[\\/]*$/.test(directory)
-    ? `${directory.slice(0, 2)}${separator}`
+    ? `${directory.slice(0, 2)}\\`
     : directory === "/"
       ? "/"
-      : directory.replace(/[\\/]+$/, "");
+      : isWindowsPath
+        ? directory.replace(/[\\/]+$/, "")
+        : directory.replace(/\/+$/, "");
 
   if (!normalizedDir) {
     throw new Error("Download directory is empty");
