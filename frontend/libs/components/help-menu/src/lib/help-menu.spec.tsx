@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
-import HelpMenuButton from './help-menu';
+import HelpMenuButton, { parseContributorLogins } from './help-menu';
 
 describe('HelpMenuButton', () => {
   
@@ -19,6 +19,12 @@ describe('HelpMenuButton', () => {
       const login = profile.textContent?.trim().slice(1);
       expect(profile.getAttribute('href')).toBe(`https://github.com/${login}`);
     }
+  });
+
+  it('treats an unreadable contributor snapshot as unavailable', () => {
+    expect(parseContributorLogins('{not json')).toEqual([]);
+    expect(parseContributorLogins('{"contributors": null}')).toEqual([]);
+    expect(parseContributorLogins('{"contributors": [{"login": "a"}, {}]}')).toEqual(['a']);
   });
 
   it('opens the update dialog from Help', async () => {

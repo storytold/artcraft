@@ -13,7 +13,7 @@ import { clickOnEnterOrSpace } from "@storyteller/common";
 import creditsJson from "../../../../../../contributors/contributors.json?raw";
 import { UpdateDialog } from "./update-dialog";
 
-const contributorSnapshot: { contributors: { login: string }[] } = JSON.parse(creditsJson);
+const contributorLogins = parseContributorLogins(creditsJson);
 
 export type HelpMenuButtonProps = {
   items?: TutorialItem[];
@@ -21,6 +21,19 @@ export type HelpMenuButtonProps = {
   className?: string;
   onOpenChange?: (open: boolean) => void;
 };
+
+/** Reads the bundled snapshot; an unreadable one yields no logins so the modal shows the unavailable message. */
+export function parseContributorLogins(raw: string): string[] {
+  try {
+    const contributors: unknown = JSON.parse(raw)?.contributors;
+    if (!Array.isArray(contributors)) return [];
+    return contributors
+      .map((entry) => entry?.login)
+      .filter((login): login is string => typeof login === "string" && login.length > 0);
+  } catch {
+    return [];
+  }
+}
 
 // Internal News Component
 const NewsView = ({ onBack }: { onBack: () => void }) => {
@@ -362,8 +375,11 @@ export function HelpMenuButton({
         title="Contributors"
         accessibleTitle="Contributors"
       >
+        {contributorLogins.length === 0 ? (
+          <p className="py-4 text-white/60">Contributor credits unavailable</p>
+        ) : (
         <ul className="max-h-[60vh] overflow-y-auto">
-          {contributorSnapshot.contributors.map(({ login }) => (
+          {contributorLogins.map((login) => (
             <li key={login}>
               <a className="inline-block py-1 underline" href={`https://github.com/${login}`}
                 onClick={(event) => { event.preventDefault(); OpenUrl(event.currentTarget.href); }}>
@@ -372,6 +388,7 @@ export function HelpMenuButton({
             </li>
           ))}
         </ul>
+        )}
       </Modal>
       <UpdateDialog isOpen={updatesOpen} onClose={() => setUpdatesOpen(false)} />
       <PopoverMenu
