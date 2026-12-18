@@ -179,4 +179,31 @@ describe("native login modal integration", () => {
     expect(useLoginModalStore.getState().isOpen).toBe(false);
     expect(screen.queryByRole("heading", { name: "Logged in as google_user" })).toBeNull();
   });
+
+  it("clears sign-up error message when toggling to log in and trims sign-up inputs", async () => {
+    native.mockImplementation(async (command: string) => {
+      if (command === "storyteller_get_login_session_command") return null;
+      if (command === "storyteller_password_signup_command") {
+        throw { status: 409, message: "email already taken", retryable: false };
+      }
+      throw new Error(`Unexpected command: ${command}`);
+    });
+    await act(async () => { render(<LoginModal />); });
+    fireEvent.change(screen.getByPlaceholderText("Username"), { target: { value: "  native_user  " } });
+    fireEvent.change(screen.getByPlaceholderText("you@example.com"), { target: { value: "  user@example.com  " } });
+    fireEvent.change(screen.getByPlaceholderText("Min. 8 characters"), { target: { value: "password123" } });
+    fireEvent.change(screen.getByPlaceholderText("Re-enter password"), { target: { value: "password123" } });
+
+    const submit = screen.getAllByRole("button", { name: "Sign up" }).find((button) => button.getAttribute("type") === "submit")!;
+    await act(async () => { fireEvent.click(submit); });
+
+    expect(native).toHaveBeenCalledWith("storyteller_password_signup_command", {
+      request: { username: "native_user", email_address: "user@example.com", password: "password123", password_confirmation: "password123", signup_source: "artcraft" },
+    });
+    expect(screen.getByText("Email already taken")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Log in" }));
+    expect(screen.queryByText("Email already taken")).toBeNull();
+    expect(screen.getByPlaceholderText("you@example.com or username")).toBeTruthy();
+  });
 });
