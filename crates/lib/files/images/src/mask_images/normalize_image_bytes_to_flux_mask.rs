@@ -1,3 +1,4 @@
+use crate::decode_image_bytes::decode_image_bytes;
 use crate::error::ImagesError;
 use craft_image_codecs::{ChannelLayout, EncodeOptions, Format, Image, SampleType};
 
@@ -6,7 +7,7 @@ pub struct PngBytes(pub Vec<u8>);
 /// Normalize arbitrary image bytes to a PNG format image.
 /// Make sure the bitmap is in the correct mask format.
 pub fn normalize_image_bytes_to_flux_mask(arbitrary_image_bytes: &[u8]) -> Result<PngBytes, ImagesError> {
-  let image = craft_image_codecs::decode(arbitrary_image_bytes)?;
+  let image = decode_image_bytes(arbitrary_image_bytes)?;
   let (width, height) = image.dimensions();
   let mut rgba = if image.layout() == ChannelLayout::Rgba && image.sample_type() == SampleType::U8 { image.into_data() } else { image.to_rgba8() };
 

@@ -1,6 +1,7 @@
 use base64::prelude::BASE64_STANDARD;
 use base64::Engine;
 use craft_image_codecs::{EncodeOptions, Format, Image, PngCompression};
+use images::decode_image_bytes::decode_image_bytes;
 
 #[tauri::command]
 pub fn flip_image(image: &str) -> Result<String, String> {
@@ -8,7 +9,7 @@ pub fn flip_image(image: &str) -> Result<String, String> {
 
   let bytes = BASE64_STANDARD.decode(image).map_err(|err| format!("Base64 decode error: {}", err))?;
 
-  let decoded = craft_image_codecs::decode(&bytes).map_err(|err| format!("Image decode error: {}", err))?;
+  let decoded = decode_image_bytes(&bytes).map_err(|err| format!("Image decode error: {}", err))?;
 
   let rotated_image = rotate_image_180(decoded)?;
 
