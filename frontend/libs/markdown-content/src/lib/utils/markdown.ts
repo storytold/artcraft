@@ -26,6 +26,40 @@ export const markdownToHtml = (
     return basePath + url;
   };
 
+  // Escape text so that it cannot open a tag. A character reference the author
+  // wrote (&mdash;) stays one, as in CommonMark.
+  const escapeHtml = (text: string): string =>
+    text
+      .replace(/&(?!(?:[a-z][a-z0-9]*|#[0-9]+|#x[0-9a-f]+);)/gi, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+
+  // Escape a value for a double-quoted attribute. The link pattern in
+  // renderInline runs over the <img> tags written before it, so "[" and "]"
+  // become references too: it must not match from inside a tag and split it.
+  const escapeAttribute = (value: string): string =>
+    escapeHtml(value)
+      .replace(/"/g, "&quot;")
+      .replace(/\[/g, "&#91;")
+      .replace(/\]/g, "&#93;");
+
+  // An href or src attribute for a URL that is http, https, mailto or relative,
+  // and nothing for any other scheme (javascript:, data:).
+  const urlAttribute = (name: string, url: string): string => {
+    const target = normalizeLink(url);
+    try {
+      // A relative URL takes the scheme of the base it is parsed against.
+      const { protocol } = new URL(target, "http://localhost");
+      if (!["http:", "https:", "mailto:"].includes(protocol)) return "";
+    } catch {
+      return "";
+    }
+    // The browser decodes a character reference before it reads the scheme
+    // (&#106;avascript:), so in a URL only the ones escapeHtml writes stay.
+    const literal = target.replace(/&(?!(?:amp|lt|gt);)/g, "&amp;");
+    return ` ${name}="${escapeAttribute(literal)}"`;
+  };
+
   // Check if a URL points to a video file
   const isVideoUrl = (url: string): boolean => {
     const videoExtensions = [".mp4", ".webm", ".ogg", ".mov", ".m4v", ".avi"];
@@ -61,14 +95,12 @@ export const markdownToHtml = (
 
   // Render a regular video embed
   const renderVideoEmbed = (url: string): string => {
-    const safeUrl = normalizeLink(url);
-    return `<div class="video-embed"><video controls><source src="${safeUrl}" type="video/${getVideoMimeType(url)}">Your browser does not support the video tag.</video></div>`;
+    return `<div class="video-embed"><video controls><source${urlAttribute("src", url)} type="video/${getVideoMimeType(url)}">Your browser does not support the video tag.</video></div>`;
   };
 
   // Render a looping autoplay video embed (muted required for autoplay)
   const renderLoopAutoplayVideoEmbed = (url: string): string => {
-    const safeUrl = normalizeLink(url);
-    return `<div class="video-embed"><video autoplay loop muted playsinline><source src="${safeUrl}" type="video/${getVideoMimeType(url)}">Your browser does not support the video tag.</video></div>`;
+    return `<div class="video-embed"><video autoplay loop muted playsinline><source${urlAttribute("src", url)} type="video/${getVideoMimeType(url)}">Your browser does not support the video tag.</video></div>`;
   };
 
   // Get video MIME type from URL
@@ -83,7 +115,12 @@ export const markdownToHtml = (
   // Parse size string like "300" or "400x300"
   const parseSize = (sizeStr: string): { width?: string; height?: string } => {
     if (!sizeStr) return {};
-    const parts = sizeStr.toLowerCase().split("x");
+    // A part is written into the style and the width or height attribute as it
+    // is, so only a number or a percentage is kept.
+    const parts = sizeStr
+      .toLowerCase()
+      .split("x")
+      .map((part) => (/^\s*\d+(?:\.\d+)?%?\s*$/.test(part) ? part : ""));
     if (parts.length === 2) {
       return { width: parts[0], height: parts[1] };
     }
@@ -96,8 +133,7 @@ export const markdownToHtml = (
     alt: string = "",
     sizeStr: string = "",
   ): string => {
-    const safeUrl = normalizeLink(url);
-    const safeAlt = alt.replace(/"/g, "&quot;");
+    const safeAlt = escapeAttribute(alt);
     const { width, height } = parseSize(sizeStr);
 
     let style =
@@ -122,12 +158,15 @@ export const markdownToHtml = (
       style += " margin-left: auto; margin-right: auto;";
     }
 
-    return `<img src="${safeUrl}" alt="${safeAlt}" style="${style}"${attrs} />`;
+    return `<img${urlAttribute("src", url)} alt="${safeAlt}" style="${style}"${attrs} />`;
   };
 
   const renderInline = (text: string): string => {
     // bold: **text**
-    let out = text.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    let out = escapeHtml(text).replace(
+      /\*\*([^*]+)\*\*/g,
+      "<strong>$1</strong>",
+    );
     // italic: *text*
     out = out.replace(/\*([^*]+)\*/g, "<em>$1</em>");
 
@@ -144,9 +183,9 @@ export const markdownToHtml = (
     });
     // links: [text](url)
     out = out.replace(/\[([^\][]+)\]\(([^)]+)\)/g, (_m, label, url) => {
-      const safeLabel = String(label || "").replace(/"/g, "&quot;");
-      const safeUrl = normalizeLink(String(url || ""));
-      return `<a href="${safeUrl}" class="underline hover:opacity-90">${safeLabel}</a>`;
+      // The label is escaped text and can hold an <img> written above, so its
+      // quotes stay: replacing them would open that tag's attributes.
+      return `<a${urlAttribute("href", url)} class="underline hover:opacity-90">${label}</a>`;
     });
     return out;
   };
@@ -195,7 +234,9 @@ export const markdownToHtml = (
       if (videoId) {
         htmlParts.push(renderYouTubeEmbed(videoId));
       } else {
-        htmlParts.push(`<p>Invalid YouTube video: ${youtubeMatch[1]}</p>`);
+        htmlParts.push(
+          `<p>Invalid YouTube video: ${escapeHtml(youtubeMatch[1])}</p>`,
+        );
       }
       continue;
     }
