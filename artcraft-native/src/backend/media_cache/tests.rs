@@ -1,4 +1,4 @@
-use super::{ANIMATED_MAX_DECODED_BYTES, ANIMATED_MAX_FRAMES, ANIMATED_SIDE, MAX_DECODED_SIDE, decode, decode_frames, image_to_color_image, to_color_image};
+use super::{ANIMATED_MAX_DECODED_BYTES, ANIMATED_MAX_FRAMES, ANIMATED_SIDE, Decoded, MAX_DECODED_SIDE, decode, decode_downloaded, decode_frames, image_to_color_image, to_color_image};
 use craft_image_codecs::{ChannelLayout, EncodeOptions, Format, Image, SampleType};
 use egui::Color32;
 use image::codecs::gif::GifEncoder;
@@ -191,10 +191,34 @@ fn animations_over_the_byte_budget_show_a_still() {
 #[test]
 fn huge_canvases_in_tiny_files_are_refused_before_decoding() {
   // A few hundred bytes claiming 32768 x 32768 per frame: 4 GiB a canvas, two of them within the
-  // codec's default 8 GiB. Getting past this without an abort is the test.
+  // codec's default 8 GiB. Getting past this without an abort is the test: neither the animated
+  // path nor its still fallback may allocate the canvas.
   let huge = gif_canvas(32768, 32768, 2);
   assert!(huge.len() < 512);
   assert!(decode_frames(&huge).is_none());
+  assert!(decode_downloaded(&huge, true).is_none(), "the still fallback must refuse it too");
+  assert!(decode_downloaded(&huge, false).is_none());
+}
+
+#[test]
+fn downloaded_stills_are_capped_but_local_files_are_not() {
+  let at_cap = png8(8192, 1);
+  let over_cap = png8(8193, 1);
+  assert!(matches!(decode_downloaded(&at_cap, false), Some(Decoded::Still(_))), "8192 px a side downloads");
+  assert!(decode_downloaded(&over_cap, false).is_none(), "8193 px a side is over the download limit");
+  assert!(decode(&over_cap).is_some(), "a local file keeps the codec's defaults");
+}
+
+#[test]
+fn rejected_animations_fall_back_to_a_still_within_the_download_limits() {
+  let wide = gif_canvas(MAX_DECODED_SIDE as u16 + 1, 64, 2);
+  assert!(matches!(decode_downloaded(&wide, true), Some(Decoded::Still(_))));
+}
+
+fn png8(width: u32, height: u32) -> Vec<u8> {
+  let mut bytes = Vec::new();
+  PngEncoder::new(&mut bytes).write_image(&vec![0u8; (width * height * 4) as usize], width, height, ExtendedColorType::Rgba8).unwrap();
+  bytes
 }
 
 #[test]

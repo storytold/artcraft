@@ -32,6 +32,11 @@ const ANIMATED_MAX_FRAMES: usize = 48;
 /// either the preview shows as a still. The codec's defaults allow 8 GiB, which a GIF of a few
 /// hundred bytes can ask for by declaring a huge canvas.
 const ANIMATED_MAX_DECODED_BYTES: u64 = 256 << 20;
+/// Stills downloaded from the CDN (thumbnails, results, and animations shown as a still): at most
+/// 8192 px a side, 64 Mpx and 512 MiB decoded (64 Mpx of 16-bit RGBA). The codec's defaults (2^18
+/// px a side, 2^30 px, 8 GiB) are meant for documents a user opens on purpose, and a GIF of a few
+/// hundred KB can claim 4 GiB within them. Local files the user picks keep the defaults.
+const DOWNLOAD_STILL_LIMITS: Limits = Limits::new(8192, 8192, 1 << 26, 512 << 20);
 /// Textures kept even when unused (roughly two screens of thumbnails).
 const SOFT_CAPACITY: usize = 160;
 /// Frames an image may go undrawn before it can be evicted (animations go sooner: they're heavy).
@@ -196,11 +201,27 @@ async fn download(http: &reqwest::Client, url: &str, animated: bool) -> Option<D
     },
   };
   let bytes = response.bytes().await.ok()?;
-  tokio::task::spawn_blocking(move || if animated { decode_frames(&bytes).map(Decoded::Frames).or_else(|| decode(&bytes).map(Decoded::Still)) } else { decode(&bytes).map(Decoded::Still) }).await.ok().flatten()
+  tokio::task::spawn_blocking(move || decode_downloaded(&bytes, animated)).await.ok().flatten()
 }
 
+/// A downloaded image: its frames when `animated` and they fit the preview limits, else a still
+/// within [`DOWNLOAD_STILL_LIMITS`].
+fn decode_downloaded(bytes: &[u8], animated: bool) -> Option<Decoded> {
+  let still = || decode_with(bytes, &DecodeOptions { limits: DOWNLOAD_STILL_LIMITS, ..DecodeOptions::default() }).map(Decoded::Still);
+  if animated {
+    decode_frames(bytes).map(Decoded::Frames).or_else(still)
+  } else {
+    still()
+  }
+}
+
+/// A local file the user picked or pasted, with the codec's default limits.
 fn decode(bytes: &[u8]) -> Option<ColorImage> {
-  let image = match craft_image_codecs::decode(bytes) {
+  decode_with(bytes, &DecodeOptions::default())
+}
+
+fn decode_with(bytes: &[u8], opts: &DecodeOptions) -> Option<ColorImage> {
+  let image = match craft_image_codecs::decode_with(bytes, opts) {
     Ok(image) => image,
     Err(err) => {
       warn!("Image decode failed: {err}");
