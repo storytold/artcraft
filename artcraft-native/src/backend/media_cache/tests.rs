@@ -1,4 +1,4 @@
-use super::{ANIMATED_MAX_FRAMES, ANIMATED_SIDE, MAX_DECODED_SIDE, decode, decode_frames, image_to_color_image, to_color_image};
+use super::{ANIMATED_MAX_DECODED_BYTES, ANIMATED_MAX_FRAMES, ANIMATED_SIDE, MAX_DECODED_SIDE, decode, decode_frames, image_to_color_image, to_color_image};
 use craft_image_codecs::{ChannelLayout, EncodeOptions, Format, Image, SampleType};
 use egui::Color32;
 use image::codecs::gif::GifEncoder;
@@ -167,4 +167,58 @@ fn animated_webp_timing_and_thumbnail_parity() {
   assert_eq!(frames[0].0.size, [ANIMATED_SIDE as usize, (ANIMATED_SIDE / 2) as usize]);
   assert!((frames[0].1 - 0.03).abs() < 1e-4);
   assert!((frames[1].1 - 0.08).abs() < 1e-4);
+}
+
+#[test]
+fn animation_canvases_over_the_side_cap_show_a_still() {
+  // Each decoded frame is a whole canvas, sized by the header alone (here 2049 x 64 for two 1x1
+  // frames).
+  let wide = gif_canvas(MAX_DECODED_SIDE as u16 + 1, 64, 2);
+  assert!(decode_frames(&wide).is_none(), "a canvas over {MAX_DECODED_SIDE} px must not be decoded frame by frame");
+  assert!(decode(&wide).is_some(), "it still shows as a still");
+}
+
+#[test]
+fn animations_over_the_byte_budget_show_a_still() {
+  // 1024 x 1024 canvases are 4 MiB each; one frame more than the budget holds.
+  let frames = (ANIMATED_MAX_DECODED_BYTES / (1024 * 1024 * 4)) as usize + 1;
+  let long = gif_canvas(1024, 1024, frames);
+  assert!(long.len() < 64 * 1024, "a small file");
+  assert!(decode_frames(&long).is_none(), "{frames} canvases of 4 MiB must not all be decoded");
+  assert!(decode(&long).is_some(), "it still shows as a still");
+}
+
+#[test]
+fn huge_canvases_in_tiny_files_are_refused_before_decoding() {
+  // A few hundred bytes claiming 32768 x 32768 per frame: 4 GiB a canvas, two of them within the
+  // codec's default 8 GiB. Getting past this without an abort is the test.
+  let huge = gif_canvas(32768, 32768, 2);
+  assert!(huge.len() < 512);
+  assert!(decode_frames(&huge).is_none());
+}
+
+#[test]
+fn animation_canvases_at_the_side_cap_still_animate() {
+  let frames = decode_frames(&gif_canvas(MAX_DECODED_SIDE as u16, MAX_DECODED_SIDE as u16, 3)).expect("a canvas at the limit animates");
+  assert_eq!(frames.len(), 3);
+  assert_eq!(frames[0].0.size, [ANIMATED_SIDE as usize, ANIMATED_SIDE as usize]);
+}
+
+/// A GIF89a with a `width` x `height` canvas and `frames` black 1x1 frames at its origin, each
+/// shown for 100 ms: the canvas size costs nothing in the file.
+fn gif_canvas(width: u16, height: u16, frames: usize) -> Vec<u8> {
+  let mut out = b"GIF89a".to_vec();
+  out.extend(width.to_le_bytes());
+  out.extend(height.to_le_bytes());
+  // Global colour table of two entries (black, white); no background colour or aspect ratio.
+  out.extend([0x80, 0, 0, 0, 0, 0, 255, 255, 255]);
+  for _ in 0..frames {
+    // Graphic control extension: 10 hundredths of a second, no transparency.
+    out.extend([0x21, 0xF9, 4, 0, 10, 0, 0, 0]);
+    // Image descriptor (1x1 at 0,0), then LZW data for one pixel of colour 0.
+    out.extend([0x2C, 0, 0, 0, 0, 1, 0, 1, 0, 0]);
+    out.extend([2, 2, 0x44, 0x01, 0]);
+  }
+  out.push(0x3B);
+  out
 }

@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
-use craft_image_codecs::{ChannelLayout, DecodeOptions, Format, Image, SampleType};
+use craft_image_codecs::{ChannelLayout, DecodeOptions, Format, Image, Limits, SampleType};
 use egui::{ColorImage, TextureHandle, TextureOptions};
 use log::warn;
 use tokio::runtime::Handle;
@@ -26,6 +26,12 @@ const MAX_DECODED_SIDE: u32 = 2048;
 /// Animated previews: longest side and frame budget (each frame is its own texture).
 const ANIMATED_SIDE: u32 = 320;
 const ANIMATED_MAX_FRAMES: usize = 48;
+/// Animated previews are decoded whole, every frame a full canvas, before being cut down to
+/// [`ANIMATED_MAX_FRAMES`] thumbnails, so they get their own limits: a canvas at most
+/// [`MAX_DECODED_SIDE`] a side, and all decoded frames together at most this many bytes. Past
+/// either the preview shows as a still. The codec's defaults allow 8 GiB, which a GIF of a few
+/// hundred bytes can ask for by declaring a huge canvas.
+const ANIMATED_MAX_DECODED_BYTES: u64 = 256 << 20;
 /// Textures kept even when unused (roughly two screens of thumbnails).
 const SOFT_CAPACITY: usize = 160;
 /// Frames an image may go undrawn before it can be evicted (animations go sooner: they're heavy).
@@ -205,9 +211,10 @@ fn decode(bytes: &[u8]) -> Option<ColorImage> {
 }
 
 /// The frames of an animated GIF or WebP (subsampled to the budget), or `None` when it isn't
-/// animated.
+/// animated or its frames are over the preview limits (it then shows as a still).
 fn decode_frames(bytes: &[u8]) -> Option<Vec<(ColorImage, f32)>> {
-  let opts = DecodeOptions::default();
+  let side = MAX_DECODED_SIDE;
+  let opts = DecodeOptions { limits: Limits::new(side, side, u64::from(side) * u64::from(side), ANIMATED_MAX_DECODED_BYTES), ..DecodeOptions::default() };
   let frames = match craft_image_codecs::detect(bytes)? {
     Format::Gif => craft_image_codecs::decode_gif_frames(bytes, &opts).ok()?,
     Format::WebP => {
