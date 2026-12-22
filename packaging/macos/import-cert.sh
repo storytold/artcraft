@@ -11,7 +11,7 @@ umask 077
 # shellcheck source=../env.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../env.sh"
 
-if [ -z "${APPLE_CERTIFICATE:-}" ]; then
+if [[ -z "${APPLE_CERTIFICATE:-}" ]]; then
   warn "APPLE_CERTIFICATE is not set: macOS builds will be ad-hoc signed and not notarized"
   exit 0
 fi
@@ -24,7 +24,7 @@ KEEP_KEYCHAIN=0
 
 cleanup() {
   rm -f "$CERT"
-  if [ "$KEEP_KEYCHAIN" != 1 ]; then
+  if [[ "$KEEP_KEYCHAIN" != 1 ]]; then
     security delete-keychain "$KEYCHAIN" 2>/dev/null || rm -f "$KEYCHAIN"
   fi
 }
@@ -46,18 +46,18 @@ if ! keychain_list="$(security list-keychains -d user)"; then
 fi
 existing_keychains=()
 while IFS= read -r line; do
-  if [ -n "$line" ]; then existing_keychains+=("$line"); fi
+  if [[ -n "$line" ]]; then existing_keychains+=("$line"); fi
 done < <(printf '%s\n' "$keychain_list" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^"//' -e 's/"$//')
 security list-keychains -d user -s "$KEYCHAIN" ${existing_keychains[@]+"${existing_keychains[@]}"}
 
 IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN" | awk '/Developer ID Application/ { print $2; exit }')"
-if [ -z "$IDENTITY" ]; then
+if [[ -z "$IDENTITY" ]]; then
   security find-identity -v -p codesigning "$KEYCHAIN" >&2
   echo "error: no 'Developer ID Application' identity in APPLE_CERTIFICATE" >&2
   exit 1
 fi
 echo "Imported signing identity $IDENTITY"
-if [ -n "${GITHUB_ENV:-}" ]; then
+if [[ -n "${GITHUB_ENV:-}" ]]; then
   { echo "MACOS_SIGN_IDENTITY=$IDENTITY"; echo "MACOS_KEYCHAIN=$KEYCHAIN"; } >>"$GITHUB_ENV"
 else
   echo "MACOS_SIGN_IDENTITY=$IDENTITY"
