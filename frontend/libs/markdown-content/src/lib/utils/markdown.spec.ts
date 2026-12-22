@@ -79,6 +79,18 @@ describe("markdownToHtml", () => {
     },
   );
 
+  it.each(URL_POSITIONS)(
+    "keeps a character reference in the query of %s",
+    (_name, position) => {
+      const query = "https://example.com/a?b=1";
+      for (const reference of ["&amp;", "&#38;", "&#x26;"]) {
+        expect(urlsIn(render(position(`${query}${reference}c=2`)))).toEqual([
+          `${query}&c=2`,
+        ]);
+      }
+    },
+  );
+
   it("applies an image size only when it is a number or a percentage", () => {
     for (const size of ["300", "50%"]) {
       const image = render(`![alt](a.png|${size})`).querySelector("img");

@@ -55,8 +55,14 @@ export const markdownToHtml = (
       return "";
     }
     // The browser decodes a character reference before it reads the scheme
-    // (&#106;avascript:), so in a URL only the ones escapeHtml writes stay.
-    const literal = target.replace(/&(?!(?:amp|lt|gt);)/g, "&amp;");
+    // (&#106;avascript:), so before the first ":", "/", "?" or "#", where a
+    // scheme can stand, only the ones escapeHtml writes stay. After it a
+    // reference is part of the URL (?a=1&#38;b=2) and is kept.
+    const end = target.search(/[:/?]|(?:^|[^&])#/);
+    const schemeEnd = end < 0 ? target.length : end;
+    const literal =
+      target.slice(0, schemeEnd).replace(/&(?!(?:amp|lt|gt);)/g, "&amp;") +
+      target.slice(schemeEnd);
     return ` ${name}="${escapeAttribute(literal)}"`;
   };
 
