@@ -29,7 +29,7 @@ export interface MediaFile {
   public_bucket_url: string;
   media_links: {
     cdn_url: string;
-    thumbnail_template: string;
+    maybe_thumbnail_template: string | null;
   };
   cover_image: {
     maybe_cover_image_public_bucket_path: null | string;
