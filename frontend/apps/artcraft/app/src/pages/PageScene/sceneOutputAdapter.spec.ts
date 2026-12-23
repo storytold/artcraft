@@ -86,6 +86,20 @@ it("opens the uploaded video in the desktop lightbox using its CDN URL", async (
   expect(mocks.visible.value).toBe(true);
 });
 
+it("passes on the thumbnail template the API sends", async () => {
+  const template = "https://cdn.example/cdn-cgi/image/width={WIDTH}/capture.png";
+  mocks.fetch.mockResolvedValue(new Response(JSON.stringify({
+    success: true,
+    media_file: {
+      token: "mf_scene_output",
+      created_at: "2026-09-11T12:00:00Z",
+      media_links: { cdn_url: "https://cdn.example/capture.png", maybe_thumbnail_template: template },
+    },
+  })));
+  await sceneOutputAdapter.openMediaLightbox("mf_scene_output", "image");
+  expect(mocks.image.value.thumbnailUrlTemplate).toBe(template);
+});
+
 it("reports a failed preview lookup so the local recording can be retained", async () => {
   mocks.fetch.mockResolvedValue(new Response(JSON.stringify({ success: false }), { status: 503 }));
   await expect(sceneOutputAdapter.openMediaLightbox("mf_scene_output", "video"))
