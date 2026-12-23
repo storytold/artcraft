@@ -111,7 +111,7 @@ pub enum SettingsAction {
 
 /// The settings dialog (Settings → Misc and Accounts in the webapp). `fal_key` is the key being
 /// typed.
-pub fn settings_dialog(ctx: &egui::Context, enter_to_generate: &mut bool, username: Option<&str>, credits: Option<u64>, accounts: &AccountsView, fal_key: &mut String, data_root: &std::path::Path) -> Option<SettingsAction> {
+pub fn settings_dialog(ctx: &egui::Context, enter_to_generate: &mut bool, discord_presence: &mut bool, username: Option<&str>, credits: Option<u64>, accounts: &AccountsView, fal_key: &mut String, data_root: &std::path::Path) -> Option<SettingsAction> {
   let mut action = None;
   let close = widgets::modal(ctx, Id::new("settings"), 520.0, |ui| {
     ui.horizontal(|ui| {
@@ -126,14 +126,33 @@ pub fn settings_dialog(ctx: &egui::Context, enter_to_generate: &mut bool, userna
     widgets::hud(ui, "General", theme::FAINT);
     ui.add_space(6.0);
     ui.horizontal(|ui| {
-      ui.vertical(|ui| {
-        ui.set_width(400.0);
-        ui.label(egui::RichText::new("Enter to generate").size(14.0).family(theme::medium()));
-        ui.label(egui::RichText::new("When on, pressing Enter submits the prompt and Shift+Enter adds a new line. When off (default), both Enter and Shift+Enter add a new line - use only the button to submit.").size(12.5).color(theme::MUTED));
-      });
+      let label_id = ui
+        .vertical(|ui| {
+          ui.set_width(400.0);
+          let id = ui.label(egui::RichText::new("Enter to generate").size(14.0).family(theme::medium())).id;
+          ui.label(egui::RichText::new("When on, pressing Enter submits the prompt and Shift+Enter adds a new line. When off (default), both Enter and Shift+Enter add a new line - use only the button to submit.").size(12.5).color(theme::MUTED));
+          id
+        })
+        .inner;
       ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        if switch(ui, *enter_to_generate).clicked() {
+        if switch(ui, label_id, *enter_to_generate).clicked() {
           *enter_to_generate = !*enter_to_generate;
+        }
+      });
+    });
+    ui.add_space(12.0);
+    ui.horizontal(|ui| {
+      let label_id = ui
+        .vertical(|ui| {
+          ui.set_width(400.0);
+          let id = ui.label(egui::RichText::new("Discord Rich Presence").size(14.0).family(theme::medium())).id;
+          ui.label(egui::RichText::new("Show your current ArtCraft activity on your Discord profile when Discord is running.").size(12.5).color(theme::MUTED));
+          id
+        })
+        .inner;
+      ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        if switch(ui, label_id, *discord_presence).clicked() {
+          *discord_presence = !*discord_presence;
         }
       });
     });
@@ -192,14 +211,18 @@ pub(crate) fn text_field(ui: &mut Ui, value: &mut String, password: bool, hint: 
 }
 
 /// An on/off switch.
-fn switch(ui: &mut Ui, on: bool) -> egui::Response {
+fn switch(ui: &mut Ui, label_id: Id, on: bool) -> egui::Response {
   let (rect, resp) = ui.allocate_exact_size(vec2(36.0, 20.0), Sense::click());
   let t = ui.ctx().animate_bool(resp.id, on);
   let fill = if on { theme::ACCENT } else { theme::WASH_HOVER };
   ui.painter().rect(rect, egui::CornerRadius::same(10), fill, Stroke::new(1.0, theme::LINE), egui::StrokeKind::Inside);
+  if resp.has_focus() {
+    ui.painter().rect_stroke(rect.expand(2.0), egui::CornerRadius::same(12), ui.visuals().selection.stroke, egui::StrokeKind::Outside);
+  }
   let x = egui::lerp(rect.left() + 10.0..=rect.right() - 10.0, t);
   ui.painter().circle_filled(pos2(x, rect.center().y), 7.0, Color32::WHITE);
-  resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+  resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, ui.is_enabled(), on, ""));
+  resp.labelled_by(label_id).on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 fn divider_with_label(ui: &mut Ui, label: &str) {
