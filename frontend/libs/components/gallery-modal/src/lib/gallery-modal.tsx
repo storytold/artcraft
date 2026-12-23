@@ -1596,12 +1596,15 @@ export const GalleryModal = React.memo(
 
     const handleUseSelected = useCallback(() => {
       // Selected items can live in the root library (groupedItems) or inside
-      // the active folder (folderGroupedItems). Search both, deduping by id,
-      // so picks made while browsing a folder still resolve to real items.
+      // any folder or tag the user browsed this session. The per-folder
+      // (folderMediaItems) and per-tag (tagMediaItems) caches persist after
+      // their views close, so a pick made while browsing still resolves after
+      // stepping back to the root grid. Search all three, deduping by id.
       const itemsById = new Map<string, GalleryItem>();
       for (const item of [
         ...Object.values(groupedItems).flat(),
-        ...Object.values(folderGroupedItems).flat(),
+        ...Object.values(folderMediaItems).flat(),
+        ...Object.values(tagMediaItems).flat(),
       ]) {
         itemsById.set(item.id, item);
       }
@@ -1609,7 +1612,13 @@ export const GalleryModal = React.memo(
         .map((id: string) => itemsById.get(id))
         .filter((item): item is GalleryItem => item !== undefined);
       onUseSelected?.(selectedItems);
-    }, [groupedItems, folderGroupedItems, selectedItemIds, onUseSelected]);
+    }, [
+      groupedItems,
+      folderMediaItems,
+      tagMediaItems,
+      selectedItemIds,
+      onUseSelected,
+    ]);
 
     const handleItemDeleted = useCallback((id: string) => {
       // Drop from local state (functional setter — must stay pure).
@@ -2380,7 +2389,16 @@ export const GalleryModal = React.memo(
     const filterItem = useCallback(
       (item: GalleryItem) => {
         if ((item as any).mediaType === "scene_json") return false;
-        if (!showUploads && activeFilter !== "uploaded" && item.isUpload)
+        // The "Show uploads" preference is a browsing affordance for view
+        // mode. A picker (mode="select") exists to pick the user's own files
+        // of the requested class — its list request already includes uploads
+        // — so uploads must stay visible there (#3124).
+        if (
+          mode === "view" &&
+          !showUploads &&
+          activeFilter !== "uploaded" &&
+          item.isUpload
+        )
           return false;
         if (activeFilter === "mesh") return item.mediaClass === "mesh";
         if (activeFilter === "splat") return item.mediaClass === "splat";
@@ -2392,7 +2410,7 @@ export const GalleryModal = React.memo(
         }
         return true;
       },
-      [activeFilter, showUploads],
+      [mode, activeFilter, showUploads],
     );
 
     const flatFilteredItems = useMemo(() => {
@@ -2805,7 +2823,12 @@ export const GalleryModal = React.memo(
                       )}
                     </>
                   )}
-                  {galleryTab === "unsorted" &&
+                  {/* View mode only: in select mode uploads are always
+                      visible (see filterItem), so the toggle has no effect
+                      there — and in the Folders/Tags tabs it is not rendered
+                      at all, which used to leave uploads unreachable. */}
+                  {mode === "view" &&
+                    galleryTab === "unsorted" &&
                     !activeTagToken &&
                     !tagBrowserOpen &&
                     activeFilter !== "uploaded" && (
