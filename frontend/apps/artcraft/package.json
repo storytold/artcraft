@@ -38,7 +38,7 @@
     "@uiw/color-convert": "^2.5.5",
     "@zip.js/zip.js": "^2.7.51",
     "ammo.js": "^0.0.10",
-    "ccapture.js": "github:aceslowman/ccapture.js#npm-fix",
+    "ccapture.js": "^2.0.0",
     "csstype": "^3.1.3",
     "dayjs": "^1.11.10",
     "deep-equal": "^2.2.3",
