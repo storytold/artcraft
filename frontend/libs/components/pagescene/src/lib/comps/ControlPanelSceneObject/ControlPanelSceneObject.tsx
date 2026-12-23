@@ -52,7 +52,7 @@ export const ControlPanelSceneObject = () => {
   // const [appUiState] = useContext(AppUiContext);
   const [isCollapsed, setIsCollapsed] = useState(false);
 
-  // local translation axises to allow for validation before handing them to the engine
+  // local translation axes to allow for validation before handing them to the engine
   const [localPosition, setLocalPosition] = useState(defaultAxises);
   const [localRotation, setLocalRotation] = useState(defaultAxises);
   const [localScale, setLocalScale] = useState(defaultAxises);
