@@ -1,5 +1,5 @@
 /// <reference types='vitest' />
-import { defineConfig } from 'vite';
+import { defineConfig, searchForWorkspaceRoot } from 'vite';
 import react from '@vitejs/plugin-react';
 import dts from 'vite-plugin-dts';
 import * as path from 'path';
@@ -7,6 +7,9 @@ import { isExternal } from '../../shared-vite-config';
 
 export default defineConfig(() => ({
   root: __dirname,
+  server: {
+    fs: { allow: [searchForWorkspaceRoot(__dirname), path.resolve(__dirname, '../../../../contributors')] },
+  },
   cacheDir: '../../../node_modules/.vite/libs/components/help-menu',
   plugins: [react(), dts({ entryRoot: 'src', tsconfigPath: path.join(__dirname, 'tsconfig.lib.json') })],
   // Uncomment this if you are using workers.
