@@ -62,6 +62,7 @@ export function EditableTimecode({
     });
 
     if (parsedTime == null) {
+      enterPressedRef.current = false;
       setHasError(true);
       return;
     }
@@ -124,6 +125,7 @@ export function EditableTimecode({
       <input
         ref={inputRef}
         type="text"
+        data-handles-escape
         value={inputValue}
         onChange={handleInputChange}
         onKeyDown={handleKeyDown}
