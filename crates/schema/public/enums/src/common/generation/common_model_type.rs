@@ -172,6 +172,7 @@ impl CommonModelType {
       Self::Hunyuan3d3_1SmartTopology => CommonModelClass::DimensionalMesh,
       Self::Tripo3dH3_1 => CommonModelClass::DimensionalMesh,
       Self::MeshyV6 => CommonModelClass::DimensionalMesh,
+      Self::MeshyV7p1 => CommonModelClass::DimensionalMesh,
       Self::Rodin2_5Fast => CommonModelClass::DimensionalMesh,
 
       // Splat generation models (World Labs)
@@ -310,6 +311,7 @@ mod tests {
       assert_serialization(CommonModelType::Hunyuan3d3_1SmartTopology, "hunyuan_3d_3p1_topology");
       assert_serialization(CommonModelType::Tripo3dH3_1, "tripo3d_h3p1");
       assert_serialization(CommonModelType::MeshyV6, "meshy_v6");
+      assert_serialization(CommonModelType::MeshyV7p1, "meshy_v7p1");
       assert_serialization(CommonModelType::Rodin2_5Fast, "rodin_2p5_fast");
       // Splat generation models (World Labs)
       assert_serialization(CommonModelType::Marble0p1Mini, "marble_0p1_mini");
@@ -579,7 +581,7 @@ mod tests {
     #[test]
     fn all_variants() {
       let mut variants = CommonModelType::all_variants();
-      assert_eq!(variants.len(), 117);
+      assert_eq!(variants.len(), 118);
       // Image models
       assert_eq!(variants.pop_first(), Some(CommonModelType::Flux1Dev));
       assert_eq!(variants.pop_first(), Some(CommonModelType::Flux1Schnell));
@@ -693,6 +695,7 @@ mod tests {
       assert_eq!(variants.pop_first(), Some(CommonModelType::Hunyuan3d3_1SmartTopology));
       assert_eq!(variants.pop_first(), Some(CommonModelType::Tripo3dH3_1));
       assert_eq!(variants.pop_first(), Some(CommonModelType::MeshyV6));
+      assert_eq!(variants.pop_first(), Some(CommonModelType::MeshyV7p1));
       assert_eq!(variants.pop_first(), Some(CommonModelType::Rodin2_5Fast));
       // Splat generation models (World Labs)
       assert_eq!(variants.pop_first(), Some(CommonModelType::Marble0p1Mini));
