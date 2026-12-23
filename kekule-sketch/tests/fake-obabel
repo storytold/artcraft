@@ -1,0 +1,8 @@
+#!/usr/bin/env node
+const fs=require('fs'); const a=process.argv.slice(2);
+if(a[0]==='-V'){console.log('Open Babel 3.1.1 -- Nov  1 2026 -- 00:00:00');process.exit(0);}
+if(a[0]==='-L'){console.log('mol -- MDL MOL format\nsmi -- SMILES format\nxyz -- XYZ cartesian coordinates format\npdb -- Protein Data Bank format [Read-only]');process.exit(0);}
+const o=a.indexOf('-O'); let t=fs.readFileSync(a[0],'utf8');
+if(a.includes('--gen3d')) t=t.replace(/^(\s*[-\d.]+\s+[-\d.]+\s+)0\.0000/gm,'$11.2345');
+if(a.includes('--bad')){console.error('fake failure');process.exit(1);}
+fs.writeFileSync(a[o+1],t);console.error('1 molecule converted');
