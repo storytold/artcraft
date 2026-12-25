@@ -1,63 +1,86 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
+import { BaseDirectory } from "@tauri-apps/api/path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  downloadDir: vi.fn(async () => "/Users/alice/Downloads"),
-  downloadUrlToPath: vi.fn(async (_url: string, _path: string) => undefined),
-  promptDownloadLocationIfNeeded: vi.fn(
-    async (_url: string) => undefined as string | null | undefined,
-  ),
   uploadByKind: vi.fn(async () => undefined),
-  sanitizeExportFilename: vi.fn((rawName: string) => {
-    let withoutControl = "";
-    for (let i = 0; i < rawName.length; i += 1) {
-      const code = rawName.charCodeAt(i);
-      if (code >= 0x20 && code !== 0x7f) {
-        withoutControl += rawName[i];
-      }
-    }
-    return (
-      withoutControl
-        .replace(/[<>:"/\\|?*]/g, "-")
-        .replace(/\.{2,}/g, "-")
-        .replace(/^[\s.-]+|[\s.]+$/g, "") || "export"
-    );
-  }),
 }));
 
-vi.mock("@tauri-apps/api/path", () => ({
-  downloadDir: mocks.downloadDir,
-}));
-
-vi.mock("@storyteller/tauri-api", () => ({
-  downloadUrlToPath: mocks.downloadUrlToPath,
-  promptDownloadLocationIfNeeded: mocks.promptDownloadLocationIfNeeded,
-}));
-
-vi.mock("@storyteller/ui-video-editor", () => ({
-  kindFromMime: vi.fn(() => "video"),
-  sanitizeExportFilename: mocks.sanitizeExportFilename,
-}));
+vi.mock("@storyteller/ui-video-editor", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@storyteller/ui-video-editor")>();
+  return {
+    ...actual,
+    sanitizeExportFilename: vi.fn(actual.sanitizeExportFilename),
+  };
+});
 
 vi.mock("./upload-by-kind", () => ({
   uploadByKind: mocks.uploadByKind,
 }));
 
+import { sanitizeExportFilename } from "@storyteller/ui-video-editor";
 import {
   buildSafeDownloadPath,
   tauriExportSinkAdapter,
 } from "./export-sink-adapter";
 
 describe("export-sink-adapter path safety", () => {
+  let tempRoot: string;
+  let downloadsDir: string;
+  const blobContents = new Map<string, string>();
+  const uploadCalls: Array<{ url: string; filePath: string }> = [];
+
   beforeEach(() => {
     vi.clearAllMocks();
+    blobContents.clear();
+    uploadCalls.length = 0;
+    window.localStorage.clear();
+
+    tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "artcraft-export-sink-"));
+    downloadsDir = path.join(tempRoot, "Downloads");
+    fs.mkdirSync(downloadsDir, { recursive: true });
+
+    let nextBlobId = 0;
     vi.stubGlobal("URL", {
-      createObjectURL: vi.fn(() => "blob:mock-url"),
-      revokeObjectURL: vi.fn(),
+      createObjectURL: vi.fn((blob: Blob) => {
+        nextBlobId += 1;
+        const objectUrl = `blob:test-${nextBlobId}`;
+        // Store deterministic test payload associated with the created Blob.
+        blobContents.set(objectUrl, `blob:${blob.size}:${blob.type}`);
+        return objectUrl;
+      }),
+      revokeObjectURL: vi.fn((objectUrl: string) => {
+        blobContents.delete(objectUrl);
+      }),
+    });
+
+    mockIPC((cmd, payload) => {
+      if (cmd === "plugin:path|resolve_directory") {
+        const args = payload as { directory?: number } | undefined;
+        if (args?.directory === BaseDirectory.Download) {
+          return downloadsDir;
+        }
+      }
+      if (cmd === "plugin:upload|download") {
+        const args = payload as { url: string; filePath: string };
+        uploadCalls.push({ url: args.url, filePath: args.filePath });
+        // Exercise an actual filesystem write at the Tauri plugin:upload|download IPC boundary.
+        const data = blobContents.get(args.url) ?? "";
+        fs.writeFileSync(args.filePath, data, "utf8");
+        return args.filePath;
+      }
+      throw new Error(`Unexpected Tauri IPC command: ${cmd}`);
     });
   });
 
   afterEach(() => {
+    clearMocks();
     vi.unstubAllGlobals();
+    fs.rmSync(tempRoot, { recursive: true, force: true });
   });
 
   it("keeps resolved download paths directly inside POSIX and Windows directories", () => {
@@ -92,26 +115,53 @@ describe("export-sink-adapter path safety", () => {
 
   it("rejects an empty download directory or unsanitized escape", () => {
     expect(() => buildSafeDownloadPath("", "video.mp4")).toThrow();
-    mocks.sanitizeExportFilename.mockReturnValueOnce("../escape.mp4");
+    vi.mocked(sanitizeExportFilename).mockReturnValueOnce("../escape.mp4");
     expect(() => buildSafeDownloadPath("/Users/alice/Downloads", "../escape.mp4")).toThrow();
   });
 
-  it("sanitizes traversal artifact filenames before calling downloadUrlToPath", async () => {
-    mocks.downloadDir.mockResolvedValueOnce("/Users/alice/Downloads");
-    const saved = await tauriExportSinkAdapter.accept(
-      {
-        blob: new Blob(["data"], { type: "video/mp4" }),
-        filename: "../../.config/autostart/x.desktop",
-        mime: "video/mp4",
-      },
-      { saveToDisk: true, saveToLibrary: false },
-    );
+  it.each([
+    "../../.config/autostart/x.desktop",
+    "..\\..\\secret.mp4",
+    "COM\u00B9.mp4",
+  ])(
+    "sanitizes %s with the real sanitizer and writes only inside Downloads via Tauri IPC",
+    async (rawFilename) => {
+      const progressEvents: Array<{ destination: string; status: string }> = [];
+      const blob = new Blob(["rendered-video-bytes"], { type: "video/mp4" });
 
-    expect(mocks.downloadUrlToPath).toHaveBeenCalledTimes(1);
-    const [, targetPath] = mocks.downloadUrlToPath.mock.calls[0];
-    expect(targetPath.startsWith("/Users/alice/Downloads/")).toBe(true);
-    expect(targetPath.slice("/Users/alice/Downloads/".length)).not.toContain("/");
-    expect(targetPath).not.toContain("..");
-    expect(saved).toBe(targetPath);
-  });
+      const saved = await tauriExportSinkAdapter.accept(
+        {
+          blob,
+          filename: rawFilename,
+          mime: "video/mp4",
+        },
+        {
+          saveToDisk: true,
+          saveToLibrary: false,
+          onProgress: (event) => progressEvents.push(event),
+        },
+      );
+
+      expect(sanitizeExportFilename).toHaveBeenCalledWith(rawFilename);
+      expect(uploadCalls).toHaveLength(1);
+      expect(saved).toBe(uploadCalls[0].filePath);
+      expect(saved).not.toBeNull();
+
+      const resolvedSaved = path.resolve(saved as string);
+      const resolvedDownloads = path.resolve(downloadsDir);
+      expect(path.dirname(resolvedSaved)).toBe(resolvedDownloads);
+      expect(path.basename(resolvedSaved)).toBe(sanitizeExportFilename(rawFilename));
+
+      expect(fs.existsSync(resolvedSaved)).toBe(true);
+      expect(fs.readFileSync(resolvedSaved, "utf8")).toBe(
+        `blob:${blob.size}:${blob.type}`,
+      );
+      expect(fs.existsSync(path.join(tempRoot, "secret.mp4"))).toBe(false);
+      expect(fs.existsSync(path.join(tempRoot, ".config"))).toBe(false);
+      expect(progressEvents).toEqual([
+        { destination: "disk", status: "pending" },
+        { destination: "disk", status: "success" },
+      ]);
+    },
+  );
 });
