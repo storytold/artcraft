@@ -28,10 +28,26 @@ import {
   tauriExportSinkAdapter,
 } from "./export-sink-adapter";
 
+async function readBlobBytes(blob: Blob): Promise<Buffer> {
+  if (typeof blob.arrayBuffer === "function") {
+    return Buffer.from(await blob.arrayBuffer());
+  }
+  return new Promise<Buffer>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      resolve(Buffer.from(reader.result as ArrayBuffer));
+    };
+    reader.onerror = () => {
+      reject(reader.error ?? new Error("Failed to read Blob"));
+    };
+    reader.readAsArrayBuffer(blob);
+  });
+}
+
 describe("export-sink-adapter path safety", () => {
   let tempRoot: string;
   let downloadsDir: string;
-  const blobContents = new Map<string, string>();
+  const blobContents = new Map<string, Blob>();
   const uploadCalls: Array<{ url: string; filePath: string }> = [];
 
   beforeEach(() => {
@@ -49,8 +65,8 @@ describe("export-sink-adapter path safety", () => {
       createObjectURL: vi.fn((blob: Blob) => {
         nextBlobId += 1;
         const objectUrl = `blob:test-${nextBlobId}`;
-        // Store deterministic test payload associated with the created Blob.
-        blobContents.set(objectUrl, `blob:${blob.size}:${blob.type}`);
+        // Keep the Blob so the IPC handler can read and write its real bytes.
+        blobContents.set(objectUrl, blob);
         return objectUrl;
       }),
       revokeObjectURL: vi.fn((objectUrl: string) => {
@@ -58,7 +74,7 @@ describe("export-sink-adapter path safety", () => {
       }),
     });
 
-    mockIPC((cmd, payload) => {
+    mockIPC(async (cmd, payload) => {
       if (cmd === "plugin:path|resolve_directory") {
         const args = payload as { directory?: number } | undefined;
         if (args?.directory === BaseDirectory.Download) {
@@ -69,8 +85,12 @@ describe("export-sink-adapter path safety", () => {
         const args = payload as { url: string; filePath: string };
         uploadCalls.push({ url: args.url, filePath: args.filePath });
         // Exercise an actual filesystem write at the Tauri plugin:upload|download IPC boundary.
-        const data = blobContents.get(args.url) ?? "";
-        fs.writeFileSync(args.filePath, data, "utf8");
+        const blob = blobContents.get(args.url);
+        if (!blob) {
+          throw new Error(`Missing Blob for object URL: ${args.url}`);
+        }
+        const data = await readBlobBytes(blob);
+        fs.writeFileSync(args.filePath, data);
         return args.filePath;
       }
       throw new Error(`Unexpected Tauri IPC command: ${cmd}`);
@@ -153,8 +173,8 @@ describe("export-sink-adapter path safety", () => {
       expect(path.basename(resolvedSaved)).toBe(sanitizeExportFilename(rawFilename));
 
       expect(fs.existsSync(resolvedSaved)).toBe(true);
-      expect(fs.readFileSync(resolvedSaved, "utf8")).toBe(
-        `blob:${blob.size}:${blob.type}`,
+      expect(fs.readFileSync(resolvedSaved)).toEqual(
+        Buffer.from("rendered-video-bytes"),
       );
       expect(fs.existsSync(path.join(tempRoot, "secret.mp4"))).toBe(false);
       expect(fs.existsSync(path.join(tempRoot, ".config"))).toBe(false);
