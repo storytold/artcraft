@@ -37,6 +37,8 @@ pub enum CommonImageModel {
   GrokImagineImage,
   #[serde(rename = "grok_imagine_image_q")]
   GrokImagineImageQuality,
+  #[serde(rename = "ideogram_3")]
+  Ideogram3,
   #[serde(rename = "midjourney_7")]
   Midjourney7,
   #[serde(rename = "midjourney_7_niji")]
@@ -88,6 +90,7 @@ impl CommonImageModel {
       Self::GptImage2p6Sunburst => CommonModelType::GptImage2p6Sunburst,
       Self::GrokImagineImage => CommonModelType::GrokImagineImage,
       Self::GrokImagineImageQuality => CommonModelType::GrokImagineImageQuality,
+      Self::Ideogram3 => CommonModelType::Ideogram3,
       Self::Midjourney7 => CommonModelType::Midjourney7,
       Self::Midjourney7Niji => CommonModelType::Midjourney7Niji,
       Self::Midjourney8 => CommonModelType::Midjourney8,
@@ -194,11 +197,7 @@ mod tests {
       use strum::IntoEnumIterator;
       for variant in CommonImageModel::iter() {
         let model_type = variant.to_common_model_type();
-        assert_eq!(
-          model_type.get_model_class(), CommonModelClass::Image,
-          "{:?} mapped to {:?} which has class {:?}, expected Image",
-          variant, model_type, model_type.get_model_class(),
-        );
+        assert_eq!(model_type.get_model_class(), CommonModelClass::Image, "{:?} mapped to {:?} which has class {:?}, expected Image", variant, model_type, model_type.get_model_class(),);
       }
     }
   }
@@ -209,7 +208,7 @@ mod tests {
     #[test]
     fn variant_count() {
       use strum::IntoEnumIterator;
-      assert_eq!(CommonImageModel::iter().len(), 29);
+      assert_eq!(CommonImageModel::iter().len(), 30);
     }
 
     #[test]
@@ -228,11 +227,7 @@ mod tests {
       let valid = regex::Regex::new(r"^[a-z0-9_]+$").unwrap();
       for variant in CommonImageModel::iter() {
         let json = serde_json::to_string(&variant).unwrap().replace('"', "");
-        assert!(
-          valid.is_match(&json),
-          "{:?} serializes to {:?} which contains invalid characters",
-          variant, json,
-        );
+        assert!(valid.is_match(&json), "{:?} serializes to {:?} which contains invalid characters", variant, json,);
       }
     }
 
