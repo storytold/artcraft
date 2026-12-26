@@ -80,6 +80,107 @@ describe("moodboard document serialization", () => {
     expect(deserializeMoodboardDocument("{}")).toBeNull();
   });
 
+  it("drops stored link and media URLs that are not http(s)", () => {
+    const crafted = {
+      version: 1,
+      board: {
+        name: "Crafted",
+        itemOrder: ["link-evil", "link-ok", "image-evil"],
+        items: {
+          "link-evil": {
+            id: "link-evil",
+            kind: "link",
+            sectionId: null,
+            createdAt: 1,
+            tags: [],
+            aspect: 0.92,
+            rating: 0,
+            url: "javascript:alert(document.cookie)",
+            title: "Evil",
+            description: "",
+            image: "javascript:alert(1)",
+          },
+          "link-ok": {
+            id: "link-ok",
+            kind: "link",
+            sectionId: null,
+            createdAt: 2,
+            tags: [],
+            aspect: 0.92,
+            rating: 0,
+            url: "https://example.com/page",
+            title: "Ok",
+            description: "",
+            image: "https://cdn.example.com/thumb.png",
+          },
+          "image-evil": {
+            id: "image-evil",
+            kind: "image",
+            sectionId: null,
+            createdAt: 3,
+            tags: [],
+            aspect: 1,
+            rating: 0,
+            src: "javascript:alert(2)",
+            mediaId: "m_token",
+            naturalW: 10,
+            naturalH: 10,
+            caption: "",
+          },
+        },
+        sections: [],
+      },
+      canvas: {
+        nodes: {
+          "node-evil": {
+            id: "node-evil",
+            parentId: null,
+            x: 0,
+            y: 0,
+            width: 10,
+            height: 10,
+            rotation: 0,
+            zIndex: 0,
+            kind: "image",
+            src: "data:text/html,<script>alert(1)</script>",
+            mediaId: "m_node",
+            naturalW: 10,
+            naturalH: 10,
+          },
+          "node-group": {
+            id: "node-group",
+            parentId: null,
+            x: 0,
+            y: 0,
+            width: 10,
+            height: 10,
+            rotation: 0,
+            zIndex: 0,
+            kind: "group",
+            childIds: ["node-evil"],
+          },
+        },
+        rootOrder: ["node-evil", "node-group"],
+        viewport: { zoom: 1, pan: { x: 0, y: 0 } },
+        canvasSize: { width: 800, height: 600 },
+        gridSpacing: 32,
+        snapEnabled: true,
+      },
+    };
+
+    const restored = deserializeMoodboardDocument(JSON.stringify(crafted));
+
+    expect(restored?.board.items["link-evil"]).toBeUndefined();
+    expect(restored?.board.itemOrder).not.toContain("link-evil");
+    expect(restored?.board.items["link-ok"]).toBeDefined();
+    expect(
+      (restored?.board.items["image-evil"] as { src: string }).src,
+    ).toBe("");
+    const evilNode = restored?.canvas.nodes["node-evil"] as ImageNode;
+    expect(evilNode.src).toBe("");
+    expect(restored?.canvas.rootOrder).toContain("node-evil");
+  });
+
   it("gives unresolved tokens a visible placeholder that stays self-healing", () => {
     const document = serializeMoodboardDocument({
       board: buildBoard(),
