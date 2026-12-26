@@ -69,8 +69,7 @@ impl_mysql_enum_coders!(InferenceModelType);
 /// NB: Legacy API for older code.
 impl InferenceModelType {
   pub fn from_str(value: &str) -> Result<Self, String> {
-    Self::deserialize(StrDeserializer::<DeserializeError>::new(value))
-      .map_err(|_| format!("invalid value: {:?}", value))
+    Self::deserialize(StrDeserializer::<DeserializeError>::new(value)).map_err(|_| format!("invalid value: {:?}", value))
   }
 
   pub fn all_variants() -> BTreeSet<Self> {
@@ -115,6 +114,7 @@ impl InferenceModelType {
       CommonModelType::Seedream4p5 => Self::Seedream4p5,
       CommonModelType::Seedream5Lite => Self::Seedream5Lite,
       CommonModelType::Seedream5p5 => Self::Seedream5p5,
+      CommonModelType::Ideogram3 => Self::Ideogram3,
       CommonModelType::Seedream5p0Pro => Self::Seedream5p0Pro,
       CommonModelType::Seedream5p0ProUltra => Self::Seedream5p0ProUltra,
       CommonModelType::Midjourney => Self::Midjourney,
@@ -690,12 +690,7 @@ mod tests {
       // is consistent (no swapped variants).
       for common in CommonModelType::all_variants() {
         let inference = InferenceModelType::from_common_model_type(common);
-        assert_eq!(
-          common.to_str(),
-          inference.to_str(),
-          "mismatch: CommonModelType::{:?} -> InferenceModelType::{:?}",
-          common, inference,
-        );
+        assert_eq!(common.to_str(), inference.to_str(), "mismatch: CommonModelType::{:?} -> InferenceModelType::{:?}", common, inference,);
       }
     }
 
@@ -713,18 +708,9 @@ mod tests {
 
     #[test]
     fn spot_check_specific_mappings() {
-      assert_eq!(
-        InferenceModelType::from_common_model_type(CommonModelType::Flux1Dev),
-        InferenceModelType::Flux1Dev,
-      );
-      assert_eq!(
-        InferenceModelType::from_common_model_type(CommonModelType::Sora2Pro),
-        InferenceModelType::Sora2Pro,
-      );
-      assert_eq!(
-        InferenceModelType::from_common_model_type(CommonModelType::Marble0p1Plus),
-        InferenceModelType::Marble0p1Plus,
-      );
+      assert_eq!(InferenceModelType::from_common_model_type(CommonModelType::Flux1Dev), InferenceModelType::Flux1Dev,);
+      assert_eq!(InferenceModelType::from_common_model_type(CommonModelType::Sora2Pro), InferenceModelType::Sora2Pro,);
+      assert_eq!(InferenceModelType::from_common_model_type(CommonModelType::Marble0p1Plus), InferenceModelType::Marble0p1Plus,);
     }
   }
 
@@ -748,7 +734,7 @@ mod tests {
 
     #[test]
     fn serialized_length_ok_for_database() {
-      const MAX_LENGTH : usize = 32;
+      const MAX_LENGTH: usize = 32;
       for variant in InferenceModelType::all_variants() {
         let serialized = variant.to_str();
         assert!(serialized.len() > 0, "variant {:?} is too short", variant);

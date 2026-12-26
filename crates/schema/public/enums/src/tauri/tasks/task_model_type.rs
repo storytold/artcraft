@@ -29,6 +29,8 @@ pub enum TaskModelType {
   FluxProKontextMax,
   #[serde(rename = "gemini_25_flash")]
   Gemini25Flash,
+  #[serde(rename = "ideogram_3")]
+  Ideogram3,
   #[serde(rename = "nano_banana")]
   NanoBanana,
   #[serde(rename = "nano_banana_2")]
@@ -171,6 +173,7 @@ impl TaskModelType {
       Self::NanoBanana => "nano_banana",
       Self::NanoBanana2 => "nano_banana_2",
       Self::NanoBanana2p1 => "nano_banana_2p1",
+      Self::Ideogram3 => "ideogram_3",
       Self::NanoBanana3 => "nano_banana_3",
       Self::NanoBananaPro => "nano_banana_pro",
       Self::GptImage1 => "gpt_image_1",
@@ -240,6 +243,7 @@ impl TaskModelType {
       "nano_banana" => Ok(Self::NanoBanana),
       "nano_banana_2" => Ok(Self::NanoBanana2),
       "nano_banana_2p1" => Ok(Self::NanoBanana2p1),
+      "ideogram_3" => Ok(Self::Ideogram3),
       "nano_banana_3" => Ok(Self::NanoBanana3),
       "nano_banana_pro" => Ok(Self::NanoBananaPro),
       "gpt_image_1" => Ok(Self::GptImage1),
@@ -312,6 +316,7 @@ impl TaskModelType {
       Self::NanoBanana,
       Self::NanoBanana2,
       Self::NanoBanana2p1,
+      Self::Ideogram3,
       Self::NanoBanana3,
       Self::NanoBananaPro,
       Self::GptImage1,
@@ -390,6 +395,7 @@ mod tests {
       assert_serialization(TaskModelType::NanoBanana, "nano_banana");
       assert_serialization(TaskModelType::NanoBanana2, "nano_banana_2");
       assert_serialization(TaskModelType::NanoBanana2p1, "nano_banana_2p1");
+      assert_serialization(TaskModelType::Ideogram3, "ideogram_3");
       assert_serialization(TaskModelType::NanoBanana3, "nano_banana_3");
       assert_serialization(TaskModelType::NanoBananaPro, "nano_banana_pro");
       assert_serialization(TaskModelType::GptImage1, "gpt_image_1");
@@ -583,7 +589,7 @@ mod tests {
     #[test]
     fn all_variants() {
       let mut variants = TaskModelType::all_variants();
-      assert_eq!(variants.len(), 61);
+      assert_eq!(variants.len(), 62);
       // Image models
       assert_eq!(variants.pop_first(), Some(TaskModelType::Flux1Dev));
       assert_eq!(variants.pop_first(), Some(TaskModelType::Flux1Schnell));
@@ -593,6 +599,7 @@ mod tests {
       assert_eq!(variants.pop_first(), Some(TaskModelType::FluxPro11Ultra));
       assert_eq!(variants.pop_first(), Some(TaskModelType::FluxProKontextMax));
       assert_eq!(variants.pop_first(), Some(TaskModelType::Gemini25Flash));
+      assert_eq!(variants.pop_first(), Some(TaskModelType::Ideogram3));
       assert_eq!(variants.pop_first(), Some(TaskModelType::NanoBanana));
       assert_eq!(variants.pop_first(), Some(TaskModelType::NanoBanana2));
       assert_eq!(variants.pop_first(), Some(TaskModelType::NanoBanana2p1));

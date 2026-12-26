@@ -11,6 +11,7 @@ pub mod gpt_image_2;
 pub(crate) mod gpt_image_2p5_common_cost;
 pub mod gpt_image_2p5_flare;
 pub mod gpt_image_2p5_sunburst;
+pub mod ideogram_3;
 pub mod midjourney_7;
 pub mod midjourney_7_niji;
 pub mod midjourney_8;
