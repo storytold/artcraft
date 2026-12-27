@@ -74,13 +74,13 @@ export function deserializeMoodboardDocument(
   const document = parsed as MoodboardDocument;
   if (!document.board || typeof document.board !== "object") return null;
 
-  const items: Record<string, BoardItem> = {};
+  const items: Record<string, BoardItem> = Object.create(null);
   for (const [id, item] of Object.entries(document.board.items ?? {})) {
     const sanitized = sanitizeBoardItem(item);
     if (sanitized) items[id] = sanitized;
   }
   const canvas = { ...EMPTY_CANVAS_DOCUMENT, ...(document.canvas ?? {}) };
-  const nodes: Record<string, MoodboardNode> = {};
+  const nodes: Record<string, MoodboardNode> = Object.create(null);
   for (const [id, node] of Object.entries(canvas.nodes ?? {})) {
     nodes[id] = sanitizeCanvasNode(node);
   }
@@ -102,7 +102,8 @@ export function deserializeMoodboardDocument(
 }
 
 // Stored documents come from the server or localStorage, so their URLs are
-// untrusted. Only http(s) may reach a link href or a media src.
+// untrusted. Links may only be http(s); media may be http(s) or inline
+// image/video data.
 const isSafeRemoteUrl = (value: unknown): value is string => {
   if (typeof value !== "string" || value.length === 0) return false;
   try {
@@ -113,10 +114,15 @@ const isSafeRemoteUrl = (value: unknown): value is string => {
   }
 };
 
+const isSafeMediaSrc = (value: unknown): value is string =>
+  isSafeRemoteUrl(value) ||
+  (typeof value === "string" &&
+    (value.startsWith("data:image/") || value.startsWith("data:video/")));
+
 const sanitizeBoardItem = (item: BoardItem): BoardItem | null => {
   if (!item || typeof item !== "object") return null;
   if (item.kind === "image" || item.kind === "video") {
-    return { ...item, src: isSafeRemoteUrl(item.src) ? item.src : "" };
+    return { ...item, src: isSafeMediaSrc(item.src) ? item.src : "" };
   }
   if (item.kind === "link") {
     if (!isSafeRemoteUrl(item.url)) return null;
@@ -130,7 +136,7 @@ const sanitizeBoardItem = (item: BoardItem): BoardItem | null => {
 
 const sanitizeCanvasNode = (node: MoodboardNode): MoodboardNode => {
   if (node.kind === "image" || node.kind === "video") {
-    return { ...node, src: isSafeRemoteUrl(node.src) ? node.src : "" };
+    return { ...node, src: isSafeMediaSrc(node.src) ? node.src : "" };
   }
   return node;
 };
