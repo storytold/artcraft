@@ -194,7 +194,7 @@ it("redoes a paste in a scene that was undone and redone too", async () => {
   expect(editor.scenes.getActiveScene().tracks).toEqual(pasted);
 });
 
-it("adds a title only once when it is undone from another scene", async () => {
+it("undoes and redoes an added title in its own scene while another one is open", async () => {
   const first = editor.scenes.getActiveScene();
   const second = buildDefaultScene({ name: "Second scene", isMain: false });
   editor.scenes.setScenes({ scenes: [first, second] });
@@ -206,7 +206,8 @@ it("adds a title only once when it is undone from another scene", async () => {
   expect(tracksOf(first.id)).toEqual(first.tracks);
   expect(tracksOf(second.id)).toEqual(second.tracks);
 
-  await editor.scenes.switchToScene({ sceneId: first.id });
   editor.command.redo();
   expect(tracksOf(first.id)).toEqual(created);
+  expect(tracksOf(second.id)).toEqual(second.tracks);
+  expect(editor.selection.getSelectedElements()).toEqual([]);
 });

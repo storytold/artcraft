@@ -50,7 +50,13 @@ export class InsertElementCommand extends Command {
 
   execute(): CommandResult | undefined {
     const editor = EditorCore.getInstance();
-    const scene = editor.scenes.getActiveScene();
+    // A redo goes to the scene of the first run, even while another one is open.
+    const scene = this.sceneId
+      ? editor.scenes.getScenes().find(({ id }) => id === this.sceneId)
+      : editor.scenes.getActiveScene();
+    if (!scene) {
+      return;
+    }
     this.sceneId = scene.id;
     this.savedState = scene.tracks;
 
@@ -116,7 +122,12 @@ export class InsertElementCommand extends Command {
       }
     }
 
-    editor.timeline.updateTracks(updatedTracks);
+    editor.timeline.updateTracks(updatedTracks, { sceneId: this.sceneId });
+
+    // A clip of a scene that isn't open can't be selected.
+    if (editor.scenes.getActiveSceneOrNull()?.id !== this.sceneId) {
+      return;
+    }
 
     return {
       selection: {
