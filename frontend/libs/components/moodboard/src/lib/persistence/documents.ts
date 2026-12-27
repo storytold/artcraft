@@ -81,8 +81,24 @@ export function deserializeMoodboardDocument(
   }
   const canvas = { ...EMPTY_CANVAS_DOCUMENT, ...(document.canvas ?? {}) };
   const nodes: Record<string, MoodboardNode> = Object.create(null);
+  const droppedNodeIds = new Set<string>();
   for (const [id, node] of Object.entries(canvas.nodes ?? {})) {
-    nodes[id] = sanitizeCanvasNode(node);
+    const sanitized = sanitizeCanvasNode(node);
+    if (sanitized) nodes[id] = sanitized;
+    else droppedNodeIds.add(id);
+  }
+  if (droppedNodeIds.size > 0) {
+    for (const [id, node] of Object.entries(nodes)) {
+      if (
+        (node.kind === "group" || node.kind === "card") &&
+        node.childIds.some((child) => droppedNodeIds.has(child))
+      ) {
+        nodes[id] = {
+          ...node,
+          childIds: node.childIds.filter((child) => !droppedNodeIds.has(child)),
+        };
+      }
+    }
   }
 
   return {
@@ -134,7 +150,8 @@ const sanitizeBoardItem = (item: BoardItem): BoardItem | null => {
   return item;
 };
 
-const sanitizeCanvasNode = (node: MoodboardNode): MoodboardNode => {
+const sanitizeCanvasNode = (node: MoodboardNode): MoodboardNode | null => {
+  if (!node || typeof node !== "object") return null;
   if (node.kind === "image" || node.kind === "video") {
     return { ...node, src: isSafeMediaSrc(node.src) ? node.src : "" };
   }
