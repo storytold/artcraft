@@ -16,6 +16,7 @@ interface DuplicateElementsParams {
 
 export class DuplicateElementsCommand extends Command {
   private duplicatedElements: { trackId: string; elementId: string }[] = [];
+  private sceneId: string | undefined;
   private savedState: SceneTracks | null = null;
   private duplicatedState: SceneTracks | null = null;
   private elements: DuplicateElementsParams["elements"];
@@ -27,7 +28,9 @@ export class DuplicateElementsCommand extends Command {
 
   execute(): CommandResult | undefined {
     const editor = EditorCore.getInstance();
-    this.savedState = editor.scenes.getActiveScene().tracks;
+    const scene = editor.scenes.getActiveScene();
+    this.sceneId = scene.id;
+    this.savedState = scene.tracks;
     this.duplicatedElements = [];
 
     let updatedTracks = this.savedState;
@@ -103,9 +106,15 @@ export class DuplicateElementsCommand extends Command {
   redo(): CommandResult | undefined {
     if (!this.duplicatedState) return undefined;
 
-    EditorCore.getInstance().timeline.updateTracks(this.duplicatedState);
+    const editor = EditorCore.getInstance();
+    editor.timeline.updateTracks(this.duplicatedState, {
+      sceneId: this.sceneId,
+    });
 
-    if (this.duplicatedElements.length > 0) {
+    // Clips of a scene that isn't open can't be selected.
+    const isSceneOpen =
+      editor.scenes.getActiveSceneOrNull()?.id === this.sceneId;
+    if (isSceneOpen && this.duplicatedElements.length > 0) {
       return createElementSelectionResult(this.duplicatedElements);
     }
     return undefined;
@@ -114,7 +123,7 @@ export class DuplicateElementsCommand extends Command {
   undo(): void {
     if (this.savedState) {
       const editor = EditorCore.getInstance();
-      editor.timeline.updateTracks(this.savedState);
+      editor.timeline.updateTracks(this.savedState, { sceneId: this.sceneId });
     }
   }
 

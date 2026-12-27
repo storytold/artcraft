@@ -22,6 +22,7 @@ import {
 } from "../../../wasm";
 
 export class PasteCommand extends Command {
+  private sceneId: string | undefined;
   private savedState: SceneTracks | null = null;
   private pastedState: SceneTracks | null = null;
   private pastedElements: { trackId: string; elementId: string }[] = [];
@@ -44,7 +45,9 @@ export class PasteCommand extends Command {
     if (this.clipboardItems.length === 0) return undefined;
 
     const editor = EditorCore.getInstance();
-    this.savedState = editor.scenes.getActiveScene().tracks;
+    const scene = editor.scenes.getActiveScene();
+    this.sceneId = scene.id;
+    this.savedState = scene.tracks;
     this.pastedElements = [];
 
     const minStart = this.clipboardItems.reduce(
@@ -156,9 +159,13 @@ export class PasteCommand extends Command {
   redo(): CommandResult | undefined {
     if (!this.pastedState) return undefined;
 
-    EditorCore.getInstance().timeline.updateTracks(this.pastedState);
+    const editor = EditorCore.getInstance();
+    editor.timeline.updateTracks(this.pastedState, { sceneId: this.sceneId });
 
-    if (this.pastedElements.length > 0) {
+    // Clips of a scene that isn't open can't be selected.
+    const isSceneOpen =
+      editor.scenes.getActiveSceneOrNull()?.id === this.sceneId;
+    if (isSceneOpen && this.pastedElements.length > 0) {
       return createElementSelectionResult(this.pastedElements);
     }
     return undefined;
@@ -167,7 +174,7 @@ export class PasteCommand extends Command {
   undo(): void {
     if (this.savedState) {
       const editor = EditorCore.getInstance();
-      editor.timeline.updateTracks(this.savedState);
+      editor.timeline.updateTracks(this.savedState, { sceneId: this.sceneId });
     }
   }
 

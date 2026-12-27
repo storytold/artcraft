@@ -60,6 +60,25 @@ function findCreatedClip(): ElementRef {
   return created[0];
 }
 
+const COPY_CASES = [
+  {
+    name: "pasting a clip",
+    create: () => {
+      editor.selection.setSelectedElements({ elements: [clipRef] });
+      editor.clipboard.copy();
+      editor.clipboard.paste({ time: seconds(1) });
+    },
+  },
+  {
+    name: "duplicating a clip",
+    create: () => editor.timeline.duplicateElements({ elements: [clipRef] }),
+  },
+  {
+    name: "extracting the audio of a clip",
+    create: () => editor.timeline.toggleSourceAudioSeparation(clipRef),
+  },
+];
+
 it.each([
   {
     name: "adding a title",
@@ -77,22 +96,7 @@ it.each([
         placement: { mode: "auto" },
       }),
   },
-  {
-    name: "pasting a clip",
-    create: () => {
-      editor.selection.setSelectedElements({ elements: [clipRef] });
-      editor.clipboard.copy();
-      editor.clipboard.paste({ time: seconds(1) });
-    },
-  },
-  {
-    name: "duplicating a clip",
-    create: () => editor.timeline.duplicateElements({ elements: [clipRef] }),
-  },
-  {
-    name: "extracting the audio of a clip",
-    create: () => editor.timeline.toggleSourceAudioSeparation(clipRef),
-  },
+  ...COPY_CASES,
 ])("redoes a move that followed $name", ({ create }) => {
   create();
   const created = findCreatedClip();
@@ -115,3 +119,53 @@ it.each([
 
   expect(editor.scenes.getActiveScene().tracks).toEqual(tracks);
 });
+
+const SNAPSHOT_CASES = [
+  ...COPY_CASES,
+  {
+    name: "restoring the extracted audio of a clip",
+    create: () => {
+      editor.timeline.toggleSourceAudioSeparation(clipRef);
+      editor.timeline.toggleSourceAudioSeparation(clipRef);
+    },
+  },
+];
+
+const tracksOf = (sceneId: string) =>
+  editor.scenes.getScenes().find((scene) => scene.id === sceneId)?.tracks;
+
+it.each(SNAPSHOT_CASES)(
+  "undoes and redoes $name in its own scene while another one is open",
+  async ({ create }) => {
+    const first = editor.scenes.getActiveScene();
+    const second = buildDefaultScene({ name: "Second scene", isMain: false });
+    editor.scenes.setScenes({ scenes: [first, second] });
+    create();
+    const created = tracksOf(first.id);
+    await editor.scenes.switchToScene({ sceneId: second.id });
+
+    while (editor.command.canUndo()) editor.command.undo();
+    expect(tracksOf(first.id)).toEqual(first.tracks);
+    expect(editor.scenes.getActiveScene()).toBe(second);
+
+    editor.selection.clearSelection();
+    while (editor.command.canRedo()) editor.command.redo();
+    expect(tracksOf(first.id)).toEqual(created);
+    expect(editor.scenes.getActiveScene()).toBe(second);
+    expect(editor.selection.getSelectedElements()).toEqual([]);
+  },
+);
+
+it.each(SNAPSHOT_CASES)(
+  "leaves the open scene alone when the scene of $name is gone",
+  ({ create }) => {
+    create();
+    const other = buildDefaultScene({ name: "Other scene", isMain: true });
+    editor.scenes.setScenes({ scenes: [other], activeSceneId: other.id });
+
+    while (editor.command.canUndo()) editor.command.undo();
+    while (editor.command.canRedo()) editor.command.redo();
+
+    expect(editor.scenes.getScenes()).toEqual([other]);
+  },
+);
