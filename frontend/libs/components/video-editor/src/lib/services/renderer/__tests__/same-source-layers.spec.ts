@@ -182,3 +182,20 @@ describe("several layers that show the same video", () => {
     ]);
   });
 });
+
+describe("videoCache", () => {
+  it("reads and clears a video without a reader number", async () => {
+    const file = new File([], "clip.mp4");
+    const frame = await videoCache.getFrameAt({
+      mediaId: "media",
+      file,
+      time: 2,
+    });
+
+    expect(frame?.timestamp).toBe(2);
+    expect(videoCache.getStats().totalSinks).toBe(1);
+
+    videoCache.clearAll();
+    expect(videoCache.getStats().totalSinks).toBe(0);
+  });
+});
