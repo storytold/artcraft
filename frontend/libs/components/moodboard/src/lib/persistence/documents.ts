@@ -91,7 +91,6 @@ export function deserializeMoodboardDocument(
     for (const [id, node] of Object.entries(nodes)) {
       if (
         (node.kind === "group" || node.kind === "card") &&
-        Array.isArray(node.childIds) &&
         node.childIds.some((child) => droppedNodeIds.has(child))
       ) {
         nodes[id] = {
@@ -155,6 +154,12 @@ const sanitizeCanvasNode = (node: MoodboardNode): MoodboardNode | null => {
   if (!node || typeof node !== "object") return null;
   if (node.kind === "image" || node.kind === "video") {
     return { ...node, src: isSafeMediaSrc(node.src) ? node.src : "" };
+  }
+  if (node.kind === "group" || node.kind === "card") {
+    return {
+      ...node,
+      childIds: Array.isArray(node.childIds) ? node.childIds : [],
+    };
   }
   return node;
 };

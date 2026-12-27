@@ -236,14 +236,19 @@ describe("moodboard document serialization", () => {
     expect((restored?.canvas.nodes["g"] as GroupNode).childIds).toEqual([]);
   });
 
-  it("tolerates containers without a childIds array while pruning", () => {
-    const raw =
-      '{"board":{},"canvas":{"nodes":{"n":false,"g":{"id":"g","kind":"group"}},"rootOrder":["n","g"]}}';
-    const restored = deserializeMoodboardDocument(raw);
+  it("normalizes containers without a childIds array, with or without dropped nodes", () => {
+    const withDropped = deserializeMoodboardDocument(
+      '{"board":{},"canvas":{"nodes":{"n":false,"g":{"id":"g","kind":"group"}},"rootOrder":["n","g"]}}',
+    );
+    expect(withDropped?.canvas.nodes["n"]).toBeUndefined();
+    expect(
+      (withDropped?.canvas.nodes["g"] as GroupNode).childIds,
+    ).toEqual([]);
 
-    expect(restored).not.toBeNull();
-    expect(restored?.canvas.nodes["n"]).toBeUndefined();
-    expect(restored?.canvas.nodes["g"]).toBeDefined();
+    const intact = deserializeMoodboardDocument(
+      '{"board":{},"canvas":{"nodes":{"g":{"id":"g","kind":"group"}},"rootOrder":["g"]}}',
+    );
+    expect((intact?.canvas.nodes["g"] as GroupNode).childIds).toEqual([]);
   });
 
   it("gives unresolved tokens a visible placeholder that stays self-healing", () => {
