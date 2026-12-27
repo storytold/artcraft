@@ -24,13 +24,22 @@ export class MediaManager {
   // and the handle's id is the stable identifier the editor stores in
   // project state. Returns the existing entry (idempotent no-op) when
   // the asset id is already in the bin so re-imports of the same gallery
-  // token don't produce duplicate rows.
+  // token don't produce duplicate rows. Returns null when the project that
+  // the asset was imported for is no longer the open one.
   async addMediaAsset({
+    projectId,
     asset,
   }: {
     projectId?: string;
     asset: MediaAsset;
   }): Promise<MediaAsset | null> {
+    if (
+      projectId !== undefined &&
+      projectId !== this.editor.project.getActive()?.metadata.id
+    ) {
+      return null;
+    }
+
     const existing = this.assets.find((a) => a.id === asset.id);
     if (existing) {
       return existing;

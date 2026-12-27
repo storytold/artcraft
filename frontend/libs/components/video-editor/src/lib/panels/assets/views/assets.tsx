@@ -95,15 +95,17 @@ export function MediaView() {
             mediaSource,
             onProgress: ({ progress }) => setProgress(progress),
           });
+          const addedAssets: MediaAsset[] = [];
           for (const asset of processedAssets) {
-            await editor.media.addMediaAsset({
+            const added = await editor.media.addMediaAsset({
               projectId: activeProject.metadata.id,
               asset,
             });
+            if (added) addedAssets.push(added);
           }
           return {
-            uploadedCount: processedAssets.length,
-            assetNames: processedAssets.map((asset) => asset.name),
+            uploadedCount: addedAssets.length,
+            assetNames: addedAssets.map((asset) => asset.name),
           };
         },
       });
@@ -205,15 +207,17 @@ export function MediaView() {
             existingResolved: successes.map((entry) => entry.resolved),
             onProgress: ({ progress }) => setProgress(progress),
           });
+          const addedAssets: MediaAsset[] = [];
           for (const asset of processedAssets) {
-            await editor.media.addMediaAsset({
+            const added = await editor.media.addMediaAsset({
               projectId: activeProject.metadata.id,
               asset,
             });
+            if (added) addedAssets.push(added);
           }
           return {
-            uploadedCount: processedAssets.length,
-            assetNames: processedAssets.map((asset) => asset.name),
+            uploadedCount: addedAssets.length,
+            assetNames: addedAssets.map((asset) => asset.name),
           };
         },
       });

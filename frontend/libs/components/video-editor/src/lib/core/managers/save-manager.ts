@@ -8,6 +8,7 @@ export class SaveManager {
   private debounceMs: number;
   private isPaused = false;
   private isSaving = false;
+  private runningSave: Promise<void> | null = null;
   private hasPendingSave = false;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private unsubscribeHandlers: Array<() => void> = [];
@@ -63,6 +64,10 @@ export class SaveManager {
   }
 
   async flush(): Promise<void> {
+    // A save that is already running may have started before the last edit.
+    while (this.runningSave) {
+      await this.runningSave.catch(() => {});
+    }
     this.hasPendingSave = true;
     await this.saveNow();
   }
@@ -95,9 +100,11 @@ export class SaveManager {
     this.clearTimer();
 
     try {
-      await this.editor.project.saveCurrentProject();
+      this.runningSave = this.editor.project.saveCurrentProject();
+      await this.runningSave;
     } finally {
       this.isSaving = false;
+      this.runningSave = null;
       if (this.hasPendingSave) {
         this.queueSave();
       }

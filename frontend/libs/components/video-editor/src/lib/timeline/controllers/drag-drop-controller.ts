@@ -543,12 +543,14 @@ export class DragDropController {
       // Sequential on purpose: each iteration reads getSceneTracks()
       // to decide placement (reuse empty main vs new track) and that
       // decision depends on the effects of prior inserts.
+      const addedAssets: MediaAsset[] = [];
       for (const asset of processedAssets) {
         const createdAsset = await this.config.addMediaAsset({
           projectId,
           asset,
         });
         if (!createdAsset) continue;
+        addedAssets.push(createdAsset);
 
         const duration = toElementDurationTicks({
           seconds: createdAsset.duration,
@@ -607,8 +609,8 @@ export class DragDropController {
       }
 
       return {
-        uploadedCount: processedAssets.length,
-        assetNames: processedAssets.map((asset) => asset.name),
+        uploadedCount: addedAssets.length,
+        assetNames: addedAssets.map((asset) => asset.name),
       };
     };
 

@@ -73,6 +73,13 @@ export function usePasteMedia() {
               toast,
               mediaSource,
             });
+            // Another project may have been opened in the meantime.
+            if (
+              editor.project.getActive()?.metadata.id !==
+              activeProject.metadata.id
+            ) {
+              return { uploadedCount: 0 };
+            }
             const startTime = editor.playback.getCurrentTime();
 
             for (const asset of processedAssets) {
