@@ -84,7 +84,10 @@ describe("export-sink-adapter path safety", () => {
       if (cmd === "plugin:upload|download") {
         const args = payload as { url: string; filePath: string };
         uploadCalls.push({ url: args.url, filePath: args.filePath });
-        // Exercise an actual filesystem write at the Tauri plugin:upload|download IPC boundary.
+        // Simulate the IPC write target in a temp dir so tests check both
+        // the sanitized path forwarded across `plugin:upload|download` and the
+        // Blob bytes written there (this mocks the native Tauri backend rather
+        // than testing Rust/OS-level filesystem canonicalization).
         const blob = blobContents.get(args.url);
         if (!blob) {
           throw new Error(`Missing Blob for object URL: ${args.url}`);

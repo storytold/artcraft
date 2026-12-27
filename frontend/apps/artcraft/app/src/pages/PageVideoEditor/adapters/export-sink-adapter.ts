@@ -27,6 +27,15 @@ import { uploadByKind } from "./upload-by-kind";
 
 const inFlight = new Set<string>();
 
+/**
+ * Builds a single-segment download path directly inside `directory` via
+ * frontend lexical filename sanitization and string-prefix validation.
+ *
+ * Scope: this guards against path-traversal segments and separators in the
+ * constructed path string before calling Tauri (`downloadUrlToPath`); it does
+ * not resolve symlinks/junctions or enforce OS-level containment inside the
+ * native `tauri-plugin-upload` plugin.
+ */
 export function buildSafeDownloadPath(
   directory: string,
   filename: string,
