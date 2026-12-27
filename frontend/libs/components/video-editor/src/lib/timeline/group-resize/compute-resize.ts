@@ -1,3 +1,4 @@
+import { shiftAnimationsForStartChange } from "../../animation";
 import {
   getSourceSpanAtClipTime,
   getTimelineDurationForSourceSpan,
@@ -146,6 +147,12 @@ function buildResizeUpdate({
         trimEnd: member.trimEnd,
         startTime: addMediaTime({ a: member.startTime, b: deltaTime }),
         duration: subMediaTime({ a: member.duration, b: deltaTime }),
+        ...(member.animations && {
+          animations: shiftAnimationsForStartChange({
+            animations: member.animations,
+            startDelta: deltaTime,
+          }),
+        }),
       },
     };
   }

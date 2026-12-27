@@ -14,6 +14,7 @@ export {
   retimeElementKeyframe,
   setBindingComponentChannel,
   setChannel,
+  shiftAnimationsForStartChange,
   splitAnimationsAtTime,
   updateScalarKeyframeCurve,
   upsertPathKeyframe,
