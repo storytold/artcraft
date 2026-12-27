@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   VideoEditor,
   EditorCore,
@@ -65,11 +65,6 @@ export function PageVideoEditor() {
     [assetGalleryAdapter],
   );
 
-  // Stable transient id so StrictMode + adapter ref churn don't
-  // reset the project on every effect re-run.
-  const transientIdRef = useRef<string>(`local-${crypto.randomUUID()}`);
-  const resolvedProjectId = transientIdRef.current;
-
   useEffect(() => {
     // Explicit initialize before EditorProvider mounts so the Tauri
     // adapter bundle wins the first-call-wins idempotent semantics.
@@ -78,8 +73,12 @@ export function PageVideoEditor() {
     });
     const editor = EditorCore.getInstance();
 
-    if (editor.project.getActive()?.metadata.id !== resolvedProjectId) {
-      const project = buildBootstrapProject({ id: resolvedProjectId });
+    // Switching tabs unmounts this page but not the editor, so only start a
+    // new project when none is open.
+    if (!editor.project.getActive()) {
+      const project = buildBootstrapProject({
+        id: `local-${crypto.randomUUID()}`,
+      });
       editor.project.setActiveProject({ project });
       editor.scenes.initializeScenes({
         scenes: project.scenes,
@@ -87,7 +86,7 @@ export function PageVideoEditor() {
       });
     }
     setReady(true);
-  }, [resolvedProjectId, adapters]);
+  }, [adapters]);
 
   if (!ready) return null;
 
