@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { listen } from "@tauri-apps/api/event";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import {
   PageDraw as PageDrawLib,
   useSceneStore,
@@ -46,8 +46,11 @@ const mapResolution = (res?: string): CommonResolution | undefined => {
 // These listeners wire Tauri backend events into the shared Zustand store.
 // They live here so the lib itself has no Tauri imports, and at module level
 // because this page is unmounted while another tab is open.
+const tauriListeners: Promise<UnlistenFn>[] = [];
 const onTauriEvent = <T,>(name: string, handler: (event: T) => Promise<void>) => {
-  void listen<BasicEventWrapper<T>>(name, (event) => handler(event.payload.data));
+  tauriListeners.push(
+    listen<BasicEventWrapper<T>>(name, (event) => handler(event.payload.data)),
+  );
 };
 
 const bridgeTauriEvents = () => {
@@ -101,6 +104,12 @@ const bridgeTauriEvents = () => {
   );
 };
 bridgeTauriEvents();
+
+// In development, a hot update runs this module again. Without this, each one
+// would leave another set of listeners behind.
+import.meta.hot?.dispose(() => {
+  tauriListeners.forEach((listener) => void listener.then((unlisten) => unlisten()));
+});
 
 // ─── TauriPageDrawAdapter ──────────────────────────────────────────────────────
 const useTauriAdapter = (): PageDrawAdapter => {
