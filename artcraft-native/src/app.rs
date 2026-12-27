@@ -263,6 +263,9 @@ impl ArtcraftApp {
               FeedNotice::Completed => {
                 self.toasts.success(format!("{} generation complete!", kind.label()));
                 self.backend.refresh_credits();
+                if self.page == Page::Library {
+                  self.refresh_library();
+                }
               },
               FeedNotice::Failed(reason) => self.toasts.error(reason),
               FeedNotice::LoadBatch { job_token, batch_token } => {
@@ -297,6 +300,9 @@ impl ArtcraftApp {
       Event::Batch { job_token, items } => {
         let kind = self.batch_kinds.remove(&job_token).unwrap_or(MediaKind::Image);
         self.feed_mut(FeedKey::of(kind)).apply_batch(kind, &items);
+        if self.library.library_started() {
+          self.library.apply_batch(kind, &items);
+        }
       },
       Event::Prompt(prompt) => {
         if let Some(text) = &prompt.maybe_positive_prompt {
@@ -516,9 +522,22 @@ impl ArtcraftApp {
   fn navigate(&mut self, page: Page) {
     if page != self.page {
       self.player.stop();
+      if page == Page::Library {
+        self.refresh_library();
+      }
     }
     self.page = page;
     self.lightbox = None;
+  }
+
+  /// Brings what was made since the library loaded into it (its first load is the page's).
+  fn refresh_library(&mut self) {
+    let Some(user) = &self.user else {
+      return;
+    };
+    if self.library.refresh_library() {
+      self.backend.load_library(FeedKey::Library.name().to_owned(), user.username.clone(), FeedKey::Library.media_classes(), 0);
+    }
   }
 
   fn request_prompt(&mut self, prompt_token: Option<String>) {

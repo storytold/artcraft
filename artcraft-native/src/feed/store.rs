@@ -187,13 +187,29 @@ impl FeedStore {
     Some(self.next_page)
   }
 
+  /// Whether to fetch the first page again, for what was made since it loaded. Items and the place
+  /// in the library are kept.
+  pub fn refresh_library(&mut self) -> bool {
+    if self.loading || self.next_page == 0 {
+      return false;
+    }
+    self.loading = true;
+    true
+  }
+
   pub fn apply_library_page(&mut self, kind: MediaKind, page: u32, files: &[MediaFile], total_pages: u32) {
     self.loading = false;
-    if page != self.next_page {
+    let refresh = page == 0 && self.next_page > 0;
+    if page != self.next_page && !refresh {
       return;
     }
+    let caught_up = files.iter().any(|f| self.find(&f.token).is_some());
     for file in files {
       self.push_item(feed_item(kind, file));
+    }
+    // More than a page is new: read on from here, so nothing between is skipped.
+    if refresh && caught_up {
+      return;
     }
     self.next_page = page + 1;
     self.has_more = self.next_page < total_pages;
@@ -309,6 +325,10 @@ mod tests {
     .expect("job json")
   }
 
+  fn file(token: &str) -> MediaFile {
+    MediaFile { token: token.into(), ..Default::default() }
+  }
+
   fn now_rfc3339() -> String {
     chrono::Utc::now().to_rfc3339()
   }
@@ -375,6 +395,29 @@ mod tests {
     assert_eq!(store.failed[0].message.as_deref(), Some("Midjourney didn't finish this job"), "the failure stays until dismissed");
     store.dismiss("local_b");
     assert!(store.failed.is_empty());
+  }
+
+  #[test]
+  fn refreshing_the_library_adds_new_files_and_keeps_its_place() {
+    let mut store = FeedStore::default();
+    assert!(!store.refresh_library(), "nothing to refresh before the first page");
+    for (page, tokens) in [(0, ["m4", "m3"]), (1, ["m2", "m1"])] {
+      assert_eq!(store.next_library_page(), Some(page));
+      store.apply_library_page(MediaKind::Image, page, &tokens.map(file), 5);
+    }
+
+    assert!(store.refresh_library());
+    assert_eq!(store.next_library_page(), None, "one request at a time");
+    store.apply_library_page(MediaKind::Image, 0, &["m5", "m4"].map(file), 5);
+    let tokens = |store: &FeedStore| store.items.iter().map(|i| i.token.clone()).collect::<Vec<_>>();
+    assert_eq!(tokens(&store), ["m4", "m3", "m2", "m1", "m5"], "only the new file is added (the feed sorts by date)");
+    assert_eq!(store.next_library_page(), Some(2), "scrolling goes on where it was");
+    store.library_failed();
+
+    // A whole page of new files: the one after it may hold more of them.
+    assert!(store.refresh_library());
+    store.apply_library_page(MediaKind::Image, 0, &["m9", "m8"].map(file), 6);
+    assert_eq!(store.next_library_page(), Some(1));
   }
 
   #[test]
