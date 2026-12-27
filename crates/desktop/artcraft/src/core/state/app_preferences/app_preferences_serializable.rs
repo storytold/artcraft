@@ -9,7 +9,8 @@ use serde_derive::{Deserialize, Serialize};
 /// - Version 1 - initial version.
 /// - Version 2 - added "delete_file_sound", marked optionals "skip_serializing_if"
 /// - Version 3 - added auto download and filename convention.
-const CURRENT_VERSION: &str = "3";
+/// - Version 4 - added the enqueue sounds.
+const CURRENT_VERSION: &str = "4";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppPreferencesSerializable {
@@ -32,6 +33,17 @@ pub struct AppPreferencesSerializable {
   /// Key pointing to file; defined in the frontend code.
   #[serde(skip_serializing_if = "Option::is_none")]
   pub delete_file_sound: Option<String>,
+
+  /// Key pointing to file; defined in the frontend code.
+  /// NB: Always written, as `null` for "no sound", because files from before version 4 lack this
+  /// field and should load the default sound instead.
+  #[serde(default = "default_enqueue_success_sound")]
+  pub enqueue_success_sound: Option<String>,
+
+  /// Key pointing to file; defined in the frontend code.
+  /// NB: Always written; see `enqueue_success_sound`.
+  #[serde(default = "default_enqueue_failure_sound")]
+  pub enqueue_failure_sound: Option<String>,
 
   /// Key pointing to file; defined in the frontend code.
   #[serde(skip_serializing_if = "Option::is_none")]
@@ -66,6 +78,8 @@ impl AppPreferencesSerializable {
       maybe_auto_download: Some(preferences.auto_download),
       play_sounds: Some(preferences.play_sounds),
       delete_file_sound: preferences.delete_file_sound.clone(),
+      enqueue_success_sound: preferences.enqueue_success_sound.clone(),
+      enqueue_failure_sound: preferences.enqueue_failure_sound.clone(),
       generation_success_sound: preferences.generation_success_sound.clone(),
       generation_failure_sound: preferences.generation_failure_sound.clone(),
       generation_enqueue_sound: preferences.generation_enqueue_sound.clone(),
@@ -91,12 +105,22 @@ impl AppPreferencesSerializable {
     }
 
     preferences.delete_file_sound = self.delete_file_sound.clone();
+    preferences.enqueue_success_sound = self.enqueue_success_sound.clone();
+    preferences.enqueue_failure_sound = self.enqueue_failure_sound.clone();
     preferences.generation_success_sound = self.generation_success_sound.clone();
     preferences.generation_failure_sound = self.generation_failure_sound.clone();
     preferences.generation_enqueue_sound = self.generation_enqueue_sound.clone();
 
     preferences
   }
+}
+
+fn default_enqueue_success_sound() -> Option<String> {
+  AppPreferences::default().enqueue_success_sound
+}
+
+fn default_enqueue_failure_sound() -> Option<String> {
+  AppPreferences::default().enqueue_failure_sound
 }
 
 #[cfg(test)]
@@ -133,5 +157,25 @@ mod tests {
     assert_eq!(restored.preferred_download_filename, prefs.preferred_download_filename);
     assert_eq!(restored.preferred_download_directory, prefs.preferred_download_directory);
     assert_eq!(restored.generation_success_sound, prefs.generation_success_sound);
+  }
+
+  #[test]
+  fn enqueue_sounds_survive_reloading_and_old_files_keep_the_defaults() {
+    let prefs = AppPreferences {
+      enqueue_success_sound: Some("special_flower".into()),
+      enqueue_failure_sound: None, // "None (Silent)"
+      ..AppPreferences::default()
+    };
+    let restored = reload(serde_json::to_value(prefs.to_serializable()).unwrap());
+    assert_eq!(restored.enqueue_success_sound, prefs.enqueue_success_sound);
+    assert_eq!(restored.enqueue_failure_sound, prefs.enqueue_failure_sound);
+
+    let from_old_file = reload(serde_json::json!({ "version": "3" }));
+    assert_eq!(from_old_file.enqueue_success_sound, AppPreferences::default().enqueue_success_sound);
+    assert_eq!(from_old_file.enqueue_failure_sound, AppPreferences::default().enqueue_failure_sound);
+  }
+
+  fn reload(json: serde_json::Value) -> AppPreferences {
+    serde_json::from_value::<AppPreferencesSerializable>(json).unwrap().to_preferences()
   }
 }
