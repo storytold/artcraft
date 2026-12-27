@@ -118,7 +118,6 @@ it("exports MP4 from a project with an odd canvas size", async () => {
 
   expect(result.error).toBeUndefined();
   expect(result.success).toBe(true);
-  // At most one pixel is lost on either side.
-  expect(1081 - output.width).toBeLessThanOrEqual(1);
-  expect(607 - output.height).toBeLessThanOrEqual(1);
+  // The odd pixel is dropped, on both sides.
+  expect(output).toEqual({ width: 1080, height: 606 });
 });
