@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { listen } from "@tauri-apps/api/event";
 import {
   PageDraw as PageDrawLib,
   useSceneStore,
@@ -10,10 +11,14 @@ import {
   GenerateImage,
   GenerateImageRequest,
   EnqueueImageBgRemoval,
-  useCanvasBgRemovedEvent,
+  type CanvasBgRemovedEvent,
 } from "@storyteller/tauri-api";
 import { CommonAspectRatio, CommonResolution } from "@storyteller/model-list";
-import { useTextToImageGenerationCompleteEvent } from "@storyteller/tauri-events";
+import type {
+  BasicEventWrapper,
+  ImageEditCompleteEvent,
+  TextToImageGenerationCompleteEvent,
+} from "@storyteller/tauri-events";
 import { UploadImageMedia } from "@storyteller/api";
 import { BaseImageSelector } from "./BaseImageSelector";
 
@@ -38,11 +43,16 @@ const mapResolution = (res?: string): CommonResolution | undefined => {
 };
 
 // ─── Tauri event bridges ───────────────────────────────────────────────────────
-// These hooks wire Tauri backend events into the shared Zustand store.
-// They live here so the lib itself has no Tauri imports.
-const useTauriEventBridges = () => {
+// These listeners wire Tauri backend events into the shared Zustand store.
+// They live here so the lib itself has no Tauri imports, and at module level
+// because this page is unmounted while another tab is open.
+const onTauriEvent = <T,>(name: string, handler: (event: T) => Promise<void>) => {
+  void listen<BasicEventWrapper<T>>(name, (event) => handler(event.payload.data));
+};
+
+const bridgeTauriEvents = () => {
   // When a bg-removal job completes, update the node in the canvas store.
-  useCanvasBgRemovedEvent(async (event) => {
+  onTauriEvent<CanvasBgRemovedEvent>("canvas_bg_removed_event", async (event) => {
     const nodeId = event.maybe_frontend_subscriber_id;
     if (!nodeId) {
       console.error("No node ID received from background removal event");
@@ -54,24 +64,21 @@ const useTauriEventBridges = () => {
   });
 
   // The unified `generate_image` Tauri command emits
-  // `text_to_image_generation_complete_event` regardless of whether the
-  // request was a plain text-to-image, an edit, or an inpaint. We filter on
+  // `text_to_image_generation_complete_event` for a plain text-to-image or an
+  // edit, and `image_edit_complete_event` for an inpaint. We filter on
   // `frontend_subscriber_id` so PageDraw only resolves placeholders it
   // enqueued itself — other pages (Angles, etc.) ignore subscriber IDs they
-  // don't own. Same pattern as PageAngles/AnglesStore.
-  useTextToImageGenerationCompleteEvent(async (event) => {
+  // don't own. The canvas always sends one, so a result without it, like one
+  // from the 3D page, isn't ours.
+  const addResult = async (event: TextToImageGenerationCompleteEvent) => {
     const store = useSceneStore.getState();
-    if (store.pendingGenerations.length === 0) return;
-
     const subscriberId = event.maybe_frontend_subscriber_id;
     if (
-      subscriberId &&
+      !subscriberId ||
       !store.pendingGenerations.some((p) => p.id === subscriberId)
     ) {
       return;
     }
-
-    const resolvedId = subscriberId ?? store.pendingGenerations[0]?.id;
 
     const newBundle: ImageBundle = {
       images: event.generated_images.map(
@@ -86,9 +93,14 @@ const useTauriEventBridges = () => {
     };
 
     store.addHistoryImageBundle(newBundle);
-    if (resolvedId) store.resolvePendingGeneration(resolvedId);
-  });
+    store.resolvePendingGeneration(subscriberId);
+  };
+  onTauriEvent("text_to_image_generation_complete_event", addResult);
+  onTauriEvent<ImageEditCompleteEvent>("image_edit_complete_event", ({ edited_images, ...event }) =>
+    addResult({ ...event, generated_images: edited_images }),
+  );
 };
+bridgeTauriEvents();
 
 // ─── TauriPageDrawAdapter ──────────────────────────────────────────────────────
 const useTauriAdapter = (): PageDrawAdapter => {
@@ -153,7 +165,6 @@ const useTauriAdapter = (): PageDrawAdapter => {
 
 // ─── PageDraw wrapper ──────────────────────────────────────────────────────────
 const PageDraw = () => {
-  useTauriEventBridges();
   const adapter = useTauriAdapter();
   return <PageDrawLib adapter={adapter} />;
 };
