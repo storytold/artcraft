@@ -91,6 +91,7 @@ export function deserializeMoodboardDocument(
     for (const [id, node] of Object.entries(nodes)) {
       if (
         (node.kind === "group" || node.kind === "card") &&
+        Array.isArray(node.childIds) &&
         node.childIds.some((child) => droppedNodeIds.has(child))
       ) {
         nodes[id] = {

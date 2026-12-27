@@ -236,6 +236,16 @@ describe("moodboard document serialization", () => {
     expect((restored?.canvas.nodes["g"] as GroupNode).childIds).toEqual([]);
   });
 
+  it("tolerates containers without a childIds array while pruning", () => {
+    const raw =
+      '{"board":{},"canvas":{"nodes":{"n":false,"g":{"id":"g","kind":"group"}},"rootOrder":["n","g"]}}';
+    const restored = deserializeMoodboardDocument(raw);
+
+    expect(restored).not.toBeNull();
+    expect(restored?.canvas.nodes["n"]).toBeUndefined();
+    expect(restored?.canvas.nodes["g"]).toBeDefined();
+  });
+
   it("gives unresolved tokens a visible placeholder that stays self-healing", () => {
     const document = serializeMoodboardDocument({
       board: buildBoard(),
