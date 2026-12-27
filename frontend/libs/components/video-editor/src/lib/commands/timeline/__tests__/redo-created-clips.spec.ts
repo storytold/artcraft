@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 
 import { EditorCore } from "../../../core";
+import { CreateSceneCommand } from "../../scene/create-scene";
 import type { MediaAsset } from "../../../media/types";
 import { buildDefaultScene } from "../../../timeline/scenes";
 import type { ElementRef, VideoElement } from "../../../timeline/types";
@@ -79,25 +80,24 @@ const COPY_CASES = [
   },
 ];
 
-it.each([
-  {
-    name: "adding a title",
-    create: () =>
-      editor.timeline.insertElement({
-        element: {
-          type: "text",
-          name: "Title",
-          startTime: ZERO_MEDIA_TIME,
-          duration: seconds(5),
-          trimStart: ZERO_MEDIA_TIME,
-          trimEnd: ZERO_MEDIA_TIME,
-          params: { content: "Title" },
-        },
-        placement: { mode: "auto" },
-      }),
-  },
-  ...COPY_CASES,
-])("redoes a move that followed $name", ({ create }) => {
+const TITLE_CASE = {
+  name: "adding a title",
+  create: () =>
+    editor.timeline.insertElement({
+      element: {
+        type: "text",
+        name: "Title",
+        startTime: ZERO_MEDIA_TIME,
+        duration: seconds(5),
+        trimStart: ZERO_MEDIA_TIME,
+        trimEnd: ZERO_MEDIA_TIME,
+        params: { content: "Title" },
+      },
+      placement: { mode: "auto" },
+    }),
+};
+
+it.each([TITLE_CASE, ...COPY_CASES])("redoes a move that followed $name", ({ create }) => {
   create();
   const created = findCreatedClip();
   editor.timeline.moveElements({
@@ -169,3 +169,44 @@ it.each(SNAPSHOT_CASES)(
     expect(editor.scenes.getScenes()).toEqual([other]);
   },
 );
+
+it("redoes a paste in a scene that was undone and redone too", async () => {
+  const first = editor.scenes.getActiveScene();
+  editor.selection.setSelectedElements({ elements: [clipRef] });
+  editor.clipboard.copy();
+  const createScene = new CreateSceneCommand({ name: "Second scene" });
+  editor.command.execute({ command: createScene });
+  const secondId = createScene.getSceneId();
+  await editor.scenes.switchToScene({ sceneId: secondId });
+  editor.clipboard.paste({ time: seconds(1) });
+  const pasted = tracksOf(secondId);
+
+  editor.command.undo();
+  await editor.scenes.switchToScene({ sceneId: first.id });
+  editor.command.undo();
+  expect(editor.scenes.getScenes()).toEqual([first]);
+  editor.command.redo();
+  await editor.scenes.switchToScene({
+    sceneId: editor.scenes.getScenes()[1].id,
+  });
+  editor.command.redo();
+
+  expect(editor.scenes.getActiveScene().tracks).toEqual(pasted);
+});
+
+it("adds a title only once when it is undone from another scene", async () => {
+  const first = editor.scenes.getActiveScene();
+  const second = buildDefaultScene({ name: "Second scene", isMain: false });
+  editor.scenes.setScenes({ scenes: [first, second] });
+  TITLE_CASE.create();
+  const created = tracksOf(first.id);
+
+  await editor.scenes.switchToScene({ sceneId: second.id });
+  editor.command.undo();
+  expect(tracksOf(first.id)).toEqual(first.tracks);
+  expect(tracksOf(second.id)).toEqual(second.tracks);
+
+  await editor.scenes.switchToScene({ sceneId: first.id });
+  editor.command.redo();
+  expect(tracksOf(first.id)).toEqual(created);
+});

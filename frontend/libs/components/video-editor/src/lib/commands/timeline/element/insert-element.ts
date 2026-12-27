@@ -34,6 +34,7 @@ export class InsertElementCommand extends Command {
   // Fixed like the element id, so that a redo creates the same track again and
   // the commands after this one still find it.
   private readonly newTrackId = generateUUID();
+  private sceneId: string | undefined;
   private savedState: SceneTracks | null = null;
   private targetTrackId: string | null = null;
 
@@ -49,7 +50,9 @@ export class InsertElementCommand extends Command {
 
   execute(): CommandResult | undefined {
     const editor = EditorCore.getInstance();
-    this.savedState = editor.scenes.getActiveScene().tracks;
+    const scene = editor.scenes.getActiveScene();
+    this.sceneId = scene.id;
+    this.savedState = scene.tracks;
 
     if (!this.validateElementBasics({ element: this.element })) {
       return;
@@ -130,7 +133,7 @@ export class InsertElementCommand extends Command {
   undo(): void {
     if (this.savedState) {
       const editor = EditorCore.getInstance();
-      editor.timeline.updateTracks(this.savedState);
+      editor.timeline.updateTracks(this.savedState, { sceneId: this.sceneId });
     }
   }
 

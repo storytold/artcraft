@@ -26,7 +26,9 @@ export class CreateSceneCommand extends Command {
     const editor = EditorCore.getInstance();
     this.savedScenes = [...editor.scenes.getScenes()];
 
-    this.createdScene = buildDefaultScene({
+    // A redo brings the same scene back, because the later commands in the
+    // history refer to it by id.
+    this.createdScene ??= buildDefaultScene({
       name: this.name,
       isMain: this.isMain,
     });
