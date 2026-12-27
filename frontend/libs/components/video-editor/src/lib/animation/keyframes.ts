@@ -949,7 +949,12 @@ function shiftChannel({
   startDelta: MediaTime;
   boundaryId: string;
 }): AnimationChannel | undefined {
-  if (startDelta < ZERO_MEDIA_TIME) {
+  // A discrete channel has no value of its own before its first key: the
+  // element's base value applies. A key at the new start would replace that.
+  const startsBeforeDiscreteKeys =
+    isDiscreteChannel(channel) &&
+    channel.keys.every((key) => key.time > startDelta);
+  if (startDelta < ZERO_MEDIA_TIME || startsBeforeDiscreteKeys) {
     return mapChannelKeyTimes({
       channel,
       mapTime: (time) => subMediaTime({ a: time, b: startDelta }),
