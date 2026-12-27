@@ -124,12 +124,14 @@ pub enum Event {
   Jobs(Vec<wire::Job>),
   LibraryPage {
     key: String,
+    generation: u64,
     page: u32,
     items: Vec<MediaFile>,
     total_pages: u32,
   },
   LibraryFailed {
     key: String,
+    generation: u64,
     message: String,
   },
   Batch {
@@ -564,8 +566,9 @@ impl Backend {
     });
   }
 
-  /// Loads one page of the user's library, filtered to `classes` (e.g. `image`, `video`).
-  pub fn load_library(&self, key: String, username: String, classes: &'static str, page: u32) {
+  /// Loads one page of the user's library, filtered to `classes` (e.g. `image`, `video`). `key` and
+  /// `generation` come back with the answer, to tell whose it is.
+  pub fn load_library(&self, key: String, generation: u64, username: String, classes: &'static str, page: u32) {
     let api = self.api();
     self.spawn(move |tx| async move {
       let path = format!("/v1/media_files/list/user/{username}?filter_media_classes={classes}&page_size={LIBRARY_PAGE_SIZE}&page_index={page}");
@@ -573,10 +576,10 @@ impl Backend {
         Ok(list) => {
           let total_pages = list.pagination.map_or(0, |p| p.total_page_count);
           let items = list.results.into_iter().filter(|m| m.media_type != "scene_json" && m.origin_category != "upload").collect();
-          let _ = tx.send(Event::LibraryPage { key, page, items, total_pages });
+          let _ = tx.send(Event::LibraryPage { key, generation, page, items, total_pages });
         },
         Err(message) => {
-          let _ = tx.send(Event::LibraryFailed { key, message });
+          let _ = tx.send(Event::LibraryFailed { key, generation, message });
         },
       }
     });

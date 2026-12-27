@@ -41,6 +41,12 @@ pub struct FeedStore {
   pub last_viewed: Option<String>,
   next_page: u32,
   library_started: bool,
+  /// Files a library page has listed (batches add to `items` too, without the ones around them).
+  listed: HashSet<String>,
+  /// A refresh asked for while a page was loading, due after it.
+  refresh_queued: bool,
+  /// Counts the resets, to tell answers to requests from before the last one.
+  generation: u64,
   /// Jobs seen finished (so only new ones announce themselves).
   seen_complete: HashSet<String>,
   /// Jobs seen running in this session (so their outcome gets a toast).
@@ -188,8 +194,10 @@ impl FeedStore {
   }
 
   /// Whether to fetch the first page again, for what was made since it loaded. Items and the place
-  /// in the library are kept.
+  /// in the library are kept. While a page is loading, it's queued instead (see
+  /// [`Self::take_queued_refresh`]).
   pub fn refresh_library(&mut self) -> bool {
+    self.refresh_queued = self.loading;
     if self.loading || self.next_page == 0 {
       return false;
     }
@@ -197,14 +205,28 @@ impl FeedStore {
     true
   }
 
-  pub fn apply_library_page(&mut self, kind: MediaKind, page: u32, files: &[MediaFile], total_pages: u32) {
+  /// Whether a refresh is due, now that the page it waited for has loaded or failed.
+  pub fn take_queued_refresh(&mut self) -> bool {
+    !self.loading && std::mem::take(&mut self.refresh_queued)
+  }
+
+  /// Goes out with each library request and comes back with its answer.
+  pub fn generation(&self) -> u64 {
+    self.generation
+  }
+
+  pub fn apply_library_page(&mut self, kind: MediaKind, generation: u64, page: u32, files: &[MediaFile], total_pages: u32) {
+    if generation != self.generation {
+      return;
+    }
     self.loading = false;
     let refresh = page == 0 && self.next_page > 0;
     if page != self.next_page && !refresh {
       return;
     }
-    let caught_up = files.iter().any(|f| self.find(&f.token).is_some());
+    let caught_up = files.iter().any(|f| self.listed.contains(&f.token));
     for file in files {
+      self.listed.insert(file.token.clone());
       self.push_item(feed_item(kind, file));
     }
     // More than a page is new: read on from here, so nothing between is skipped.
@@ -215,13 +237,18 @@ impl FeedStore {
     self.has_more = self.next_page < total_pages;
   }
 
-  pub fn library_failed(&mut self) {
+  /// Returns whether the failed request was this library's, not one from before a reset.
+  pub fn library_failed(&mut self, generation: u64) -> bool {
+    if generation != self.generation {
+      return false;
+    }
     self.loading = false;
+    true
   }
 
   /// Starts the library over (after signing in or out).
   pub fn reset(&mut self) {
-    *self = Self { dismissed: std::mem::take(&mut self.dismissed), ..Self::default() };
+    *self = Self { dismissed: std::mem::take(&mut self.dismissed), generation: self.generation + 1, ..Self::default() };
   }
 
   pub fn dismiss(&mut self, job_token: &str) {
@@ -403,21 +430,68 @@ mod tests {
     assert!(!store.refresh_library(), "nothing to refresh before the first page");
     for (page, tokens) in [(0, ["m4", "m3"]), (1, ["m2", "m1"])] {
       assert_eq!(store.next_library_page(), Some(page));
-      store.apply_library_page(MediaKind::Image, page, &tokens.map(file), 5);
+      store.apply_library_page(MediaKind::Image, 0, page, &tokens.map(file), 5);
     }
 
     assert!(store.refresh_library());
     assert_eq!(store.next_library_page(), None, "one request at a time");
-    store.apply_library_page(MediaKind::Image, 0, &["m5", "m4"].map(file), 5);
+    store.apply_library_page(MediaKind::Image, 0, 0, &["m5", "m4"].map(file), 5);
     let tokens = |store: &FeedStore| store.items.iter().map(|i| i.token.clone()).collect::<Vec<_>>();
     assert_eq!(tokens(&store), ["m4", "m3", "m2", "m1", "m5"], "only the new file is added (the feed sorts by date)");
     assert_eq!(store.next_library_page(), Some(2), "scrolling goes on where it was");
-    store.library_failed();
+    store.library_failed(0);
 
     // A whole page of new files: the one after it may hold more of them.
     assert!(store.refresh_library());
-    store.apply_library_page(MediaKind::Image, 0, &["m9", "m8"].map(file), 6);
+    store.apply_library_page(MediaKind::Image, 0, 0, &["m9", "m8"].map(file), 6);
     assert_eq!(store.next_library_page(), Some(1));
+  }
+
+  #[test]
+  fn library_answers_from_before_a_reset_are_ignored() {
+    let mut store = FeedStore::default();
+    let before = store.generation();
+    assert_eq!(store.next_library_page(), Some(0));
+    store.reset(); // Another account signs in while the page is on its way.
+    assert_eq!(store.next_library_page(), Some(0));
+
+    store.apply_library_page(MediaKind::Image, before, 0, &["theirs"].map(file), 5);
+    assert!(!store.library_failed(before));
+    assert!(store.items.is_empty(), "not in this account's library");
+    assert!(store.loading, "its own request is still running");
+    store.apply_library_page(MediaKind::Image, store.generation(), 0, &["mine"].map(file), 5);
+    assert_eq!(store.ordered_tokens(), ["mine"]);
+  }
+
+  #[test]
+  fn a_refresh_asked_for_while_a_page_loads_runs_once_after_it() {
+    let mut store = FeedStore::default();
+    assert_eq!(store.next_library_page(), Some(0));
+    store.apply_library_page(MediaKind::Image, 0, 0, &["m1"].map(file), 5);
+
+    assert_eq!(store.next_library_page(), Some(1));
+    assert!(!store.refresh_library(), "one request at a time");
+    assert!(!store.take_queued_refresh(), "not before the page is there");
+    store.library_failed(0);
+    assert!(store.take_queued_refresh(), "due whether the page loaded or not");
+    assert!(store.refresh_library());
+    store.library_failed(0);
+    assert!(!store.take_queued_refresh(), "a failed refresh isn't repeated");
+  }
+
+  #[test]
+  fn a_refresh_reads_on_when_only_a_batch_overlaps() {
+    let mut store = FeedStore::default();
+    for (page, tokens) in [(0, ["m4", "m3"]), (1, ["m2", "m1"])] {
+      assert_eq!(store.next_library_page(), Some(page));
+      store.apply_library_page(MediaKind::Image, 0, page, &tokens.map(file), 5);
+    }
+    // The batch adds its own files, not the ones made between it and m4.
+    store.apply_batch(MediaKind::Image, &["m9"].map(file));
+
+    assert!(store.refresh_library());
+    store.apply_library_page(MediaKind::Image, 0, 0, &["m9", "m8"].map(file), 6);
+    assert_eq!(store.next_library_page(), Some(1), "m7 to m5 may be on the next page");
   }
 
   #[test]

@@ -277,17 +277,25 @@ impl ArtcraftApp {
         }
       },
       // The picker's pages come back under its own name.
-      Event::LibraryPage { key, page, items, total_pages } => match FeedKey::from_name(&key) {
-        Some(feed) => self.feed_mut(feed).apply_library_page(feed.kind(), page, &items, total_pages),
+      Event::LibraryPage { key, generation, page, items, total_pages } => match FeedKey::from_name(&key) {
+        Some(feed) => {
+          self.feed_mut(feed).apply_library_page(feed.kind(), generation, page, &items, total_pages);
+          self.run_queued_refresh();
+        },
         None => {
           if let Some(p) = &mut self.picker {
             p.apply_page(page, items, total_pages);
           }
         },
       },
-      Event::LibraryFailed { key, message } => {
+      Event::LibraryFailed { key, generation, message } => {
         match FeedKey::from_name(&key) {
-          Some(feed) => self.feed_mut(feed).library_failed(),
+          Some(feed) => {
+            if !self.feed_mut(feed).library_failed(generation) {
+              return;
+            }
+            self.run_queued_refresh();
+          },
           None => {
             if let Some(p) = &mut self.picker {
               p.loading = false;
@@ -378,7 +386,7 @@ impl ArtcraftApp {
         let attached: HashSet<String> = refs.list(kind).iter().chain(refs.first_frame.iter()).chain(refs.last_frame.iter()).filter_map(|r| r.token.clone()).collect();
         let mut picker = LibraryPicker::new(kind, slot, page, max, attached);
         picker.loading = true;
-        self.backend.load_library("picker".to_owned(), user.username.clone(), picker.media_class(), 0);
+        self.backend.load_library("picker".to_owned(), 0, user.username.clone(), picker.media_class(), 0);
         self.picker = Some(picker);
       },
       AppRequest::MakeVideo { token } => {
@@ -432,8 +440,10 @@ impl ArtcraftApp {
           return;
         };
         let username = user.username.clone();
-        if let Some(page) = self.feed_mut(key).next_library_page() {
-          self.backend.load_library(key.name().to_owned(), username, key.media_classes(), page);
+        let feed = self.feed_mut(key);
+        let generation = feed.generation();
+        if let Some(page) = feed.next_library_page() {
+          self.backend.load_library(key.name().to_owned(), generation, username, key.media_classes(), page);
         }
       },
     }
@@ -536,7 +546,14 @@ impl ArtcraftApp {
       return;
     };
     if self.library.refresh_library() {
-      self.backend.load_library(FeedKey::Library.name().to_owned(), user.username.clone(), FeedKey::Library.media_classes(), 0);
+      self.backend.load_library(FeedKey::Library.name().to_owned(), self.library.generation(), user.username.clone(), FeedKey::Library.media_classes(), 0);
+    }
+  }
+
+  /// Starts the refresh that waited for a library page to load or fail, if there is one.
+  fn run_queued_refresh(&mut self) {
+    if self.library.take_queued_refresh() {
+      self.refresh_library();
     }
   }
 
@@ -704,7 +721,7 @@ impl ArtcraftApp {
             if let (Some(p), Some(user)) = (self.picker.as_mut(), self.user.as_ref()) {
               if !p.loading {
                 p.loading = true;
-                self.backend.load_library("picker".to_owned(), user.username.clone(), p.media_class(), p.next_page);
+                self.backend.load_library("picker".to_owned(), 0, user.username.clone(), p.media_class(), p.next_page);
               }
             }
           },
