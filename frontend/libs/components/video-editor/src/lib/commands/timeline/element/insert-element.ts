@@ -31,6 +31,9 @@ export interface InsertElementParams {
 
 export class InsertElementCommand extends Command {
   private elementId: string;
+  // Fixed like the element id, so that a redo creates the same track again and
+  // the commands after this one still find it.
+  private readonly newTrackId = generateUUID();
   private savedState: SceneTracks | null = null;
   private targetTrackId: string | null = null;
 
@@ -280,6 +283,7 @@ export class InsertElementCommand extends Command {
       tracks,
       placementResult,
       elements: [elementToPlace],
+      newTrackId: this.newTrackId,
       newTrackInsertIndexOverride:
         placement.mode === "auto" && typeof placement.insertIndex === "number"
           ? placement.insertIndex

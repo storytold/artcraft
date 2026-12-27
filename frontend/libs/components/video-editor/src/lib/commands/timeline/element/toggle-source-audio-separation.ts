@@ -19,6 +19,7 @@ import { generateUUID } from "../../../utils/id";
 
 export class ToggleSourceAudioSeparationCommand extends Command {
   private savedState: SceneTracks | null = null;
+  private separatedState: SceneTracks | null = null;
 
   constructor(
     private readonly params: {
@@ -100,14 +101,22 @@ export class ToggleSourceAudioSeparationCommand extends Command {
       return;
     }
 
-    editor.timeline.updateTracks(
-      updateSourceAudioEnabled({
-        tracks: appliedPlacement.updatedTracks,
-        trackId: this.params.trackId,
-        elementId: this.params.elementId,
-        isSourceAudioEnabled: false,
-      }),
-    );
+    this.separatedState = updateSourceAudioEnabled({
+      tracks: appliedPlacement.updatedTracks,
+      trackId: this.params.trackId,
+      elementId: this.params.elementId,
+      isSourceAudioEnabled: false,
+    });
+    editor.timeline.updateTracks(this.separatedState);
+  }
+
+  // Running execute() again would give the audio clip another id than the one
+  // the later commands in the history refer to.
+  redo(): CommandResult | undefined {
+    if (!this.separatedState) return this.execute();
+
+    EditorCore.getInstance().timeline.updateTracks(this.separatedState);
+    return undefined;
   }
 
   undo(): void {

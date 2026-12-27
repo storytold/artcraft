@@ -23,6 +23,7 @@ import {
 
 export class PasteCommand extends Command {
   private savedState: SceneTracks | null = null;
+  private pastedState: SceneTracks | null = null;
   private pastedElements: { trackId: string; elementId: string }[] = [];
   private readonly time: MediaTime;
   private readonly clipboardItems: ElementClipboardItem[];
@@ -146,7 +147,16 @@ export class PasteCommand extends Command {
       }
     }
 
-    editor.timeline.updateTracks(updatedTracks);
+    this.pastedState = updatedTracks;
+    return this.redo();
+  }
+
+  // Running execute() again would give the new clips other ids than the ones the
+  // later commands in the history refer to.
+  redo(): CommandResult | undefined {
+    if (!this.pastedState) return undefined;
+
+    EditorCore.getInstance().timeline.updateTracks(this.pastedState);
 
     if (this.pastedElements.length > 0) {
       return createElementSelectionResult(this.pastedElements);

@@ -17,6 +17,7 @@ interface DuplicateElementsParams {
 export class DuplicateElementsCommand extends Command {
   private duplicatedElements: { trackId: string; elementId: string }[] = [];
   private savedState: SceneTracks | null = null;
+  private duplicatedState: SceneTracks | null = null;
   private elements: DuplicateElementsParams["elements"];
 
   constructor({ elements }: DuplicateElementsParams) {
@@ -93,7 +94,16 @@ export class DuplicateElementsCommand extends Command {
       }
     }
 
-    editor.timeline.updateTracks(updatedTracks);
+    this.duplicatedState = updatedTracks;
+    return this.redo();
+  }
+
+  // Running execute() again would give the new clips other ids than the ones the
+  // later commands in the history refer to.
+  redo(): CommandResult | undefined {
+    if (!this.duplicatedState) return undefined;
+
+    EditorCore.getInstance().timeline.updateTracks(this.duplicatedState);
 
     if (this.duplicatedElements.length > 0) {
       return createElementSelectionResult(this.duplicatedElements);
