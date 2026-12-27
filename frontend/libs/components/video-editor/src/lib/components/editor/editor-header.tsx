@@ -61,12 +61,17 @@ function ProjectDropdown({ exitTo }: { exitTo: string }) {
 
     try {
       await editor.project.prepareExit();
-      editor.project.closeProject();
     } catch (error) {
-      console.error("Failed to prepare project exit:", error);
-    } finally {
-      navigate(exitTo);
+      toast.error("Failed to save project", {
+        description:
+          error instanceof Error ? error.message : "Please try again",
+      });
+      setIsExiting(false);
+      return;
     }
+
+    editor.project.closeProject();
+    navigate(exitTo);
   };
 
   const handleSaveProjectName = async (newName: string) => {
