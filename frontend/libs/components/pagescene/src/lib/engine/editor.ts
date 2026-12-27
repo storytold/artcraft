@@ -871,6 +871,9 @@ class Editor {
     // A fresh scene starts with a fresh timeline — the previous scene's
     // tracks and clip strips must not carry over.
     this.timelineController.reset();
+    // Nor must its undo steps: they would put its objects and timeline into
+    // this scene.
+    this.history.clear();
     this.cameraController.cam_obj = this.activeScene.get_object_by_name(
       this.cameraController.camera_name,
     );
@@ -905,7 +908,10 @@ class Editor {
     scene_media_token: string,
   ): Promise<{ applied: boolean }> {
     const result = await this.save_manager.loadScene(scene_media_token);
-    if (result.applied) this.selection.refreshOutliner();
+    if (result.applied) {
+      this.history.clear(); // see newScene
+      this.selection.refreshOutliner();
+    }
     return result;
   }
 
