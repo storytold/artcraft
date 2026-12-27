@@ -17,6 +17,8 @@ export type BlurBackgroundNodeParams = {
 
 export type BackdropSource = {
   source: CanvasImageSource;
+  /** Set for video: the decoder draws many frames into the same canvas. */
+  timestamp?: number;
   width: number;
   height: number;
 };
