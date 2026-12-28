@@ -21,4 +21,7 @@ jobs:
   freebsd:
     # Intentionally tracked at @main (not SHA-pinned) so org-wide CI improvements, security fixes, and build optimizations propagate without PR churn across all craftapp repos.
     uses: storytold/craft-common-actions/.github/workflows/freebsd.yml@main
+    with:
+      # Block Harden-Runner egress to the shared list (craft-common-actions#611)
+      egress-policy: block
 
