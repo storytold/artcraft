@@ -1,3 +1,4 @@
+<!-- craft-accessibility:start source=9897ad4c44b84f0a45a053203258378c05a98010 sha256=1fe4dce18fdd0a8252c8d34e2434083d1c4710502b635a32f12991b47ff2de0b -->
 # Accessibility
 
 Source: `standards/app-accessibility.md` in [storytold/craft-contrib](https://github.com/storytold/craft-contrib/blob/main/standards/app-accessibility.md); do not edit this copy directly. Propose changes to the shared statement in [`storytold/craft-contrib`](https://github.com/storytold/craft-contrib).
@@ -59,6 +60,7 @@ If you run into an accessibility barrier, please open an issue using the link in
 Maintained by the `craft-app-team` maintainers in [`storytold`](https://github.com/storytold). Shared updates belong in [`storytold/craft-contrib`](https://github.com/storytold/craft-contrib); repository-specific facts follow below.
 
 ## This application
+<!-- craft-accessibility:end -->
 
 **ArtCraft** (`storytold/artcraft`) is an interactive AI image and video creation editor.
 
@@ -67,5 +69,5 @@ Maintained by the `craft-app-team` maintainers in [`storytold`](https://github.c
 - **Application-specific status:** The currently shipped desktop app uses Tauri and a webview; the separate native Rust/egui implementation is under development. The shared native AccessKit platform description applies to egui interfaces, not the shipped Tauri app. Screen-reader support in the shipped app has not been comprehensively verified.
 - **Report an accessibility barrier:** [Open an issue in `storytold/artcraft`](https://github.com/storytold/artcraft/issues/new)
 - **Tracked accessibility issues:** [Open issues labelled `accessibility` in `storytold/artcraft`](https://github.com/storytold/artcraft/issues?q=is%3Aissue+state%3Aopen+label%3Aaccessibility)
-- **Pull requests awaiting assistive-technology verification:** [Pull requests labelled `needs screen reader test` in `storytold/artcraft`](https://github.com/storytold/artcraft/pulls?q=is%3Apr+label%3A%22needs+screen+reader+test%22)
+- **Pull requests awaiting assistive-technology verification:** [Pull requests labelled `needs screen reader test` in `storytold/artcraft`](https://github.com/storytold/artcraft/pulls?q=is%3Apr+state%3Aopen+label%3A%22needs+screen+reader+test%22)
 - **Contributor and agent rules for this repository:** [`AGENTS.md`](AGENTS.md)
