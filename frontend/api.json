@@ -25547,12 +25547,8 @@
         ],
         "properties": {
           "file": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "binary",
-              "minimum": 0
-            },
+            "type": "string",
+            "format": "binary",
             "description": "The project JSON document"
           },
           "maybe_title": {
@@ -28385,12 +28381,8 @@
         ],
         "properties": {
           "file": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "binary",
-              "minimum": 0
-            },
+            "type": "string",
+            "format": "binary",
             "description": "The uploaded file"
           },
           "maybe_generation_provider": {
@@ -28452,12 +28444,8 @@
         ],
         "properties": {
           "file": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "binary",
-              "minimum": 0
-            },
+            "type": "string",
+            "format": "binary",
             "description": "The uploaded file"
           },
           "is_intermediate_system_file": {
@@ -28543,12 +28531,8 @@
         ],
         "properties": {
           "file": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "binary",
-              "minimum": 0
-            },
+            "type": "string",
+            "format": "binary",
             "description": "The uploaded file"
           },
           "is_intermediate_system_file": {
@@ -31974,12 +31958,8 @@
         ],
         "properties": {
           "file": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "binary",
-              "minimum": 0
-            },
+            "type": "string",
+            "format": "binary",
             "description": "The project JSON document"
           },
           "uuid_idempotency_token": {
@@ -32044,12 +32024,8 @@
         ],
         "properties": {
           "file": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "binary",
-              "minimum": 0
-            },
+            "type": "string",
+            "format": "binary",
             "description": "The uploaded file"
           },
           "maybe_generation_provider": {
@@ -32110,12 +32086,8 @@
         ],
         "properties": {
           "file": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "binary",
-              "minimum": 0
-            },
+            "type": "string",
+            "format": "binary",
             "description": "The uploaded file"
           },
           "is_intermediate_system_file": {
@@ -32238,12 +32210,8 @@
             "description": "The category of engine asset: character, animation, etc.\nSee the documentation on `MediaFileEngineCategory`."
           },
           "file": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "binary",
-              "minimum": 0
-            },
+            "type": "string",
+            "format": "binary",
             "description": "The uploaded file"
           },
           "maybe_animation_type": {
@@ -32352,12 +32320,8 @@
         ],
         "properties": {
           "file": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "binary",
-              "minimum": 0
-            },
+            "type": "string",
+            "format": "binary",
             "description": "The uploaded file"
           },
           "maybe_title": {
@@ -32407,12 +32371,8 @@
         ],
         "properties": {
           "file": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "binary",
-              "minimum": 0
-            },
+            "type": "string",
+            "format": "binary",
             "description": "The uploaded file"
           },
           "is_intermediate_system_file": {
@@ -32550,12 +32510,8 @@
             "description": "The category of engine asset: character, animation, etc.\nSee the documentation on `MediaFileEngineCategory`."
           },
           "file": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "binary",
-              "minimum": 0
-            },
+            "type": "string",
+            "format": "binary",
             "description": "The uploaded file"
           },
           "maybe_animation_type": {
@@ -32622,12 +32578,8 @@
         ],
         "properties": {
           "file": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "binary",
-              "minimum": 0
-            },
+            "type": "string",
+            "format": "binary",
             "description": "The uploaded file"
           },
           "uuid_idempotency_token": {
@@ -32661,12 +32613,8 @@
         ],
         "properties": {
           "file": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "binary",
-              "minimum": 0
-            },
+            "type": "string",
+            "format": "binary",
             "description": "The uploaded file"
           },
           "maybe_scene_source_media_file_token": {
@@ -32742,12 +32690,8 @@
             ]
           },
           "snapshot": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "binary",
-              "minimum": 0
-            },
+            "type": "string",
+            "format": "binary",
             "description": "The uploaded \"screenshot\" / \"snapshot\" of the engine scene"
           },
           "uuid_idempotency_token": {
@@ -32782,12 +32726,8 @@
         ],
         "properties": {
           "file": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "binary",
-              "minimum": 0
-            },
+            "type": "string",
+            "format": "binary",
             "description": "The uploaded SPZ file"
           },
           "maybe_generation_provider": {
@@ -32845,12 +32785,8 @@
         ],
         "properties": {
           "file": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "binary",
-              "minimum": 0
-            },
+            "type": "string",
+            "format": "binary",
             "description": "The uploaded file"
           },
           "maybe_frame_rate_fps": {
@@ -33986,12 +33922,8 @@
         ],
         "properties": {
           "file": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "binary",
-              "minimum": 0
-            },
+            "type": "string",
+            "format": "binary",
             "description": "The video file to inspect."
           }
         }
@@ -34083,12 +34015,8 @@
         ],
         "properties": {
           "file": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "binary",
-              "minimum": 0
-            },
+            "type": "string",
+            "format": "binary",
             "description": "The video file to inspect and store."
           },
           "maybe_filename": {

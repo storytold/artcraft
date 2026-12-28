@@ -230,6 +230,64 @@ class PublicSpecTests(unittest.TestCase):
         self.assertIn("cp ./frontend/api.json ./build/api.json", copies)
         self.assertFalse(any("upstream" in line for line in copies))
 
+    def test_multipart_binary_fields_publish_as_binary_strings(self):
+        """Every multipart binary upload field is a single binary string, not an integer array."""
+        expected = (
+            ("NewProjectMultipartForm", "file"),
+            ("OmniUploadAudioMediaFileForm", "file"),
+            ("OmniUploadImageMediaFileForm", "file"),
+            ("OmniUploadVideoMediaFileForm", "file"),
+            ("UpdateProjectMultipartForm", "file"),
+            ("UploadAudioMediaFileForm", "file"),
+            ("UploadImageMediaFileForm", "file"),
+            ("UploadNewEngineAssetFileForm", "file"),
+            ("UploadNewSceneMediaFileForm", "file"),
+            ("UploadNewVideoMediaFileForm", "file"),
+            ("UploadPmxFileForm", "file"),
+            ("UploadSavedSceneMediaFileForm", "file"),
+            ("UploadSceneSnapshotMediaFileForm", "file"),
+            ("UploadSnapshotMediaFileForm", "snapshot"),
+            ("UploadSpzMediaFileForm", "file"),
+            ("UploadStudioShotFileForm", "file"),
+            ("VideoInfoReadOnlyForm", "file"),
+            ("VideoInfoUploadForm", "file"),
+        )
+        self.assertEqual(len(expected), 18)
+        schemas = self.spec["components"]["schemas"]
+        for schema_name, prop_name in expected:
+            prop = schemas[schema_name]["properties"][prop_name]
+            self.assertEqual(prop["type"], "string", f"{schema_name}.{prop_name}")
+            self.assertEqual(prop["format"], "binary", f"{schema_name}.{prop_name}")
+            self.assertNotIn("items", prop, f"{schema_name}.{prop_name}")
+            self.assertTrue(prop.get("description"), f"{schema_name}.{prop_name}")
+        for operations in self.spec["paths"].values():
+            for method, operation in operations.items():
+                if method == "parameters" or not isinstance(operation, dict):
+                    continue
+                content = (operation.get("requestBody") or {}).get("content") or {}
+                multipart = content.get("multipart/form-data")
+                if not isinstance(multipart, dict):
+                    continue
+                self._assert_no_binary_integer_arrays(multipart.get("schema"), set())
+
+    def _assert_no_binary_integer_arrays(self, node, seen):
+        """Fail if a multipart schema still wraps binary bytes in an integer array."""
+        if isinstance(node, list):
+            for item in node:
+                self._assert_no_binary_integer_arrays(item, seen)
+            return
+        if not isinstance(node, dict):
+            return
+        ref = node.get("$ref")
+        if isinstance(ref, str) and ref not in seen:
+            seen.add(ref)
+            self._assert_no_binary_integer_arrays(_lookup(self.spec, ref), seen)
+        items = node.get("items")
+        if isinstance(items, dict) and items.get("type") == "integer":
+            self.assertNotEqual(items.get("format"), "binary")
+        for value in node.values():
+            self._assert_no_binary_integer_arrays(value, seen)
+
     def _assert_upload_posts_keep_their_input(self):
         """The 24 upload POSTs keep the form utoipa had labeled as a path parameter."""
         uploads = (

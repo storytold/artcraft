@@ -134,6 +134,7 @@ def build_public_spec(upstream: dict) -> dict:
     annotate_operations(spec)
     normalize_path_parameters(spec)
     prune_schemas(spec)
+    normalize_multipart_binary_fields(spec)
     return spec
 
 
@@ -596,6 +597,109 @@ def _string_path_parameter(name: str) -> dict:
     }
 
 
+def normalize_multipart_binary_fields(spec: dict) -> None:
+    """Publish multipart binary byte-array fields as single binary strings.
+
+    utoipa emits Rust byte buffers in multipart forms as ``type: array`` with
+    ``items: {type: integer, format: binary}``. Under OpenAPI 3.1 multipart
+    encoding an array sends one part per element, so each such field must be
+    a single ``type: string, format: binary`` schema instead.
+    """
+    schemas = spec["components"]["schemas"]
+    visited: Set[str] = set()
+    for root in _multipart_request_schemas(spec):
+        _normalize_binary_arrays(root, schemas, visited)
+
+
+def _multipart_request_schemas(spec: dict) -> Iterable[dict]:
+    """Yield every schema attached to a ``multipart/form-data`` requestBody."""
+    for operations in spec["paths"].values():
+        for method, operation in operations.items():
+            if method not in HTTP_METHODS or not isinstance(operation, dict):
+                continue
+            content = (operation.get("requestBody") or {}).get("content") or {}
+            multipart = content.get("multipart/form-data")
+            if isinstance(multipart, dict) and isinstance(multipart.get("schema"), dict):
+                yield multipart["schema"]
+
+
+def _normalize_binary_arrays(node, schemas: dict, visited: Set[str]) -> None:
+    """Recursively rewrite binary integer arrays in a multipart schema tree."""
+    if isinstance(node, list):
+        for item in node:
+            _normalize_binary_arrays(item, schemas, visited)
+        return
+    if not isinstance(node, dict):
+        return
+    ref = node.get("$ref")
+    if isinstance(ref, str):
+        name = schema_name(ref)
+        if name and name not in visited and name in schemas:
+            visited.add(name)
+            _normalize_binary_arrays(schemas[name], schemas, visited)
+    if _is_binary_integer_array(node):
+        _rewrite_as_binary_string(node)
+        return
+    for value in node.values():
+        _normalize_binary_arrays(value, schemas, visited)
+
+
+def _is_binary_integer_array(node: dict) -> bool:
+    """True when ``node`` is an array of ``{type: integer, format: binary}``."""
+    node_type = node.get("type")
+    is_array = node_type == "array" or (
+        isinstance(node_type, list) and "array" in node_type
+    )
+    if not is_array:
+        return False
+    items = node.get("items")
+    return (
+        isinstance(items, dict)
+        and items.get("type") == "integer"
+        and items.get("format") == "binary"
+    )
+
+
+def _rewrite_as_binary_string(node: dict) -> None:
+    """Replace an integer-array binary schema in place with a binary string."""
+    node_type = node.get("type")
+    if isinstance(node_type, list):
+        new_type = []
+        for entry in node_type:
+            mapped = "string" if entry == "array" else entry
+            if mapped not in new_type:
+                new_type.append(mapped)
+    else:
+        new_type = "string"
+    extras = {
+        key: value
+        for key, value in node.items()
+        if key not in ("type", "format", "items")
+    }
+    node.clear()
+    node["type"] = new_type
+    node["format"] = "binary"
+    node.update(extras)
+
+
+def _has_binary_integer_array(node, schemas: dict, visited: Set[str]) -> bool:
+    """True if any reachable node in a multipart schema is a binary integer array."""
+    if isinstance(node, list):
+        return any(_has_binary_integer_array(item, schemas, visited) for item in node)
+    if not isinstance(node, dict):
+        return False
+    ref = node.get("$ref")
+    if isinstance(ref, str):
+        name = schema_name(ref)
+        if name and name not in visited and name in schemas:
+            visited.add(name)
+            if _has_binary_integer_array(schemas[name], schemas, visited):
+                return True
+    if _is_binary_integer_array(node):
+        return True
+    return any(_has_binary_integer_array(value, schemas, visited) for value in node.values())
+
+
 def prune_schemas(spec: dict) -> None:
     """Keep schemas reachable from the public paths and the shared 403."""
     schemas = spec["components"]["schemas"]
@@ -681,6 +785,10 @@ def assert_public_invariants(spec: dict) -> None:
     jobs_security = spec["paths"][JOBS_SESSION_PATH]["get"]["security"]
     if jobs_security != library_security(JOBS_SESSION_PATH):
         raise ValueError("job list security drifted")
+    visited: Set[str] = set()
+    for root in _multipart_request_schemas(spec):
+        if _has_binary_integer_array(root, spec["components"]["schemas"], visited):
+            raise ValueError("multipart schema still declares a binary integer array")
 
 
 def _check_committed(rendered: str) -> int:
