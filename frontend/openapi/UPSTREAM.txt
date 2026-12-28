@@ -1,30 +1,35 @@
-The file next to this note is the utoipa export from storytold/artcraft-services.
+The tracked `upstream.openapi.json` is a sanitized public snapshot. Do not
+commit the raw docs-cli export: it contains internal route metadata and
+personal contact information that are not part of the public API reference.
 
-Regenerate it there, from that repository:
+To refresh the snapshot, run the docs CLI from a directory outside both
+repositories. It writes `api.json` into its current working directory:
 
-    SQLX_OFFLINE=true cargo run --bin docs-cli
+    cd /path/to/directory/outside/both/repos
+    SQLX_OFFLINE=true cargo run --manifest-path /path/to/artcraft-services/Cargo.toml --bin docs-cli
 
-Copy the resulting api.json here as upstream.openapi.json, then from the
-artcraft repository root run:
+From the artcraft repository root, render the public spec from that local export:
 
-    python3 script/openapi/generate_public_openapi.py
+    python3 script/openapi/generate_public_openapi.py --input /path/to/export.json
 
-Commit both files. CI runs the generator with --check and fails when
-frontend/api.json drifts.
+Then update the sanitized source snapshot and verify both generated files:
 
-The export still describes library reads as website-session only. The
-public spec overlays the Authorization behavior from
-storytold/artcraft-services#234 at 54a4e47fa681e8a60f9fdb460e677631513225b3.
+    cp frontend/api.json frontend/openapi/upstream.openapi.json
+    python3 script/openapi/generate_public_openapi.py --check
 
-That pull request accepts an API key or an MCP session token on the
-project, mesh, splat, and job reads. A bad Authorization header is 401
-and does not fall back to a cookie. With no header, the website session
-is unchanged, and GET /v1/jobs/session still lists an anonymous visitor's
-own jobs.
+Commit the sanitized snapshot and `frontend/api.json`, never the raw export.
+CI runs the generator with --check and fails when the public spec drifts.
 
-The public spec withholds /v1/internal/*, moderation, impersonation,
+The public spec overlays the Authorization behavior from
+storytold/artcraft-services#234 at 54a4e47fa681e8a60f9fdb460e677631513225b3:
+library reads accept an API key or MCP session token; a bad Authorization
+header is 401 and does not fall back to a cookie. With no header, the website
+session is unchanged, and GET /v1/jobs/session still lists an anonymous
+visitor's own jobs.
+
+The generator also excludes /v1/internal/*, moderation, impersonation,
 /v1/session_token, and /v1/image_studio/update_job_status. The job-status
 handler in artcraft-services takes no credential; its comment defers
 secrets-based auth. This repository does not publish that route.
 
-Netlify publishes frontend/api.json only. It does not publish this export.
+Netlify publishes frontend/api.json only. It does not publish this snapshot.

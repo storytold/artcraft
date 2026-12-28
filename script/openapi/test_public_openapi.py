@@ -1,7 +1,10 @@
 """The committed public spec matches the generator, the guide, and #234."""
 
 import json
+import tempfile
 import unittest
+from html.parser import HTMLParser
+from pathlib import Path
 
 from openapi.contract_text import GUIDE_SENTENCES
 from openapi.generate_public_openapi import (
@@ -13,12 +16,14 @@ from openapi.generate_public_openapi import (
     assert_public_invariants,
     build_public_spec,
     path_is_withheld,
+    public_paths,
     render_public_document,
 )
 from openapi.library_access import JOBS_SESSION_PATH, LIBRARY_READ_PATHS, MEDIA_LIST_PATHS
 
 GUIDE_PATH = REPO_ROOT / "_docs" / "artcraft_omni_api.md"
 NETLIFY_PATH = REPO_ROOT / "script" / "netlify_build_docs.sh"
+DOCS_HTML_PATH = REPO_ROOT / "frontend" / "api_docs.html"
 
 MEDIA_QUERY = ("sort_ascending", "page_size", "cursor", "cursor_is_reversed")
 PROJECT_QUERY = MEDIA_QUERY + ("filter_project_type",)
@@ -34,6 +39,12 @@ WITHHELD_SAMPLES = (
     "/v1/session_token",
     "/v1/image_studio/update_job_status",
 )
+
+SWAGGER_ASSET_INTEGRITY = {
+    "swagger-ui.css": "sha384-3nuX7df3EaAoiqLBeyS1Ola0Gpg9ryJKVtarubwfnA1cOH8AWHUdbPSIvEqPZ9VH",
+    "swagger-ui-bundle.js": "sha384-7xcoc6ZKDFF7Ek627QTC3Bg/K+5Y36NJ8MWAE43D2m6+3Sh9XO3tdsfHhrS8gNIQ",
+    "swagger-ui-standalone-preset.js": "sha384-FjFI+0PRyd5aAEoduVmUYk65iDC5+onNzam4WJtbAKKBim/kWvGUMk/2+9qRaYZb",
+}
 
 
 class PublicSpecTests(unittest.TestCase):
@@ -54,6 +65,24 @@ class PublicSpecTests(unittest.TestCase):
         parsed = json.loads(self.rendered)
         self.assertEqual(parsed["openapi"], "3.1.0")
 
+    def test_generator_accepts_a_local_export_path(self):
+        """A local raw export can be rendered without becoming the tracked source."""
+        raw_export = {
+            **self.upstream,
+            "info": {
+                **self.upstream["info"],
+                "contact": {"email": "internal@example.invalid"},
+            },
+            "paths": {
+                **self.upstream["paths"],
+                "/v1/internal/private": {"get": {"responses": {}}},
+            },
+        }
+        with tempfile.TemporaryDirectory() as temp_dir:
+            source = Path(temp_dir) / "export.json"
+            source.write_text(json.dumps(raw_export), encoding="utf-8")
+            self.assertEqual(render_public_document(source), self.rendered)
+
     def test_info_servers_and_contact(self):
         """The published info block is filled in and has no personal email."""
         info = self.spec["info"]
@@ -68,16 +97,56 @@ class PublicSpecTests(unittest.TestCase):
         )
         assert_public_invariants(self.spec)
 
-    def test_withheld_routes_are_removed_and_were_in_the_upstream(self):
+    def test_committed_source_contains_no_withheld_data(self):
+        """The tracked source snapshot contains only public routes and metadata."""
+        source = json.dumps(self.upstream).lower()
+        for marker in (
+            "bt@brand.io",
+            "brandon thomas",
+            "/v1/internal/",
+            "/v1/session_token",
+            "update_job_status",
+            "session_token_info_handler",
+            "update_gpt_image_job_status_handler",
+            "/moderation/",
+            "huge security vuln",
+        ):
+            self.assertFalse(marker in source, f"tracked source includes withheld marker {marker!r}")
+        self.assertNotIn("email", self.upstream["info"].get("contact", {}))
+        self.assertTrue(all(not path_is_withheld(path) for path in self.upstream["paths"]))
+
+    def test_withheld_routes_are_filtered_from_public_paths(self):
         """Internal, moderation, impersonation, session-token, and job-status routes stay out."""
         for path in WITHHELD_SAMPLES:
-            self.assertIn(path, self.upstream["paths"], path)
             self.assertTrue(path_is_withheld(path), path)
-            self.assertNotIn(path, self.spec["paths"], path)
+            self.assertNotIn(path, public_paths({path: {"get": {}}}), path)
         rendered = json.dumps(self.spec).lower()
         self.assertNotIn("bt@brand.io", rendered)
         self.assertNotIn("brandon thomas", rendered)
         self.assertNotIn("impersonat", rendered)
+
+    def test_external_swagger_assets_have_integrity_metadata(self):
+        """External Swagger CSS and scripts are verified before the docs load."""
+        class AssetParser(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.assets = []
+
+            def handle_starttag(self, tag, attrs):
+                attributes = dict(attrs)
+                url = attributes.get("src") or attributes.get("href") or ""
+                if "unpkg.com/swagger-ui-dist@" in url:
+                    self.assets.append((tag, attributes))
+
+        parser = AssetParser()
+        parser.feed(DOCS_HTML_PATH.read_text(encoding="utf-8"))
+        self.assertTrue(parser.assets)
+        actual_integrity = {}
+        for tag, attributes in parser.assets:
+            name = (attributes.get("src") or attributes.get("href") or "").rsplit("/", 1)[-1]
+            actual_integrity[name] = attributes.get("integrity")
+            self.assertEqual(attributes.get("crossorigin"), "anonymous")
+        self.assertEqual(actual_integrity, SWAGGER_ASSET_INTEGRITY)
 
     def test_security_schemes_match_the_library_reads(self):
         """Bearer API key, MCP session, session cookie, and visitor cookie."""
@@ -206,7 +275,7 @@ class PublicSpecTests(unittest.TestCase):
             "ModerationBanUserRequest",
         ):
             self.assertNotIn(banned, names)
-        self.assertLess(len(names), len(self.upstream["components"]["schemas"]))
+            self.assertNotIn(banned, self.upstream["components"]["schemas"])
 
     def test_guide_matches_the_spec_contract(self):
         """The Omni API guide carries the same sentences and does not hide cookies."""

@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Build the public ArtCraft OpenAPI spec from the docs-cli export.
+"""Build the public ArtCraft OpenAPI spec from a public source snapshot.
 
-The upstream file is the utoipa dump produced in storytold/artcraft-services
-by ``SQLX_OFFLINE=true cargo run --bin docs-cli``. This script withholds
-internal, moderation, impersonation, session-token, and update_job_status
-routes, prunes schemas only those routes used, and records the
-Authorization behavior from artcraft-services#234.
+The committed source snapshot contains only public routes and metadata. To
+refresh it, pass an untracked docs-cli export with ``--input``; the generated
+``frontend/api.json`` is safe to copy back into that snapshot.
 
 Write ``frontend/api.json``:
 
     python3 script/openapi/generate_public_openapi.py
+
+Build from a local docs-cli export:
+
+    python3 script/openapi/generate_public_openapi.py --input /path/to/export.json
 
 Fail when the committed file differs:
 
@@ -95,8 +97,13 @@ def main(argv: List[str]) -> int:
         action="store_true",
         help="exit 1 when frontend/api.json differs from the generator",
     )
+    parser.add_argument(
+        "--input",
+        type=Path,
+        help="use a local docs-cli export instead of the committed public snapshot",
+    )
     args = parser.parse_args(argv)
-    rendered = render_public_document()
+    rendered = render_public_document(args.input or UPSTREAM_PATH)
     if args.check:
         return _check_committed(rendered)
     PUBLIC_PATH.write_text(rendered, encoding="utf-8", newline="\n")
@@ -104,9 +111,9 @@ def main(argv: List[str]) -> int:
     return 0
 
 
-def render_public_document() -> str:
+def render_public_document(source_path: Path = UPSTREAM_PATH) -> str:
     """Return the public spec as UTF-8 JSON with a trailing newline."""
-    upstream = json.loads(UPSTREAM_PATH.read_text(encoding="utf-8"))
+    upstream = json.loads(source_path.read_text(encoding="utf-8"))
     spec = build_public_spec(upstream)
     assert_public_invariants(spec)
     return json.dumps(spec, indent=2, ensure_ascii=False) + "\n"
