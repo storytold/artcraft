@@ -457,6 +457,9 @@ def normalize_path_parameters(spec: dict) -> None:
 
 def _merge_path_level(path_level: List[dict], op_params: List[dict]) -> List[dict]:
     """Merge path-item parameters into an operation, letting operation entries win."""
+    for item in (*path_level, *op_params):
+        if isinstance(item, dict) and "$ref" in item:
+            raise ValueError(f"unsupported parameter $ref during path-item merge: {item['$ref']}")
     overridden = {
         (item.get("name"), item.get("in"))
         for item in op_params
