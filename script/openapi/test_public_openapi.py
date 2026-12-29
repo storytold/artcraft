@@ -483,12 +483,34 @@ class PublicSpecTests(unittest.TestCase):
         self.assertIn("ItemBody", raw["components"]["schemas"])
         self.assertIn("UploadForm", raw["components"]["schemas"])
         self.assertNotIn("OrphanSchema", raw["components"]["schemas"])
-        ref_spec = {
+        path_ref_spec = {
             "openapi": "3.1.0",
             "info": {"title": "raw", "version": "0.1.0"},
             "paths": {
                 "/v1/items/{id}": {
                     "parameters": [{"$ref": "#/components/parameters/A"}],
+                    "get": {
+                        "responses": {"200": {"description": "ok"}},
+                    },
+                }
+            },
+            "components": {"responses": {}, "schemas": {}},
+        }
+        with self.assertRaises(ValueError):
+            normalize_path_parameters(path_ref_spec)
+        op_ref_spec = {
+            "openapi": "3.1.0",
+            "info": {"title": "raw", "version": "0.1.0"},
+            "paths": {
+                "/v1/items/{id}": {
+                    "parameters": [
+                        {
+                            "name": "id",
+                            "in": "path",
+                            "required": True,
+                            "schema": {"type": "string"},
+                        }
+                    ],
                     "get": {
                         "parameters": [{"$ref": "#/components/parameters/B"}],
                         "responses": {"200": {"description": "ok"}},
@@ -498,7 +520,7 @@ class PublicSpecTests(unittest.TestCase):
             "components": {"responses": {}, "schemas": {}},
         }
         with self.assertRaises(ValueError):
-            normalize_path_parameters(ref_spec)
+            normalize_path_parameters(op_ref_spec)
 
     def _assert_no_page_size_maximum(self):
         """page_size documents the cap. The schema does not reject a larger value."""
