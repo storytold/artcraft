@@ -31,4 +31,16 @@ jobs:
       - name: Install gh-actions-lock
         run: gh extension install github/gh-actions-lock --pin v0.4.1
       - name: Verify the lockfile
-        run: gh actions-lock --verify
+        # Workflows that use craft-common-actions step actions stay out of the lockfile: org policy has
+        # them follow @main, and a lock entry would pin them to a commit. Every other action in those
+        # workflows must carry a full commit SHA instead.
+        run: |
+          cca='uses:[[:space:]]*storytold/craft-common-actions/[^.]'
+          mapfile -t locked < <(grep -LE "$cca" .github/workflows/*.yml)
+          mapfile -t unlocked < <(grep -lE "$cca" .github/workflows/*.yml)
+          if [ "${#unlocked[@]}" -gt 0 ] && grep -nE '^[[:space:]]*(-[[:space:]]*)?uses:' "${unlocked[@]}" \
+              | grep -vE 'storytold/craft-common-actions/|@[0-9a-f]{40}([[:space:]]|$)|uses:[[:space:]]*(\./|\$/|docker://)'; then
+            echo "::error::Pin the actions above to a full commit SHA: their workflow is not covered by actions.lock."
+            exit 1
+          fi
+          gh actions-lock --verify "${locked[@]}"
