@@ -102,13 +102,9 @@ def classify_user_agent(user_agent: Optional[str]) -> UserAgentKind:
     return UserAgentKind.DESCRIPTIVE
 
 
-def resolve_library_read(
-    endpoint: EndpointKind,
-    header: HeaderKind,
-    header_owner: Optional[str] = None,
-    session_owner: Optional[str] = None,
-    visitor_id: Optional[str] = None,
-) -> LibraryReadResult:
+def resolve_library_read(endpoint: EndpointKind, header: HeaderKind,
+                         header_owner: Optional[str] = None,
+                         session_owner: Optional[str] = None, visitor_id: Optional[str] = None) -> LibraryReadResult:
     """Resolve whose rows a library read may return.
 
     A present Authorization header is the only credential. A bad header

@@ -129,10 +129,12 @@ class PublicSpecTests(unittest.TestCase):
         """External Swagger CSS and scripts are verified before the docs load."""
         class AssetParser(HTMLParser):
             def __init__(self):
+                """Collect verified Swagger asset tags from the HTML."""
                 super().__init__()
                 self.assets = []
 
             def handle_starttag(self, tag, attrs):
+                """Record external Swagger assets and their attributes."""
                 attributes = dict(attrs)
                 url = attributes.get("src") or attributes.get("href") or ""
                 if "unpkg.com/swagger-ui-dist@" in url:

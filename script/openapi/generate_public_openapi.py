@@ -453,13 +453,8 @@ def normalize_path_parameters(spec: dict) -> None:
                 operation.pop("parameters", None)
 
 
-def _normalized_parameters(
-    operation: dict,
-    method: str,
-    parameters: List[dict],
-    template_names: List[str],
-    schemas: dict,
-) -> List[dict]:
+def _normalized_parameters(operation: dict, method: str, parameters: List[dict],
+                           template_names: List[str], schemas: dict) -> List[dict]:
     """Return query parameters plus one path parameter per template name.
 
     A path parameter that is really a body or a query object is moved
