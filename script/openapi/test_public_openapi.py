@@ -15,7 +15,10 @@ from openapi.generate_public_openapi import (
     UPSTREAM_PATH,
     assert_public_invariants,
     build_public_spec,
+    normalize_multipart_binary_fields,
+    normalize_path_parameters,
     path_is_withheld,
+    prune_schemas,
     public_paths,
     render_public_document,
 )
@@ -399,6 +402,87 @@ class PublicSpecTests(unittest.TestCase):
             body = operation["requestBody"]
             content = body["content"]["multipart/form-data"]
             self.assertIn("schema", content, path)
+
+    def test_synthetic_raw_export_normalizes_and_prunes(self):
+        """Synthetic raw exports exercise path-item merging, binary fields, and pruning."""
+        raw = {
+            "openapi": "3.1.0",
+            "info": {"title": "raw", "version": "0.1.0"},
+            "paths": {
+                "/v1/items/{job_token}": {
+                    "parameters": [
+                        {
+                            "name": "job_token",
+                            "in": "path",
+                            "required": True,
+                            "schema": {"type": "string", "description": "Job id"},
+                        },
+                        {
+                            "name": "request",
+                            "in": "path",
+                            "required": True,
+                            "schema": {"$ref": "#/components/schemas/ItemBody"},
+                        },
+                    ],
+                    "post": {
+                        "parameters": [
+                            {
+                                "name": "job_token",
+                                "in": "path",
+                                "required": True,
+                                "schema": {"type": "string", "description": "Op job id"},
+                            },
+                        ],
+                        "responses": {"200": {"description": "ok"}},
+                    },
+                },
+                "/v1/upload": {
+                    "post": {
+                        "requestBody": {
+                            "content": {
+                                "multipart/form-data": {
+                                    "schema": {"$ref": "#/components/schemas/UploadForm"},
+                                }
+                            }
+                        },
+                        "responses": {"200": {"description": "ok"}},
+                    }
+                },
+            },
+            "components": {
+                "responses": {},
+                "schemas": {
+                    "ItemBody": {"type": "object", "properties": {"name": {"type": "string"}}},
+                    "UploadForm": {
+                        "type": "object",
+                        "properties": {
+                            "file": {
+                                "type": "array",
+                                "description": "Uploaded file",
+                                "items": {"type": "integer", "format": "binary", "minimum": 0},
+                            }
+                        },
+                    },
+                    "OrphanSchema": {"type": "object"},
+                }
+            },
+        }
+        normalize_path_parameters(raw)
+        item_path = raw["paths"]["/v1/items/{job_token}"]
+        self.assertNotIn("parameters", item_path)
+        op = item_path["post"]
+        self.assertEqual([p["name"] for p in op["parameters"]], ["job_token"])
+        self.assertEqual(op["parameters"][0]["schema"]["description"], "Op job id")
+        self.assertIn("application/json", op["requestBody"]["content"])
+        normalize_multipart_binary_fields(raw)
+        file_prop = raw["components"]["schemas"]["UploadForm"]["properties"]["file"]
+        self.assertEqual(file_prop["type"], "string")
+        self.assertEqual(file_prop["format"], "binary")
+        self.assertEqual(file_prop["description"], "Uploaded file")
+        prune_schemas(raw)
+        self.assertIn("ItemBody", raw["components"]["schemas"])
+        self.assertIn("UploadForm", raw["components"]["schemas"])
+        self.assertNotIn("OrphanSchema", raw["components"]["schemas"])
 
     def _assert_no_page_size_maximum(self):
         """page_size documents the cap. The schema does not reject a larger value."""

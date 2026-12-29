@@ -437,13 +437,15 @@ def normalize_path_parameters(spec: dict) -> None:
     schemas = spec["components"]["schemas"]
     for path, operations in spec["paths"].items():
         template_names = re.findall(r"\{([^{}]+)\}", path)
+        path_level = operations.pop("parameters", None) or []
         for method, operation in operations.items():
             if method not in HTTP_METHODS or not isinstance(operation, dict):
                 continue
+            merged = _merge_path_level(path_level, operation.get("parameters") or [])
             normalized = _normalized_parameters(
                 operation,
                 method,
-                operation.get("parameters") or [],
+                merged,
                 template_names,
                 schemas,
             )
@@ -451,6 +453,22 @@ def normalize_path_parameters(spec: dict) -> None:
                 operation["parameters"] = normalized
             else:
                 operation.pop("parameters", None)
+
+
+def _merge_path_level(path_level: List[dict], op_params: List[dict]) -> List[dict]:
+    """Merge path-item parameters into an operation, letting operation entries win."""
+    overridden = {
+        (item.get("name"), item.get("in"))
+        for item in op_params
+        if isinstance(item, dict)
+    }
+    merged = [
+        dict(item)
+        for item in path_level
+        if not isinstance(item, dict) or (item.get("name"), item.get("in")) not in overridden
+    ]
+    merged.extend(op_params)
+    return merged
 
 
 def _normalized_parameters(operation: dict, method: str, parameters: List[dict],
