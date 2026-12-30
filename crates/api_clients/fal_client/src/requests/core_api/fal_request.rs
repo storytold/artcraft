@@ -343,9 +343,9 @@ mod tests {
 
   mod meshy_v7p1_tests {
     use super::*;
-    use crate::requests::api::mesh::meshy_v7p1::{
-      MeshyV7p1ImageToMeshRequest, MeshyV7p1Mode, MeshyV7p1Options, MeshyV7p1TextToMeshRequest,
-    };
+    use crate::requests::api::mesh::image::meshy_v7p1_image_to_mesh::api::MeshyV7p1ImageToMeshRequest;
+    use crate::requests::api::mesh::meshy_v7p1_common::MeshyV7p1Options;
+    use crate::requests::api::mesh::text::meshy_v7p1_text_to_mesh::api::{MeshyV7p1Mode, MeshyV7p1TextToMeshRequest};
     use crate::requests::traits::fal_endpoint_trait::FalEndpoint;
 
     #[tokio::test]

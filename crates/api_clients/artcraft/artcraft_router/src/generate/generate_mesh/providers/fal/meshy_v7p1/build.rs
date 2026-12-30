@@ -1,48 +1,17 @@
 use enums::common::generation::common_mesh_output_type::CommonMeshOutputType;
 use enums::common::generation::common_polygon_type::CommonPolygonType;
-use fal_client::requests::api::mesh::meshy_v7p1::{
-  MeshyV7p1ImageToMeshRequest, MeshyV7p1Mode, MeshyV7p1Options, MeshyV7p1TextToMeshRequest,
-  MeshyV7p1Topology,
-};
-use fal_client::requests::traits::fal_request_cost_calculator_trait::FalRequestCostCalculator;
+use fal_client::requests::api::mesh::image::meshy_v7p1_image_to_mesh::api::MeshyV7p1ImageToMeshRequest;
+use fal_client::requests::api::mesh::meshy_v7p1_common::{MeshyV7p1Options, MeshyV7p1Topology};
+use fal_client::requests::api::mesh::text::meshy_v7p1_text_to_mesh::api::{MeshyV7p1Mode, MeshyV7p1TextToMeshRequest};
 
-use crate::client::request_mismatch_mitigation_strategy::RequestMismatchMitigationStrategy;
-use crate::client::router_fal_client::RouterFalClient;
 use crate::errors::artcraft_router_error::ArtcraftRouterError;
 use crate::generate::generate_mesh::generate_mesh_request_builder::GenerateMeshRequestBuilder;
-use crate::generate::generate_mesh::generate_mesh_response::GenerateMeshResponse;
-use crate::generate::generate_mesh::mesh_generation_cost_estimate::MeshGenerationCostEstimate;
 use crate::generate::generate_mesh::mesh_generation_draft_or_request::MeshGenerationDraftOrRequest;
 use crate::generate::generate_mesh::mesh_generation_request::MeshGenerationRequest;
-use crate::generate::generate_mesh::providers::fal::hunyuan3d_3::cost::fal_mesh_cost_estimate;
-use crate::generate::generate_mesh::providers::fal::hunyuan3d_3::request::send_fal_mesh_request;
 use crate::generate::generate_mesh::providers::fal::resolve::{plan_face_count, plan_primary_image_url};
-use crate::generate::generate_mesh::providers::reject_unsupported::{
-  reject_unsupported_image_ref, reject_unsupported_option,
-};
+use crate::generate::generate_mesh::providers::reject_unsupported::{reject_unsupported_image_ref, reject_unsupported_option};
 
-#[derive(Clone, Debug)]
-pub enum FalMeshyV7p1RequestState {
-  Text(MeshyV7p1TextToMeshRequest),
-  Image(MeshyV7p1ImageToMeshRequest),
-}
-
-impl FalMeshyV7p1RequestState {
-  pub fn estimate_cost(&self) -> MeshGenerationCostEstimate {
-    let cents = match self {
-      Self::Text(request) => request.calculate_cost_in_cents(),
-      Self::Image(request) => request.calculate_cost_in_cents(),
-    };
-    fal_mesh_cost_estimate(cents)
-  }
-
-  pub async fn send(&self, client: &RouterFalClient) -> Result<GenerateMeshResponse, ArtcraftRouterError> {
-    match self {
-      Self::Text(request) => send_fal_mesh_request(request, client).await,
-      Self::Image(request) => send_fal_mesh_request(request, client).await,
-    }
-  }
-}
+use super::request::FalMeshyV7p1RequestState;
 
 pub fn build_fal_meshy_v7p1(
   mut builder: GenerateMeshRequestBuilder,
@@ -53,6 +22,9 @@ pub fn build_fal_meshy_v7p1(
   let image_url = plan_primary_image_url(builder.reference_images.take(), builder.front_image.take(), strategy)?;
   let geometry_only = builder.mesh_output_type == Some(CommonMeshOutputType::Geometry)
     || builder.enable_texture == Some(false);
+  if geometry_only && builder.enable_pbr == Some(true) {
+    reject_unsupported_option("enable_pbr", builder.enable_pbr.as_ref(), strategy)?;
+  }
   let options = MeshyV7p1Options {
     topology: builder.polygon_type.map(|topology| match topology {
       CommonPolygonType::Triangle => MeshyV7p1Topology::Triangle,
@@ -104,6 +76,7 @@ pub(crate) fn validate_meshy_v7p1_options(builder: &GenerateMeshRequestBuilder) 
 
 #[cfg(test)]
 mod tests {
+  use fal_client::requests::traits::fal_request_cost_calculator_trait::FalRequestCostCalculator;
   use serde_json::json;
 
   use super::*;
@@ -202,6 +175,42 @@ mod tests {
     assert!(matches!(v6.build2(), Ok(MeshGenerationDraftOrRequest::Request(
       MeshGenerationRequest::FalMeshyV6Text(_)
     ))));
+  }
+
+  #[test]
+  fn strict_geometry_requests_reject_pbr_without_textures() {
+    for (mesh_output_type, enable_texture) in [
+      (Some(CommonMeshOutputType::Geometry), None),
+      (None, Some(false)),
+    ] {
+      let builder = GenerateMeshRequestBuilder {
+        prompt: Some("A ceramic vase".to_string()),
+        mesh_output_type,
+        enable_texture,
+        enable_pbr: Some(true),
+        request_mismatch_mitigation_strategy: RequestMismatchMitigationStrategy::ErrorOut,
+        ..fal_meshy_builder()
+      };
+      assert!(matches!(builder.build2(), Err(ArtcraftRouterError::Client(
+        ClientError::ModelDoesNotSupportOption { field: "enable_pbr", .. }
+      ))));
+    }
+  }
+
+  #[test]
+  fn textured_requests_keep_pbr() {
+    let builder = GenerateMeshRequestBuilder {
+      prompt: Some("A ceramic vase".to_string()),
+      enable_pbr: Some(true),
+      request_mismatch_mitigation_strategy: RequestMismatchMitigationStrategy::ErrorOut,
+      ..fal_meshy_builder()
+    };
+    let MeshGenerationDraftOrRequest::Request(MeshGenerationRequest::FalMeshyV7p1(
+      FalMeshyV7p1RequestState::Text(request),
+    )) = builder.build2().unwrap() else {
+      panic!("expected a Meshy 7.1 text request");
+    };
+    assert_eq!(request.options.enable_pbr, Some(true));
   }
 
   fn fal_meshy_builder() -> GenerateMeshRequestBuilder {
