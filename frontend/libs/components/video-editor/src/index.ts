@@ -51,7 +51,7 @@ export {
 // --- Adapter helpers ---
 // Small utilities every MediaSourceAdapter implementation needs;
 // exposed so hosts don't re-implement them inconsistently.
-export { kindFromMime } from "./lib/adapters";
+export { kindFromMime, sanitizeExportFilename } from "./lib/adapters";
 
 // --- Project document serialization ---
 // The JSON shape ProjectStorageAdapter envelopes carry in `data`.

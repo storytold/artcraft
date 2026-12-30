@@ -10,6 +10,7 @@ import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
 import { Progress } from "../ui/progress";
 import { Checkbox } from "../ui/checkbox";
 import { cn } from "../../utils/ui";
+import { sanitizeExportFilename } from "../../adapters/sanitize-export-filename";
 import { getExportMimeType, getExportFileExtension } from "../../export";
 import { AlertCircle, Check, Copy, Download, Library, Loader2, RotateCcw } from "lucide-react";
 import {
@@ -187,7 +188,8 @@ function ExportPopover({
 
     if (result.success && result.buffer) {
       const mime = getExportMimeType({ format });
-      const filename = `${activeProject.metadata.name}${getExportFileExtension({ format })}`;
+      const safeName = sanitizeExportFilename(activeProject.metadata.name);
+      const filename = `${safeName}${getExportFileExtension({ format })}`;
       const projectDurationTicks = editor.timeline.getTotalDuration();
       const durationMs = Math.round(
         mediaTimeToSeconds({ time: projectDurationTicks }) * 1000,

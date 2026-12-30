@@ -14,6 +14,7 @@ export type {
 } from "./types";
 
 export { kindFromMime } from "./kind-from-mime";
+export { sanitizeExportFilename } from "./sanitize-export-filename";
 export type { ProjectStorageAdapter } from "./project-storage";
 export type { MediaSourceAdapter } from "./media-source";
 export type {

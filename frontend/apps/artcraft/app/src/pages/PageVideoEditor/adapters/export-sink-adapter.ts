@@ -2,7 +2,7 @@ import type {
   ExportArtifact,
   ExportSinkAdapter,
 } from "@storyteller/ui-video-editor";
-import { kindFromMime } from "@storyteller/ui-video-editor";
+import { kindFromMime, sanitizeExportFilename } from "@storyteller/ui-video-editor";
 import { promptDownloadLocationIfNeeded, downloadUrlToPath } from "@storyteller/tauri-api";
 import { downloadDir } from "@tauri-apps/api/path";
 import { uploadByKind } from "./upload-by-kind";
@@ -27,6 +27,60 @@ import { uploadByKind } from "./upload-by-kind";
 
 const inFlight = new Set<string>();
 
+/**
+ * Builds a single-segment download path directly inside `directory` via
+ * frontend lexical filename sanitization and string-prefix validation.
+ *
+ * Scope: this guards against path-traversal segments and separators in the
+ * constructed path string before calling Tauri (`downloadUrlToPath`); it does
+ * not resolve symlinks/junctions or enforce OS-level containment inside the
+ * native `tauri-plugin-upload` plugin.
+ */
+export function buildSafeDownloadPath(
+  directory: string,
+  filename: string,
+): string {
+  const isWindowsPath =
+    /^[A-Za-z]:(?:[\\/]|$)/.test(directory) || directory.startsWith("\\\\");
+  const separator = isWindowsPath ? "\\" : "/";
+  const normalizedDir = /^[A-Za-z]:[\\/]*$/.test(directory)
+    ? `${directory.slice(0, 2)}\\`
+    : directory === "/"
+      ? "/"
+      : isWindowsPath
+        ? directory.replace(/[\\/]+$/, "")
+        : directory.replace(/\/+$/, "");
+
+  if (!normalizedDir) {
+    throw new Error("Download directory is empty");
+  }
+
+  const safeFilename = sanitizeExportFilename(filename);
+  if (
+    safeFilename === "." ||
+    safeFilename === ".." ||
+    safeFilename.includes("/") ||
+    safeFilename.includes("\\") ||
+    safeFilename.includes("\0")
+  ) {
+    throw new Error(`Unsafe export filename: ${filename}`);
+  }
+
+  const prefix = normalizedDir.endsWith(separator)
+    ? normalizedDir
+    : `${normalizedDir}${separator}`;
+  const targetPath = `${prefix}${safeFilename}`;
+
+  if (
+    !targetPath.startsWith(prefix) ||
+    targetPath.slice(prefix.length) !== safeFilename
+  ) {
+    throw new Error(`Resolved export path escaped download directory: ${targetPath}`);
+  }
+
+  return targetPath;
+}
+
 async function ensureSavePath(
   url: string,
   filename: string,
@@ -39,7 +93,7 @@ async function ensureSavePath(
   if (typeof chosen === "string") return chosen;
   // "Ask location before download" is off — default to Downloads/<filename>.
   const dir = await downloadDir();
-  return `${dir}/${filename}`;
+  return buildSafeDownloadPath(dir, filename);
 }
 
 async function uploadToLibrary(artifact: ExportArtifact): Promise<void> {
