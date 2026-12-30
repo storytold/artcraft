@@ -2452,11 +2452,11 @@ export const GalleryModal = React.memo(
               id: file.token || mediaToken,
               label: "",
               thumbnail:
-                getThumbnailUrl(file.media_links?.thumbnail_template, {
+                getThumbnailUrl(file.media_links?.maybe_thumbnail_template, {
                   width: THUMBNAIL_SIZES.MEDIUM,
                 }) || url,
               thumbnailUrlTemplate:
-                file.media_links?.thumbnail_template || undefined,
+                file.media_links?.maybe_thumbnail_template || undefined,
               fullImage: url,
               createdAt: file.created_at || new Date().toISOString(),
               mediaClass: file.media_class || "image",

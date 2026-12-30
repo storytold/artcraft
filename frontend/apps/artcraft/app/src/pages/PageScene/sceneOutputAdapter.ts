@@ -44,7 +44,7 @@ export const sceneOutputAdapter: Pick<
       id: token,
       label: file.maybe_title || (kind === "video" ? "Scene recording" : "Scene capture"),
       thumbnail: null,
-      thumbnailUrlTemplate: file.media_links.thumbnail_template,
+      thumbnailUrlTemplate: file.media_links.maybe_thumbnail_template ?? undefined,
       fullImage: file.media_links.cdn_url,
       createdAt: file.created_at,
       mediaClass: kind,
