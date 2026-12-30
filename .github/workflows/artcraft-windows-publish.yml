@@ -34,13 +34,13 @@ jobs:
     timeout-minutes: 90
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@v2.22.4
+        uses: step-security/harden-runner@v2.24.1
         with:
           egress-policy: audit
       - uses: actions/checkout@v7.0.1
 
       - name: install Rust stable
-        uses: step-security/dtolnay-rust-toolchain@v1.0.0
+        uses: step-security/dtolnay-rust-toolchain@v1.0.1
         with:
           toolchain: stable
 
@@ -54,7 +54,7 @@ jobs:
         shell: cmd
 
       - name: setup node
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: lts/*
 
