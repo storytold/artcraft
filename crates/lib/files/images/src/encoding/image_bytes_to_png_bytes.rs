@@ -1,8 +1,9 @@
+use crate::decode_image_bytes::decode_image_bytes;
 use crate::error::ImagesError;
 use craft_image_codecs::{EncodeOptions, Format};
 
 pub fn image_bytes_to_png_bytes(arbitrary_image_bytes: &[u8]) -> Result<Vec<u8>, ImagesError> {
-  let image = craft_image_codecs::decode(arbitrary_image_bytes)?;
+  let image = decode_image_bytes(arbitrary_image_bytes)?;
   Ok(craft_image_codecs::encode(&image, Format::Png, &EncodeOptions::default())?)
 }
 

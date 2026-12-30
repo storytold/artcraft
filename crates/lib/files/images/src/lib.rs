@@ -23,6 +23,7 @@
 // Re-export image to everyone importing this library
 pub use image;
 
+pub mod decode_image_bytes;
 pub mod encoding;
 pub mod error;
 pub mod image_info;
