@@ -352,4 +352,45 @@ export class VideoCache {
   }
 }
 
-export const videoCache = new VideoCache();
+type FrameRequest = Parameters<VideoCache["getFrameAt"]>[0];
+
+// A VideoCache follows one position per video, and a newer request replaces an
+// older one. Layers that show different moments of the same video in one frame
+// therefore read through separate caches, numbered from 0 by `reader`. Callers
+// that follow a single position can leave it out.
+class VideoReaders {
+  private readonly caches: VideoCache[] = [];
+
+  getFrameAt({
+    reader = 0,
+    ...request
+  }: FrameRequest & { reader?: number }): Promise<WrappedCanvas | null> {
+    this.caches[reader] ??= new VideoCache();
+    return this.caches[reader].getFrameAt(request);
+  }
+
+  clearVideo({ mediaId }: { mediaId: string }): void {
+    for (const cache of this.caches) {
+      cache.clearVideo({ mediaId });
+    }
+  }
+
+  clearAll(): void {
+    for (const cache of this.caches) {
+      cache.clearAll();
+    }
+  }
+
+  getStats(): ReturnType<VideoCache["getStats"]> {
+    const total = { totalSinks: 0, activeSinks: 0, cachedFrames: 0 };
+    for (const cache of this.caches) {
+      const stats = cache.getStats();
+      total.totalSinks += stats.totalSinks;
+      total.activeSinks += stats.activeSinks;
+      total.cachedFrames += stats.cachedFrames;
+    }
+    return total;
+  }
+}
+
+export const videoCache = new VideoReaders();

@@ -1,3 +1,4 @@
+import type { WrappedCanvas } from "mediabunny";
 import { mediaTimeToSeconds, roundMediaTime } from "../../wasm";
 import { getElementLocalTime } from "../../animation";
 import { resolveEffectParamsAtTime } from "../../animation/effect-param-channel";
@@ -45,9 +46,12 @@ import type {
   VisualNodeParams,
 } from "./nodes/visual-node";
 
+type VideoFrameRequest = { mediaId: string; file: File; time: number };
+
 type ResolveContext = {
   renderer: CanvasRenderer;
   time: number;
+  getVideoFrame: (request: VideoFrameRequest) => Promise<WrappedCanvas | null>;
 };
 
 export async function resolveRenderTree({
@@ -64,8 +68,37 @@ export async function resolveRenderTree({
     context: {
       renderer,
       time,
+      getVideoFrame: createVideoFrameGetter(),
     },
   });
+}
+
+// One getter per rendered frame. Layers that show the same video at different
+// times (picture in picture, a shifted duplicate) each get a reader of their
+// own, so they neither replace each other's request nor seek back and forth.
+// Layers that need the same moment (a blurred background) share one read.
+function createVideoFrameGetter(): ResolveContext["getVideoFrame"] {
+  const framesByMediaId = new Map<
+    string,
+    Map<number, Promise<WrappedCanvas | null>>
+  >();
+
+  return ({ mediaId, file, time }) => {
+    const frames = framesByMediaId.get(mediaId) ?? new Map();
+    framesByMediaId.set(mediaId, frames);
+
+    const requested = frames.get(time);
+    if (requested) return requested;
+
+    const frame = videoCache.getFrameAt({
+      mediaId,
+      file,
+      time,
+      reader: frames.size,
+    });
+    frames.set(time, frame);
+    return frame;
+  };
 }
 
 async function resolveNode({
@@ -202,7 +235,7 @@ async function resolveVideoNode({
       clipTime,
       retime: node.params.retime,
     });
-  const frame = await videoCache.getFrameAt({
+  const frame = await context.getVideoFrame({
     mediaId: node.params.mediaId,
     file: node.params.file,
     time: mediaTimeToSeconds({ time: roundMediaTime({ time: sourceTimeTicks }) }),
@@ -388,7 +421,7 @@ async function resolveBlurBackgroundNode({
     return null;
   }
 
-  const backdropSource = await resolveBackdropSource({ node, clipTime });
+  const backdropSource = await resolveBackdropSource({ node, clipTime, context });
   if (!backdropSource) {
     return null;
   }
@@ -413,9 +446,11 @@ async function resolveBlurBackgroundNode({
 async function resolveBackdropSource({
   node,
   clipTime,
+  context,
 }: {
   node: BlurBackgroundNode;
   clipTime: number;
+  context: ResolveContext;
 }): Promise<BackdropSource | null> {
   if (node.params.mediaType === "video") {
     const sourceTimeTicks =
@@ -424,7 +459,7 @@ async function resolveBackdropSource({
         clipTime,
         retime: node.params.retime,
       });
-    const frame = await videoCache.getFrameAt({
+    const frame = await context.getVideoFrame({
       mediaId: node.params.mediaId,
       file: node.params.file,
       time: mediaTimeToSeconds({ time: roundMediaTime({ time: sourceTimeTicks }) }),
