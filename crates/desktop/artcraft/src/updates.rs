@@ -271,6 +271,38 @@ mod tests {
   }
 
   #[test]
+  fn macos_per_arch_dmgs_select_their_own_architecture_and_never_offer_arm_on_intel() {
+    use craft_update::Arch;
+    let mac_app = Install::MacApp("unused.app".into());
+    let arm64 = Platform { os: Os::MacOs, arch: Arch::Arm64 };
+    let x64 = Platform { os: Os::MacOs, arch: Arch::X64 };
+    // List the Intel DMG before Apple Silicon so Arm64 must prefer native over Rosetta.
+    let per_arch = release_with_assets(&["ArtCraft_0.43.0_x64.dmg", "ArtCraft_0.43.0_aarch64.dmg", "ArtCraft_0.43.0_x64_en-US.msi"]);
+    assert!(release_fits_copy(&per_arch, &mac_app, arm64));
+    assert_eq!(pick_asset(&per_arch, &[APP.id], arm64, &[PackageKind::Dmg]).map(|(asset, _)| asset.name.as_str()), Some("ArtCraft_0.43.0_aarch64.dmg"));
+    assert!(release_fits_copy(&per_arch, &mac_app, x64));
+    assert_eq!(pick_asset(&per_arch, &[APP.id], x64, &[PackageKind::Dmg]).map(|(asset, _)| asset.name.as_str()), Some("ArtCraft_0.43.0_x64.dmg"));
+
+    let arm_only = release_with_assets(&["ArtCraft_0.43.0_aarch64.dmg"]);
+    assert!(release_fits_copy(&arm_only, &mac_app, arm64));
+    assert_eq!(pick_asset(&arm_only, &[APP.id], arm64, &[PackageKind::Dmg]).map(|(asset, _)| asset.name.as_str()), Some("ArtCraft_0.43.0_aarch64.dmg"));
+    assert!(!release_fits_copy(&arm_only, &mac_app, x64));
+    assert!(pick_asset(&arm_only, &[APP.id], x64, &[PackageKind::Dmg]).is_none());
+  }
+
+  #[test]
+  fn historical_universal_macos_dmg_remains_selected_on_both_architectures() {
+    use craft_update::Arch;
+    let mac_app = Install::MacApp("unused.app".into());
+    let universal = release_with_assets(&["ArtCraft_0.42.1_universal.dmg", "ArtCraft_0.42.1_x64_en-US.msi"]);
+    for arch in [Arch::Arm64, Arch::X64] {
+      let platform = Platform { os: Os::MacOs, arch };
+      assert!(release_fits_copy(&universal, &mac_app, platform));
+      assert_eq!(pick_asset(&universal, &[APP.id], platform, &[PackageKind::Dmg]).map(|(asset, _)| asset.name.as_str()), Some("ArtCraft_0.42.1_universal.dmg"));
+    }
+  }
+
+  #[test]
   fn checks_allow_closing_but_an_unfinished_install_keeps_the_window_alive() {
     let state = Arc::new(Updates::default());
     let _check = state.begin().expect("checking");
@@ -563,5 +595,10 @@ mod tests {
     fn request_exit(&self) {
       self.exit_requested.store(true, Ordering::Release);
     }
+  }
+
+  fn release_with_assets(names: &[&str]) -> Release {
+    use craft_update::Asset;
+    Release { assets: names.iter().map(|name| Asset { name: (*name).into(), ..Asset::default() }).collect(), ..Release::default() }
   }
 }
