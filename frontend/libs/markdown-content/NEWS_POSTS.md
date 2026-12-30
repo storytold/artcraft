@@ -89,6 +89,7 @@ frontend/apps/artcraft-website/public/news.json
 - **Filename = Slug**: The filename (without `.md`) becomes the URL slug for the post
 - **Sorting**: Posts are automatically sorted by date, newest first
 - **Markdown Support**: Full markdown is supported including headers, lists, bold, italic, images, and code blocks
+- **HTML**: Tags are shown as text, not rendered; character references such as `&mdash;` work. Links, images and videos need an `http`, `https`, `mailto` or relative URL
 - **Hot Reload**: After adding/editing a post, restart the dev server to see changes (or run the build script manually)
 
 ## Embedding Videos
