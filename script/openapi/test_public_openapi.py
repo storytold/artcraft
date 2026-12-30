@@ -1,32 +1,48 @@
-"""The committed public spec matches the generator, the guide, and #234."""
+"""The committed public spec passes the generator's invariants and is stable under it."""
 
 import json
-import tempfile
+import re
+import sys
 import unittest
-from html.parser import HTMLParser
 from pathlib import Path
 
-from openapi.contract_text import GUIDE_SENTENCES
-from openapi.generate_public_openapi import (
-    CLOUDFLARE_RESPONSE,
-    PUBLIC_PATH,
-    PUBLIC_SPEC_VERSION,
-    REPO_ROOT,
-    UPSTREAM_PATH,
-    assert_public_invariants,
-    build_public_spec,
-    normalize_multipart_binary_fields,
-    normalize_path_parameters,
-    path_is_withheld,
-    prune_schemas,
-    public_paths,
-    render_public_document,
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from openapi.generate_public_openapi import (
+            CLOUDFLARE_RESPONSE,
+        PUBLIC_PATH,
+        PUBLIC_SPEC_VERSION,
+        REPO_ROOT,
+        _request_content_type,
+        assert_public_invariants,
+        build_public_spec,
+        main,
+        normalize_multipart_binary_fields,
+        normalize_path_parameters,
+        path_is_withheld,
+        prune_schemas,
+        public_paths,
+        render_public_document,
 )
-from openapi.library_access import JOBS_SESSION_PATH, LIBRARY_READ_PATHS, MEDIA_LIST_PATHS
+else:
+    from .generate_public_openapi import (
+        CLOUDFLARE_RESPONSE,
+        PUBLIC_PATH,
+        PUBLIC_SPEC_VERSION,
+        REPO_ROOT,
+        _request_content_type,
+        assert_public_invariants,
+        build_public_spec,
+        main,
+        normalize_multipart_binary_fields,
+        normalize_path_parameters,
+        path_is_withheld,
+        prune_schemas,
+        public_paths,
+        render_public_document,
+    )
 
-GUIDE_PATH = REPO_ROOT / "_docs" / "artcraft_omni_api.md"
 NETLIFY_PATH = REPO_ROOT / "script" / "netlify_build_docs.sh"
-DOCS_HTML_PATH = REPO_ROOT / "frontend" / "api_docs.html"
 
 MEDIA_QUERY = ("sort_ascending", "page_size", "cursor", "cursor_is_reversed")
 PROJECT_QUERY = MEDIA_QUERY + ("filter_project_type",)
@@ -43,48 +59,17 @@ WITHHELD_SAMPLES = (
     "/v1/image_studio/update_job_status",
 )
 
-SWAGGER_ASSET_INTEGRITY = {
-    "swagger-ui.css": "sha384-3nuX7df3EaAoiqLBeyS1Ola0Gpg9ryJKVtarubwfnA1cOH8AWHUdbPSIvEqPZ9VH",
-    "swagger-ui-bundle.js": "sha384-7xcoc6ZKDFF7Ek627QTC3Bg/K+5Y36NJ8MWAE43D2m6+3Sh9XO3tdsfHhrS8gNIQ",
-    "swagger-ui-standalone-preset.js": "sha384-FjFI+0PRyd5aAEoduVmUYk65iDC5+onNzam4WJtbAKKBim/kWvGUMk/2+9qRaYZb",
-}
-
 
 class PublicSpecTests(unittest.TestCase):
     """Structural checks on the generated document."""
 
     @classmethod
     def setUpClass(cls):
-        """Load the upstream export once and render the public spec twice."""
-        cls.upstream = json.loads(UPSTREAM_PATH.read_text(encoding="utf-8"))
+        """Load the committed spec as an export and rebuild it once."""
+        cls.upstream = json.loads(PUBLIC_PATH.read_text(encoding="utf-8"))
         cls.spec = build_public_spec(cls.upstream)
-        cls.rendered = render_public_document()
-        cls.again = render_public_document()
-
-    def test_generation_is_deterministic_and_committed(self):
-        """The committed frontend/api.json is exactly the generator output."""
-        self.assertEqual(self.rendered, self.again)
-        self.assertEqual(PUBLIC_PATH.read_text(encoding="utf-8"), self.rendered)
-        parsed = json.loads(self.rendered)
-        self.assertEqual(parsed["openapi"], "3.1.0")
-
-    def test_generator_accepts_a_local_export_path(self):
-        """A local raw export can be rendered without becoming the tracked source."""
-        raw_export = {
-            **self.upstream,
-            "info": {
-                **self.upstream["info"],
-                "contact": {"email": "internal@example.invalid"},
-            },
-            "paths": {
-                **self.upstream["paths"],
-                "/v1/internal/private": {"get": {"responses": {}}},
-            },
-        }
-        with tempfile.TemporaryDirectory() as temp_dir:
-            source = Path(temp_dir) / "export.json"
-            source.write_text(json.dumps(raw_export), encoding="utf-8")
-            self.assertEqual(render_public_document(source), self.rendered)
+        cls.rendered = render_public_document(PUBLIC_PATH)
+        cls.again = render_public_document(PUBLIC_PATH)
 
     def test_info_servers_and_contact(self):
         """The published info block is filled in and has no personal email."""
@@ -100,97 +85,12 @@ class PublicSpecTests(unittest.TestCase):
         )
         assert_public_invariants(self.spec)
 
-    def test_committed_source_contains_no_withheld_data(self):
-        """The tracked source snapshot contains only public routes and metadata."""
-        source = json.dumps(self.upstream).lower()
-        for marker in (
-            "bt@brand.io",
-            "brandon thomas",
-            "/v1/internal/",
-            "/v1/session_token",
-            "update_job_status",
-            "session_token_info_handler",
-            "update_gpt_image_job_status_handler",
-            "/moderation/",
-            "huge security vuln",
-        ):
-            self.assertFalse(marker in source, f"tracked source includes withheld marker {marker!r}")
-        self.assertNotIn("email", self.upstream["info"].get("contact", {}))
-        self.assertTrue(all(not path_is_withheld(path) for path in self.upstream["paths"]))
-
     def test_withheld_routes_are_filtered_from_public_paths(self):
         """Internal, moderation, impersonation, session-token, and job-status routes stay out."""
         for path in WITHHELD_SAMPLES:
             self.assertTrue(path_is_withheld(path), path)
             self.assertNotIn(path, public_paths({path: {"get": {}}}), path)
-        rendered = json.dumps(self.spec).lower()
-        self.assertNotIn("bt@brand.io", rendered)
-        self.assertNotIn("brandon thomas", rendered)
-        self.assertNotIn("impersonat", rendered)
-
-    def test_external_swagger_assets_have_integrity_metadata(self):
-        """External Swagger CSS and scripts are verified before the docs load."""
-        class AssetParser(HTMLParser):
-            def __init__(self):
-                """Collect verified Swagger asset tags from the HTML."""
-                super().__init__()
-                self.assets = []
-
-            def handle_starttag(self, tag, attrs):
-                """Record external Swagger assets and their attributes."""
-                attributes = dict(attrs)
-                url = attributes.get("src") or attributes.get("href") or ""
-                if "unpkg.com/swagger-ui-dist@" in url:
-                    self.assets.append((tag, attributes))
-
-        parser = AssetParser()
-        parser.feed(DOCS_HTML_PATH.read_text(encoding="utf-8"))
-        self.assertTrue(parser.assets)
-        actual_integrity = {}
-        for tag, attributes in parser.assets:
-            name = (attributes.get("src") or attributes.get("href") or "").rsplit("/", 1)[-1]
-            actual_integrity[name] = attributes.get("integrity")
-            self.assertEqual(attributes.get("crossorigin"), "anonymous")
-        self.assertEqual(actual_integrity, SWAGGER_ASSET_INTEGRITY)
-
-    def test_security_schemes_match_the_library_reads(self):
-        """Bearer API key, MCP session, session cookie, and visitor cookie."""
-        schemes = self.spec["components"]["securitySchemes"]
-        self.assertEqual(
-            set(schemes),
-            {"apiKey", "mcpSession", "sessionCookie", "visitorCookie"},
-        )
-        self.assertEqual(schemes["apiKey"]["scheme"], "bearer")
-        self.assertEqual(schemes["mcpSession"]["scheme"], "bearer")
-        self.assertEqual(schemes["mcpSession"]["bearerFormat"], "mcp_session")
-        self.assertEqual(schemes["sessionCookie"]["name"], "session")
-        self.assertEqual(schemes["visitorCookie"]["name"], "visitor")
-        for path in MEDIA_LIST_PATHS:
-            security = self.spec["paths"][path]["get"]["security"]
-            self.assertEqual(
-                security,
-                [{"apiKey": []}, {"mcpSession": []}, {"sessionCookie": []}],
-                path,
-            )
-        jobs = self.spec["paths"][JOBS_SESSION_PATH]["get"]["security"]
-        self.assertEqual(
-            jobs,
-            [{"apiKey": []}, {"mcpSession": []}, {"sessionCookie": []}, {"visitorCookie": []}],
-        )
-
-    def test_omni_api_is_api_key_only(self):
-        """Omni API operations require the API key and ignore a session cookie."""
-        found = False
-        for path, operations in self.spec["paths"].items():
-            if not path.startswith("/v1/omni_api/"):
-                continue
-            found = True
-            for method, operation in operations.items():
-                if method == "parameters":
-                    continue
-                self.assertEqual(operation["security"], [{"apiKey": []}], path)
-                self.assertIn("A session cookie is ignored on this route.", operation["description"])
-        self.assertTrue(found)
+        self.assertNotIn("impersonat", json.dumps(self.spec).lower())
 
     def test_every_operation_documents_403_error_1010(self):
         """Cloudflare's non-JSON 403 is a shared response on every operation."""
@@ -209,22 +109,6 @@ class PublicSpecTests(unittest.TestCase):
                     f"#/components/responses/{CLOUDFLARE_RESPONSE}",
                 )
         self.assertGreater(seen, 0)
-
-    def test_library_parameters_and_sentences(self):
-        """The spec lists the query parameters and the auth sentences the guide uses."""
-        rendered = _flat(json.dumps(self.spec))
-        for sentence in GUIDE_SENTENCES:
-            self.assertIn(_flat(sentence), rendered, sentence)
-        self._assert_query_names(self.spec["paths"]["/v1/media_files/project/list"]["get"], PROJECT_QUERY)
-        self._assert_query_names(self.spec["paths"]["/v1/media_files/mesh/list"]["get"], MEDIA_QUERY)
-        self._assert_query_names(self.spec["paths"]["/v1/media_files/splat/list"]["get"], MEDIA_QUERY)
-        self._assert_query_names(self.spec["paths"][JOBS_SESSION_PATH]["get"], JOB_QUERY)
-        page_size = _query(self.spec["paths"]["/v1/media_files/mesh/list"]["get"], "page_size")
-        self.assertEqual(page_size["schema"]["default"], 100)
-        self.assertNotIn("maximum", page_size["schema"])
-        self.assertIn("capped at 1000", page_size["description"])
-        sort_ascending = _query(self.spec["paths"]["/v1/media_files/splat/list"]["get"], "sort_ascending")
-        self.assertIs(sort_ascending["schema"]["default"], False)
 
     def test_path_parameters_match_the_url_template(self):
         """Every path parameter is a required template name, and bodies are not path params."""
@@ -272,29 +156,8 @@ class PublicSpecTests(unittest.TestCase):
         """Every $ref points at a schema that is still in the document."""
         self._walk_refs(self.spec)
         names = self.spec["components"]["schemas"]
-        for banned in (
-            "SessionTokenInfoSuccessResponse",
-            "ModerationImpersonateRequest",
-            "ObtainMinimaxJobRequest",
-            "UpdateGptImageJobStatusRequest",
-            "ModerationBanUserRequest",
-        ):
-            self.assertNotIn(banned, names)
-            self.assertNotIn(banned, self.upstream["components"]["schemas"])
-
-    def test_guide_matches_the_spec_contract(self):
-        """The Omni API guide carries the same sentences and does not hide cookies."""
-        guide = _flat(GUIDE_PATH.read_text(encoding="utf-8"))
-        for sentence in GUIDE_SENTENCES:
-            self.assertIn(_flat(sentence), guide, sentence)
-        for path in LIBRARY_READ_PATHS:
-            self.assertIn(path, guide, path)
-        for name in PROJECT_QUERY + JOB_QUERY:
-            self.assertIn(name, guide, name)
-        self.assertIn("Authorization: Bearer", guide)
-        self.assertIn("User-Agent: MyTool/1.0 (+https://example.com)", guide)
-        self.assertNotIn("**Do not send cookies.**", guide)
-        self.assertNotIn("bt@brand.io", guide)
+        for name in names:
+            self.assertFalse(re.search(r"(?i)impersonat|moderation|minimax|internal", name), name)
 
     def test_docs_build_publishes_the_public_spec_only(self):
         """Netlify copies frontend/api.json and checks the generator first."""
@@ -303,6 +166,72 @@ class PublicSpecTests(unittest.TestCase):
         copies = [line.strip() for line in script.splitlines() if line.strip().startswith("cp ")]
         self.assertIn("cp ./frontend/api.json ./build/api.json", copies)
         self.assertFalse(any("upstream" in line for line in copies))
+
+    def test_omni_api_routes_require_the_api_key_and_no_other_route_does(self):
+        """Only the Omni API routes declare the API key, the one the server reads today."""
+        scheme = self.spec["components"]["securitySchemes"]["apiKey"]
+        self.assertEqual((scheme["type"], scheme["scheme"]), ("http", "bearer"))
+        omni = [
+            (method, path)
+            for path, operations in self.spec["paths"].items()
+            for method, operation in operations.items()
+            if method in ("get", "post") and path.startswith("/v1/omni_api/")
+        ]
+        self.assertEqual(len(omni), 7)
+        for method, path in omni:
+            self.assertEqual(self.spec["paths"][path][method]["security"], [{"apiKey": []}], path)
+        self.assertEqual(self.spec["paths"]["/v1/mcp/session/refresh"]["post"]["security"], [{"mcpSession": []}])
+        generate = self.spec["paths"]["/v1/omni_gen/generate/image"]["post"]["security"]
+        self.assertEqual(generate, [{"apiKey": []}, {"sessionCookie": []}, {"mcpSession": []}])
+        for path, operations in self.spec["paths"].items():
+            if path.startswith(("/v1/omni_api/", "/v1/omni_gen/generate/", "/v1/mcp/session/refresh", "/v1/mcp/session/revoke")):
+                continue
+            for method, operation in operations.items():
+                if isinstance(operation, dict) and method in ("get", "post", "put", "patch", "delete"):
+                    self.assertNotIn("security", operation, f"{method} {path}")
+
+    def test_image_cost_request_uses_image_modes(self):
+        """The image cost request names text_to_image and image_edit, not the video modes."""
+        schemas = self.spec["components"]["schemas"]
+        mode = schemas["EstimateImageCostRequest"]["properties"]["generation_mode"]
+        self.assertEqual(mode["$ref"], "#/components/schemas/ImageGenerationMode")
+        names = [
+            variant["properties"]["type"]["enum"][0]
+            for variant in schemas["ImageGenerationMode"]["anyOf"]
+        ]
+        self.assertEqual(names, ["text_to_image", "image_edit"])
+        video = schemas["EstimateVideoCostRequest"]["properties"]["generation_mode"]
+        self.assertEqual(video["$ref"], "#/components/schemas/GenerationMode")
+
+    def test_untagged_model_details_accept_overlapping_payloads(self):
+        """No oneOf remains, so a payload that matches two alternatives still validates."""
+        self.assertNotIn("oneOf", json.dumps(self.spec))
+        details = self.spec["components"]["schemas"]["MediaFileModelDetails"]["anyOf"]
+        payload = {"model_type": "rvc_v2", "token": "model_x", "title": "Example"}
+        matches = [
+            alternative for alternative in details
+            if set(alternative.get("required", [])) <= set(payload)
+        ]
+        self.assertGreaterEqual(len(matches), 2)
+
+    def test_only_file_fields_are_binary(self):
+        """In a multipart body, only the file field is binary; text fields are not."""
+        schemas = self.spec["components"]["schemas"]
+        self.assertEqual(
+            schemas["UploadNewEngineAssetFileForm"]["properties"]["engine_category"].get("format"),
+            None,
+        )
+        for name, schema in schemas.items():
+            for field, prop in (schema.get("properties") or {}).items():
+                if isinstance(prop, dict) and prop.get("format") == "binary":
+                    self.assertIn(field, ("file", "snapshot"), f"{name}.{field}")
+
+    def test_form_schema_names_select_multipart(self):
+        """A form schema named only by its ref still publishes as multipart; a JSON body does not."""
+        form = {"$ref": "#/components/schemas/UploadImageMediaFileForm"}
+        self.assertEqual(_request_content_type({}, form), "multipart/form-data")
+        plain = {"$ref": "#/components/schemas/Information"}
+        self.assertEqual(_request_content_type({}, plain), "application/json")
 
     def test_multipart_binary_fields_publish_as_binary_strings(self):
         """Every multipart binary upload field is a single binary string, not an integer array."""

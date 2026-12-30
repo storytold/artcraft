@@ -1,4 +1,4 @@
-"""Public OpenAPI generator and the library-read auth contract.
+"""Generator for the public ArtCraft OpenAPI spec.
 
-The command is ``python3 script/openapi/generate_public_openapi.py``.
+Run ``python3 script/openapi/generate_public_openapi.py --help``.
 """

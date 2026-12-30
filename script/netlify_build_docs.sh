@@ -1,10 +1,8 @@
 #!/bin/bash
 #
 # storyteller-docs (Netlify) runs this from the repository root and publishes ./build.
-# The public spec is generated from frontend/openapi/upstream.openapi.json.
-# Refresh that export in storytold/artcraft-services with:
-#   SQLX_OFFLINE=true cargo run --bin docs-cli
-# then run: python3 script/openapi/generate_public_openapi.py
+# The committed frontend/api.json is generated from a local docs-cli export, which is not tracked.
+# The --check step below validates the committed file and does not need the export.
 #
 set -euo pipefail
 

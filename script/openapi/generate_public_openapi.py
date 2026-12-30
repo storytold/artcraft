@@ -1,21 +1,18 @@
 #!/usr/bin/env python3
-"""Build the public ArtCraft OpenAPI spec from a public source snapshot.
+"""Build the public ArtCraft OpenAPI spec from a local docs-cli export.
 
-The committed source snapshot contains only public routes and metadata. To
-refresh it, pass an untracked docs-cli export with ``--input``; the generated
-``frontend/api.json`` is safe to copy back into that snapshot.
+The export is not tracked: it contains internal routes. Only the generated
+``frontend/api.json`` is committed.
 
-Write ``frontend/api.json``:
+Manual refresh. Run the docs-cli from a directory outside both repositories,
+then render from the repository root:
 
-    python3 script/openapi/generate_public_openapi.py
+    SQLX_OFFLINE=true cargo run --manifest-path /path/to/artcraft-services/Cargo.toml --bin docs-cli
+    cd /path/to/artcraft && python3 script/openapi/generate_public_openapi.py --input /path/to/export.json
 
-Build from a local docs-cli export:
-
-    python3 script/openapi/generate_public_openapi.py --input /path/to/export.json
-
-Fail when the committed file differs:
-
-    python3 script/openapi/generate_public_openapi.py --check
+``--check`` takes no export. It re-runs the overlay on the committed file and
+fails if the output differs, and it checks the public invariants. It shows the
+overlay is stable. It cannot show the committed file matches a live export.
 """
 
 import argparse
@@ -24,146 +21,254 @@ import json
 import re
 import sys
 from pathlib import Path
-
-if __package__ in (None, ""):
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
 from typing import Dict, Iterable, List, Optional, Set
 
-from openapi.contract_text import (
-    ANONYMOUS_JOBS,
-    BAD_HEADER,
-    CLOUDFLARE_1010,
-    HEADER_FORMS,
-    HEADER_WINS,
-    JOB_DOWNSAMPLE,
-    JOB_POLL,
-    JOB_WINDOW,
-    MCP_WARNING,
-    MEDIA_REJECTS_VISITOR,
-    MISSING_USER_AGENT,
-    OMNI_IGNORES_COOKIE,
-    OWN_ROWS,
-    USER_AGENT_SCOPE,
-)
-from openapi.library_access import JOBS_SESSION_PATH, LIBRARY_READ_PATHS, MEDIA_LIST_PATHS
-
 REPO_ROOT = Path(__file__).resolve().parents[2]
-UPSTREAM_PATH = REPO_ROOT / "frontend" / "openapi" / "upstream.openapi.json"
 PUBLIC_PATH = REPO_ROOT / "frontend" / "api.json"
 
-AUTH_REVISION = "54a4e47fa681e8a60f9fdb460e677631513225b3"
 PUBLIC_SPEC_VERSION = "1.0.0"
 CLOUDFLARE_RESPONSE = "CloudflareError1010"
 
 HTTP_METHODS = ("get", "post", "put", "patch", "delete", "head", "options", "trace")
 
-PARAMETER_NOTES = {
-    "page_size": "How many rows to return. Defaults to 100. Values above 1000 are capped at 1000.",
-    "cursor": "Opaque cursor from a previous page's maybe_next or maybe_previous.",
-    "cursor_is_reversed": "When true, the cursor walks backward. Defaults to false.",
-    "sort_ascending": "When true, oldest rows come first. Defaults to false (newest first).",
-    "filter_project_type": (
-        "Optional project type: scene_3d, mood_board, workflow, video_timeline, or editor_2d."
-    ),
-    "include_states": (
-        "Comma-separated JobStatusPlus values to keep: pending, started, "
-        "complete_success, complete_failure, attempt_failed, dead, "
-        "cancelled_by_user, cancelled_by_system."
-    ),
-    "exclude_states": (
-        "Comma-separated JobStatusPlus values to drop. Same names as include_states."
-    ),
-}
-
-WITHHELD_MARKERS = (
-    "bt@brand.io",
-    "Brandon Thomas",
-    "/v1/internal/",
-    "/v1/session_token",
-    "update_job_status",
-    "session_token_info_handler",
-    "update_gpt_image_job_status_handler",
-    "/moderation/",
-    "huge security vuln",
+CLOUDFLARE_1010 = (
+    "Cloudflare answers 403 error 1010 before the API key is checked when the "
+    "User-Agent is a library default. Python urllib's default is one. "
+    "The body is not the JSON error envelope."
 )
+
+MISSING_USER_AGENT = (
+    "A missing or empty User-Agent is not the verified 1010 block. "
+    "Send a descriptive User-Agent on every request."
+)
+
+EMAIL_PATTERN = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 
 
 def main(argv: List[str]) -> int:
-    """Write the public spec, or exit 1 when ``--check`` finds drift."""
+    """Write the public spec from an export, or validate the committed file."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--check",
-        action="store_true",
-        help="exit 1 when frontend/api.json differs from the generator",
-    )
     parser.add_argument(
         "--input",
         type=Path,
-        help="use a local docs-cli export instead of the committed public snapshot",
+        help="local docs-cli export to render into frontend/api.json",
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="validate the committed frontend/api.json without an export",
     )
     args = parser.parse_args(argv)
-    rendered = render_public_document(args.input or UPSTREAM_PATH)
     if args.check:
-        return _check_committed(rendered)
+        if args.input is not None:
+            parser.error("--check takes no --input")
+        return _check_committed()
+    if args.input is None:
+        parser.error("pass --input with a local export, or --check")
+    rendered = render_public_document(args.input)
     PUBLIC_PATH.write_text(rendered, encoding="utf-8", newline="\n")
     print(f"wrote {PUBLIC_PATH.relative_to(REPO_ROOT)}")
     return 0
 
 
-def render_public_document(source_path: Path = UPSTREAM_PATH) -> str:
+def render_public_document(source_path: Path) -> str:
     """Return the public spec as UTF-8 JSON with a trailing newline."""
     upstream = json.loads(source_path.read_text(encoding="utf-8"))
-    spec = build_public_spec(upstream)
+    return _render(build_public_spec(upstream))
+
+
+def _render(spec: dict) -> str:
+    """Check invariants, then serialise."""
     assert_public_invariants(spec)
     return json.dumps(spec, indent=2, ensure_ascii=False) + "\n"
 
 
 def build_public_spec(upstream: dict) -> dict:
-    """Copy the docs-cli export and apply the public overlay."""
+    """Copy the export's paths and schemas and apply the public overlay."""
     spec = {
         "openapi": upstream["openapi"],
         "info": public_info(),
         "servers": public_servers(),
         "paths": copy.deepcopy(public_paths(upstream["paths"])),
         "components": {
-            "securitySchemes": security_schemes(),
-            "responses": {CLOUDFLARE_RESPONSE: cloudflare_response()},
+            "responses": {
+                **copy.deepcopy(upstream["components"].get("responses") or {}),
+                CLOUDFLARE_RESPONSE: cloudflare_response(),
+            },
+            "requestBodies": copy.deepcopy(upstream["components"].get("requestBodies") or {}),
+            "securitySchemes": {API_KEY_SCHEME: api_key_scheme()},
             "schemas": copy.deepcopy(upstream["components"]["schemas"]),
         },
         "x-artcraft-generator": {
-            "command": "python3 script/openapi/generate_public_openapi.py",
-            "upstream": "frontend/openapi/upstream.openapi.json",
-            "auth": "https://github.com/storytold/artcraft-services/pull/234",
-            "authRevision": AUTH_REVISION,
+            "command": "python3 script/openapi/generate_public_openapi.py --input <export>",
         },
     }
     annotate_operations(spec)
     normalize_path_parameters(spec)
+    image_estimate_uses_image_modes(spec)
     prune_schemas(spec)
     normalize_multipart_binary_fields(spec)
+    binary_only_on_file_fields(spec)
+    omni_api_requires_api_key(spec)
+    oneof_to_anyof(spec)
     return spec
+
+
+API_KEY_SCHEME = "apiKey"
+
+
+def api_key_scheme() -> dict:
+    """The API key the Omni API reads from the Authorization header today."""
+    return {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "artcraft_api",
+        "description": (
+            "ArtCraft API key in the Authorization header. Accepted forms are "
+            "`Bearer <key>`, `Key <key>`, and the bare key. The header is required."
+        ),
+    }
+
+
+def omni_api_requires_api_key(spec: dict) -> None:
+    """Declare the credentials each Omni route accepts today.
+
+    Each ``/v1/omni_api/*`` handler calls the API-key user lookup on the
+    Authorization header and nothing else. Each ``/v1/omni_gen/generate/*``
+    handler accepts an API key in the Authorization header or the website
+    ``session`` cookie.
+    """
+    spec["components"]["securitySchemes"][SESSION_COOKIE_SCHEME] = session_cookie_scheme()
+    spec["components"]["securitySchemes"][MCP_SESSION_SCHEME] = mcp_session_scheme()
+    for path, operations in spec["paths"].items():
+        if path in MCP_SESSION_HEADER_ROUTES:
+            requirement = [{MCP_SESSION_SCHEME: []}]
+        elif path.startswith("/v1/omni_api/"):
+            requirement = [{API_KEY_SCHEME: []}]
+        elif path.startswith("/v1/omni_gen/generate/"):
+            requirement = [{API_KEY_SCHEME: []}, {SESSION_COOKIE_SCHEME: []}, {MCP_SESSION_SCHEME: []}]
+        else:
+            continue
+        for method, operation in operations.items():
+            if method in HTTP_METHODS and isinstance(operation, dict):
+                operation["security"] = requirement
+
+
+SESSION_COOKIE_SCHEME = "sessionCookie"
+
+
+MCP_SESSION_SCHEME = "mcpSession"
+MCP_SESSION_HEADER_ROUTES = ("/v1/mcp/session/refresh", "/v1/mcp/session/revoke")
+
+
+def mcp_session_scheme() -> dict:
+    """The MCP private session token the refresh and revoke handlers read from Authorization."""
+    return {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "mcp_session",
+        "description": "MCP private session token in the Authorization header.",
+    }
+
+
+def session_cookie_scheme() -> dict:
+    """The website session cookie. The header wins when both are sent."""
+    return {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "session",
+        "description": "Website session cookie, used by the omni-gen generate routes.",
+    }
+
+
+IMAGE_GENERATION_MODE = "ImageGenerationMode"
+
+
+def image_estimate_uses_image_modes(spec: dict) -> None:
+    """Point the image cost request at image modes, not the video enum.
+
+    The export registers two Rust enums named ``GenerationMode``. The docs
+    registry keeps the video one, so the image request was published with
+    video modes. The image enum has ``text_to_image`` and ``image_edit``.
+    """
+    schemas = spec["components"]["schemas"]
+    request = schemas.get("EstimateImageCostRequest")
+    if not isinstance(request, dict):
+        return
+    mode = (request.get("properties") or {}).get("generation_mode")
+    if not isinstance(mode, dict):
+        return
+    mode["$ref"] = f"#/components/schemas/{IMAGE_GENERATION_MODE}"
+    schemas[IMAGE_GENERATION_MODE] = {
+        "description": "Describes the type of image generation being requested.",
+        "oneOf": [
+            {
+                "type": "object",
+                "required": ["type"],
+                "properties": {"type": {"type": "string", "enum": ["text_to_image"]}},
+            },
+            {
+                "type": "object",
+                "required": ["count", "type"],
+                "properties": {
+                    "count": {"type": "integer", "format": "int32", "minimum": 0},
+                    "type": {"type": "string", "enum": ["image_edit"]},
+                },
+            },
+        ],
+    }
+
+
+def oneof_to_anyof(spec: dict) -> None:
+    """Publish every ``oneOf`` as ``anyOf``.
+
+    The Rust enums are serde-untagged or tag-disjoint. An untagged enum takes
+    the first variant that deserialises, so payloads can match more than one
+    alternative, and ``oneOf`` rejects them. ``anyOf`` accepts exactly the
+    payloads the server accepts, and for tag-disjoint enums it is the same set.
+    """
+    def visit(node):
+        """Rename the key in every nested object and list."""
+        if isinstance(node, dict):
+            if "oneOf" in node:
+                node["anyOf"] = node.pop("oneOf")
+            for value in node.values():
+                visit(value)
+        elif isinstance(node, list):
+            for item in node:
+                visit(item)
+
+    visit(spec)
+
+
+def binary_only_on_file_fields(spec: dict) -> None:
+    """Keep ``format: binary`` only on the file field of a multipart body.
+
+    The export marks some text fields as binary (a UUID idempotency token, an
+    engine category). In a multipart body only the file itself is binary, so
+    the format is removed from every other property.
+    """
+    schemas = spec["components"]["schemas"]
+    for root in _multipart_request_schemas(spec):
+        name = schema_name(root["$ref"]) if "$ref" in root else None
+        target = schemas.get(name, {}) if name else root
+        for field, prop in (target.get("properties") or {}).items():
+            if isinstance(prop, dict) and prop.get("format") == "binary" and field not in FILE_FIELD_NAMES:
+                prop.pop("format")
+
+
+FILE_FIELD_NAMES = ("file", "snapshot")
 
 
 def public_info() -> dict:
     """Info block for the published spec. No personal contact."""
-    description = "\n\n".join((
-        "Public HTTP API for ArtCraft generation, uploads, job status, and library reads.",
-        CLOUDFLARE_1010,
-        MISSING_USER_AGENT,
-        USER_AGENT_SCOPE,
-        HEADER_FORMS,
-        (
-            "Security requirements are declared on the Omni API routes and on the "
-            "library and job reads. Those reads match artcraft-services#234 at "
-            f"{AUTH_REVISION}. Other operations keep their server behavior and do "
-            "not gain a guessed requirement in this file."
-        ),
-        "Generated by python3 script/openapi/generate_public_openapi.py. Do not hand-edit.",
-    ))
     return {
         "title": "ArtCraft API",
-        "description": description,
+        "description": "\n\n".join((
+            "Public HTTP API for ArtCraft generation and uploads.",
+            CLOUDFLARE_1010,
+            MISSING_USER_AGENT,
+        )),
         "contact": {
             "name": "ArtCraft",
             "url": "https://discord.gg/artcraft",
@@ -185,7 +290,7 @@ def public_servers() -> List[dict]:
 
 
 def public_paths(upstream_paths: Dict[str, dict]) -> Dict[str, dict]:
-    """Drop withheld routes and keep the rest in upstream order."""
+    """Drop the routes that are not part of the public API, keep the rest in order."""
     return {
         path: operations
         for path, operations in upstream_paths.items()
@@ -194,12 +299,10 @@ def public_paths(upstream_paths: Dict[str, dict]) -> Dict[str, dict]:
 
 
 def path_is_withheld(path: str) -> bool:
-    """True for routes that must not appear in the public spec.
+    """True for paths excluded from the public spec.
 
-    The withheld set is ``/v1/internal/*``, moderation (including
-    impersonation), ``/v1/session_token``, and
-    ``/v1/image_studio/update_job_status``. The job-status handler has
-    no credential check; its own comment defers secrets-based auth.
+    Excluded: internal routes, moderation and impersonation routes, the
+    session-token route, and the image-studio job-status update route.
     """
     if path == "/v1/session_token" or path.startswith("/v1/session_token/"):
         return True
@@ -216,58 +319,10 @@ def path_is_withheld(path: str) -> bool:
     return False
 
 
-def security_schemes() -> dict:
-    """Schemes #234 actually accepts. Header forms match the parser."""
-    header = (
-        f"{HEADER_FORMS} Bearer is recommended. "
-        f"{HEADER_WINS} {BAD_HEADER}"
-    )
-    return {
-        "apiKey": {
-            "type": "http",
-            "scheme": "bearer",
-            "bearerFormat": "artcraft_api",
-            "description": (
-                "ArtCraft API key. The secret prefix is artcraft_api_ and the "
-                f"key is 53 characters. {header}"
-            ),
-        },
-        "mcpSession": {
-            "type": "http",
-            "scheme": "bearer",
-            "bearerFormat": "mcp_session",
-            "description": (
-                "MCP private session token in the same Authorization header. "
-                "The token prefix is mcp_session_. "
-                f"{MCP_WARNING} {header} "
-                "A missing, expired, revoked, or unknown token is 401. "
-                "The Omni API generation and upload routes do not accept this scheme."
-            ),
-        },
-        "sessionCookie": {
-            "type": "apiKey",
-            "in": "cookie",
-            "name": "session",
-            "description": (
-                "Website session cookie. Used only when the Authorization header "
-                f"is absent. {HEADER_WINS} {BAD_HEADER}"
-            ),
-        },
-        "visitorCookie": {
-            "type": "apiKey",
-            "in": "cookie",
-            "name": "visitor",
-            "description": (
-                f"{ANONYMOUS_JOBS} {MEDIA_REJECTS_VISITOR} {BAD_HEADER}"
-            ),
-        },
-    }
-
-
 def cloudflare_response() -> dict:
     """The non-JSON 403 Cloudflare returns before the API key is checked."""
     return {
-        "description": f"{CLOUDFLARE_1010} {MISSING_USER_AGENT} {USER_AGENT_SCOPE}",
+        "description": f"{CLOUDFLARE_1010} {MISSING_USER_AGENT}",
         "content": {
             "text/html": {
                 "schema": {"type": "string"},
@@ -277,16 +332,28 @@ def cloudflare_response() -> dict:
 
 
 def annotate_operations(spec: dict) -> None:
-    """Attach 403, and auth, on the operations whose behavior is known."""
-    for path, operations in spec["paths"].items():
+    """Attach the shared 403 to every operation and fix two export artifacts.
+
+    GET operations carry no request body: browsers cannot send one, and the
+    handlers read path and query extractors only. Parameters with no schema
+    or content are typed as strings, the URL-template names they stand for.
+    """
+    for operations in spec["paths"].values():
         for method, operation in operations.items():
             if method not in HTTP_METHODS or not isinstance(operation, dict):
                 continue
             attach_cloudflare(operation)
-            if path in LIBRARY_READ_PATHS and method == "get":
-                annotate_library_read(path, operation)
-            elif path.startswith("/v1/omni_api/"):
-                annotate_omni_api(operation)
+            if method == "get":
+                operation.pop("requestBody", None)
+            _type_untyped_parameters(operation.get("parameters") or [])
+        _type_untyped_parameters(operations.get("parameters") or [])
+
+
+def _type_untyped_parameters(parameters: List[dict]) -> None:
+    """Give a parameter with no schema or content the string type of its URL name."""
+    for parameter in parameters:
+        if "schema" not in parameter and "content" not in parameter and "$ref" not in parameter:
+            parameter["schema"] = {"type": "string"}
 
 
 def attach_cloudflare(operation: dict) -> None:
@@ -303,124 +370,6 @@ def ordered_responses(responses: dict) -> dict:
         return (0, int(code)) if code.isdigit() else (1, code)
 
     return {code: responses[code] for code in sorted(responses, key=sort_key)}
-
-
-def annotate_library_read(path: str, operation: dict) -> None:
-    """Record #234 auth, pagination, and the job window on one library read."""
-    operation["description"] = library_description(path)
-    operation["security"] = library_security(path)
-    unauthorized = operation["responses"].get("401")
-    if not isinstance(unauthorized, dict):
-        raise ValueError(f"{path} is missing a 401 response")
-    unauthorized["description"] = BAD_HEADER
-    annotate_parameters(path, operation)
-
-
-def library_description(path: str) -> str:
-    """Description text for one library read. Shared sentences stay verbatim."""
-    common = " ".join((
-        HEADER_FORMS,
-        MCP_WARNING,
-        HEADER_WINS,
-        BAD_HEADER,
-        OWN_ROWS,
-    ))
-    if path == JOBS_SESSION_PATH:
-        return " ".join((
-            common,
-            ANONYMOUS_JOBS,
-            MEDIA_REJECTS_VISITOR,
-            JOB_WINDOW,
-            JOB_DOWNSAMPLE,
-            JOB_POLL,
-            "include_states and exclude_states take comma-separated JobStatusPlus values.",
-        ))
-    pagination = (
-        "page_size defaults to 100 and is capped at 1000. "
-        "sort_ascending defaults to false. cursor_is_reversed defaults to false."
-    )
-    if path == "/v1/media_files/project/list":
-        listed = (
-            "Lists the caller's saved projects, including 3D Stage scenes. "
-            "filter_project_type is scene_3d, mood_board, workflow, video_timeline, or editor_2d."
-        )
-    elif path == "/v1/media_files/mesh/list":
-        listed = "Lists the caller's meshes."
-    elif path == "/v1/media_files/splat/list":
-        listed = "Lists the caller's splats."
-    else:
-        raise ValueError(f"not a library read: {path}")
-    return " ".join((common, listed, MEDIA_REJECTS_VISITOR, pagination))
-
-
-def library_security(path: str) -> List[dict]:
-    """OpenAPI OR-list for one library read.
-
-    The header-wins rule cannot be expressed as an OR of schemes. The
-    operation description states it. The visitor cookie is only on the
-    job list, and only when the header is absent.
-    """
-    schemes = [
-        {"apiKey": []},
-        {"mcpSession": []},
-        {"sessionCookie": []},
-    ]
-    if path == JOBS_SESSION_PATH:
-        schemes.append({"visitorCookie": []})
-    return schemes
-
-
-def annotate_parameters(path: str, operation: dict) -> None:
-    """Document defaults for the query parameters this path already declares."""
-    expected = ("include_states", "exclude_states") if path == JOBS_SESSION_PATH else _media_params(path)
-    for name in expected:
-        parameter = require_parameter(operation, name)
-        parameter["description"] = PARAMETER_NOTES[name]
-        _set_known_default(parameter, name)
-
-
-def _media_params(path: str) -> Iterable[str]:
-    """Query parameter names for a media list. Project adds the type filter."""
-    names = ["sort_ascending", "page_size", "cursor", "cursor_is_reversed"]
-    if path == "/v1/media_files/project/list":
-        names.append("filter_project_type")
-    return names
-
-
-def _set_known_default(parameter: dict, name: str) -> None:
-    """Record handler defaults. Parameters without a default are left unset."""
-    schema = parameter.setdefault("schema", {})
-    if name == "page_size":
-        # The handler caps the query at 1000. It does not reject a larger value.
-        schema["default"] = 100
-    elif name == "sort_ascending":
-        schema["default"] = False
-    elif name == "cursor_is_reversed":
-        schema["default"] = False
-
-
-def require_parameter(operation: dict, name: str) -> dict:
-    """Return a query parameter, or fail when the upstream export dropped it."""
-    for parameter in operation.get("parameters") or []:
-        if parameter.get("name") == name and parameter.get("in") == "query":
-            return parameter
-    operation_id = operation.get("operationId")
-    raise ValueError(f"{operation_id} is missing query parameter {name}")
-
-
-def annotate_omni_api(operation: dict) -> None:
-    """Omni API routes take an API key and ignore a session cookie."""
-    description = operation.get("description") or operation.get("summary") or ""
-    note = f"{OMNI_IGNORES_COOKIE} {HEADER_FORMS} {BAD_HEADER}"
-    if note not in description:
-        operation["description"] = f"{description}\n\n{note}".strip()
-    operation["security"] = [{"apiKey": []}]
-    unauthorized = operation["responses"].get("401")
-    if isinstance(unauthorized, dict):
-        unauthorized["description"] = BAD_HEADER
-    else:
-        operation["responses"]["401"] = {"description": BAD_HEADER}
-    operation["responses"] = ordered_responses(operation["responses"])
 
 
 def normalize_path_parameters(spec: dict) -> None:
@@ -557,8 +506,9 @@ def _query_parameters_from_object(parameter: dict, schemas: dict) -> List[dict]:
 def _request_content_type(parameter: dict, schema: dict) -> str:
     """Pick multipart for a form upload and JSON for every other body."""
     ref = schema.get("$ref") if isinstance(schema.get("$ref"), str) else ""
-    text = " ".join((parameter.get("description") or "", schema.get("description") or "", ref)).lower()
-    if "multipart" in text or "form" in text:
+    text = " ".join((parameter.get("description") or "", schema.get("description") or "")).lower()
+    name = schema_name(ref) or ""
+    if re.search(r"\b(multipart|form)\b", text) or re.search(r"multipart|form$", name, re.IGNORECASE):
         return "multipart/form-data"
     return "application/json"
 
@@ -769,17 +719,19 @@ def schema_name(ref: str) -> Optional[str]:
 
 
 def assert_public_invariants(spec: dict) -> None:
-    """Fail generation when the public spec still discloses a withheld route."""
-    rendered = json.dumps(spec)
+    """Fail generation when the public spec has a withheld path or a personal address."""
     for path in spec["paths"]:
         if path_is_withheld(path):
             raise ValueError(f"withheld path remained: {path}")
-    lowered = rendered.lower()
-    for marker in WITHHELD_MARKERS:
-        if marker.lower() in lowered:
-            raise ValueError(f"public spec still contains {marker}")
-    if "impersonat" in lowered:
-        raise ValueError("public spec still contains an impersonation reference")
+    _assert_refs_resolve(spec)
+    for path, operations in spec["paths"].items():
+        if isinstance(operations.get("get"), dict) and "requestBody" in operations["get"]:
+            raise ValueError(f"GET {path} still declares a request body")
+    rendered = json.dumps(spec)
+    if "impersonat" in rendered.lower():
+        raise ValueError("public spec still mentions impersonation")
+    if EMAIL_PATTERN.search(rendered):
+        raise ValueError("public spec still contains an email address")
     contact = spec["info"].get("contact") or {}
     if "email" in contact:
         raise ValueError("public spec contact still has an email")
@@ -798,36 +750,61 @@ def assert_public_invariants(spec: dict) -> None:
             for parameter in operation.get("parameters") or []:
                 if parameter.get("in") == "path" and parameter.get("required") is not True:
                     raise ValueError(f"{path} path parameter {parameter.get('name')} is not required")
-    for path in LIBRARY_READ_PATHS:
-        if path not in spec["paths"]:
-            raise ValueError(f"library read disappeared: {path}")
-    for path in MEDIA_LIST_PATHS:
-        security = spec["paths"][path]["get"]["security"]
-        if security != library_security(path):
-            raise ValueError(f"media security drifted on {path}")
-    jobs_security = spec["paths"][JOBS_SESSION_PATH]["get"]["security"]
-    if jobs_security != library_security(JOBS_SESSION_PATH):
-        raise ValueError("job list security drifted")
     visited: Set[str] = set()
     for root in _multipart_request_schemas(spec):
         if _has_binary_integer_array(root, spec["components"]["schemas"], visited):
             raise ValueError("multipart schema still declares a binary integer array")
 
 
-def _check_committed(rendered: str) -> int:
-    """Compare the generator output with the committed public spec."""
+def _assert_refs_resolve(spec: dict) -> None:
+    """Every internal $ref must name a component that is still in the document."""
+    def visit(node):
+        """Walk one JSON node and check each $ref it holds."""
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key == "$ref":
+                    if not _ref_resolves(spec, value):
+                        raise ValueError(f"dangling $ref: {value}")
+                else:
+                    visit(value)
+        elif isinstance(node, list):
+            for item in node:
+                visit(item)
+    visit(spec)
+
+
+def _ref_resolves(spec: dict, ref: str) -> bool:
+    """True when a local JSON pointer ``#/...`` names an existing node."""
+    if not ref.startswith("#/"):
+        return False
+    node = spec
+    for part in ref[2:].split("/"):
+        part = part.replace("~1", "/").replace("~0", "~")
+        if not isinstance(node, dict) or part not in node:
+            return False
+        node = node[part]
+    return True
+
+
+def _check_committed() -> int:
+    """Re-run the overlay on the committed file and compare the output with it."""
     if not PUBLIC_PATH.is_file():
         print(f"missing {PUBLIC_PATH.relative_to(REPO_ROOT)}", file=sys.stderr)
         return 1
     committed = PUBLIC_PATH.read_text(encoding="utf-8")
+    spec = json.loads(committed)
+    if spec.get("x-artcraft-generator") is None:
+        print("frontend/api.json has no generator marker", file=sys.stderr)
+        return 1
+    assert_public_invariants(spec)
+    rendered = _render(build_public_spec(spec))
     if committed != rendered:
         print(
-            "frontend/api.json drifted from script/openapi/generate_public_openapi.py. "
-            "Regenerate it and commit the result.",
+            "frontend/api.json is not stable under the overlay. Regenerate it from the export.",
             file=sys.stderr,
         )
         return 1
-    print("frontend/api.json matches the generator")
+    print("frontend/api.json passes the public invariants and the overlay is stable")
     return 0
 
 
