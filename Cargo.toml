@@ -93,6 +93,7 @@ bstr = "1.12.1"
 byteorder = "1.5.0"
 chrono = { version = "0.4.44", features = ["serde"] }
 cookie = "0.18.1"
+discord-rich-presence = "1.1.0"
 env = "1.0.1"
 env_logger = "0.11.9"
 futures = { version = "0.3.32" }

@@ -511,6 +511,7 @@ dependencies = [
  "cpal",
  "craft-image-codecs",
  "directories",
+ "discord-rich-presence",
  "eframe",
  "egui",
  "egui_extras",
