@@ -52,6 +52,10 @@ pub const LIBRARY_PAGE_SIZE: u32 = 40;
 /// Model listings are retried a few times before giving up (`list_*_models_command`).
 const MODEL_LIST_ATTEMPTS: u32 = 3;
 const MODEL_LIST_BACKOFF: Duration = Duration::from_millis(250);
+/// A saved file may take as long as it needs, but fails once nothing has arrived for this long.
+const DOWNLOAD_STALL_TIMEOUT: Duration = Duration::from_secs(60);
+/// An audio reference can be a ten-minute lossless track: its upload may outlast [`Backend::http`]'s 60 s.
+const AUDIO_UPLOAD_TIMEOUT: Duration = Duration::from_secs(600);
 /// The share link base (`SHARE_URL_BASE`).
 pub const SHARE_URL_BASE: &str = "https://getartcraft.com/media/";
 /// fal's cost estimate (the provider-aware legacy endpoint; OmniGen only prices ArtCraft).
@@ -195,6 +199,8 @@ pub struct Backend {
   root: PathBuf,
   creds: Arc<RwLock<Option<Credentials>>>,
   http: reqwest::Client,
+  /// For saving files (see [`download_client`]).
+  downloads: reqwest::Client,
   device_login_cancel: Arc<AtomicBool>,
   accounts: ProviderAccounts,
   jobs: JobStore,
@@ -211,14 +217,14 @@ impl Backend {
     let (accounts, jobs) = (ProviderAccounts::load(&root), JobStore::load(&root));
     let creds = Arc::new(RwLock::new(creds));
     rt.spawn(Worker { host: host.clone(), creds: creds.clone(), http: http.clone(), accounts: accounts.clone(), jobs: jobs.clone(), tx: tx.clone(), ctx: ctx.clone() }.run());
-    Self { rt, ctx, tx, rx, host, root, creds, http, device_login_cancel: Arc::new(AtomicBool::new(false)), accounts, jobs }
+    Self { rt, ctx, tx, rx, host, root, creds, http, downloads: download_client(DOWNLOAD_STALL_TIMEOUT), device_login_cancel: Arc::new(AtomicBool::new(false)), accounts, jobs }
   }
 
   pub fn runtime(&self) -> tokio::runtime::Handle {
     self.rt.handle().clone()
   }
 
-  /// A plain HTTP client for CDN downloads (thumbnails, files).
+  /// A plain HTTP client for CDN downloads (thumbnails, audio).
   pub fn http(&self) -> reqwest::Client {
     self.http.clone()
   }
@@ -712,14 +718,9 @@ impl Backend {
 
   /// Downloads `url` to `path`.
   pub fn save_url(&self, url: String, path: PathBuf) {
-    let http = self.http.clone();
+    let http = self.downloads.clone();
     self.spawn(move |tx| async move {
-      let result = async {
-        let bytes = http.get(&url).send().await.and_then(|r| r.error_for_status()).map_err(|e| e.to_string())?.bytes().await.map_err(|e| e.to_string())?;
-        tokio::fs::write(&path, &bytes).await.map_err(|e| e.to_string())
-      }
-      .await;
-      match result {
+      match download_file(&http, &url, &path).await {
         Ok(()) => {
           let _ = tx.send(Event::Saved(path));
         },
@@ -836,7 +837,7 @@ impl Api {
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("audio").to_owned();
     let form = reqwest::multipart::Form::new().text("uuid_idempotency_token", uuid::Uuid::new_v4().to_string()).text("maybe_visibility", "public").part("file", reqwest::multipart::Part::bytes(bytes).file_name(name));
     let url = format!("{}/v1/media_files/upload/audio", self.host.to_api_hostname_and_scheme());
-    let mut request = self.http.post(url).header("Accept", "application/json").header("Origin", self.host.request_origin()).multipart(form);
+    let mut request = self.http.post(url).timeout(AUDIO_UPLOAD_TIMEOUT).header("Accept", "application/json").header("Origin", self.host.request_origin()).multipart(form);
     if let Some(cookie) = self.creds.as_ref().and_then(StorytellerCredentialSet::maybe_as_cookie_header) {
       request = request.header("Cookie", cookie);
     }
@@ -864,6 +865,17 @@ impl Api {
     let file = info.map(|r| r.media_file);
     UploadedMedia { duration_secs: file.as_ref().and_then(|f| f.maybe_duration_millis).map_or(0.0, |ms| ms as f32 / 1000.0), thumbnail: file.as_ref().and_then(|f| f.thumbnail(256)), full_url: file.as_ref().map(|f| f.media_links.cdn_url.clone()).filter(|u| !u.is_empty()), token }
   }
+}
+
+/// A client without the API client's limit on a whole request: a long video on a slow connection,
+/// or many files at once, takes more than a minute. It gives up once nothing arrives for `stall`.
+fn download_client(stall: Duration) -> reqwest::Client {
+  reqwest::Client::builder().user_agent(USER_AGENT).gzip(true).connect_timeout(stall).read_timeout(stall).build().unwrap_or_default()
+}
+
+async fn download_file(http: &reqwest::Client, url: &str, path: &Path) -> Result<(), String> {
+  let bytes = http.get(url).send().await.and_then(|r| r.error_for_status()).map_err(|e| e.to_string())?.bytes().await.map_err(|e| e.to_string())?;
+  tokio::fs::write(path, &bytes).await.map_err(|e| e.to_string())
 }
 
 fn store_session(root: &Path, creds: &Arc<RwLock<Option<Credentials>>>, session: String) {
@@ -954,7 +966,24 @@ fn login_error(err: LoginChallengeClientError) -> String {
 
 #[cfg(test)]
 mod tests {
+  use std::io::{Read, Write};
+  use std::net::TcpListener;
+
   use super::*;
+
+  #[tokio::test]
+  async fn slow_downloads_finish_and_stalled_ones_fail() {
+    let stall = Duration::from_millis(500);
+    let dir = tempfile::tempdir().unwrap();
+    let (http, path) = (download_client(stall), dir.path().join("clip.mp4"));
+    // Twice the stall limit in total, but data keeps coming.
+    let slow = serve_chunks(Duration::from_millis(100), 10);
+    assert_eq!(download_file(&http, &slow, &path).await, Ok(()));
+    assert_eq!(std::fs::read(&path).unwrap(), b"chunk".repeat(10));
+    // Nothing for longer than the limit.
+    let stalled = serve_chunks(Duration::from_secs(5), 2);
+    assert!(download_file(&http, &stalled, &path).await.is_err(), "a dead connection must not hang forever");
+  }
 
   #[test]
   fn collects_every_job_token_once() {
@@ -982,5 +1011,23 @@ mod tests {
   fn takes_the_session_from_set_cookie() {
     assert_eq!(session_from_set_cookie("session=abc.def; Path=/; Secure").as_deref(), Some("abc.def"));
     assert_eq!(session_from_set_cookie("visitor=x; Path=/"), None);
+  }
+
+  /// Serves one request `count` chunks, waiting `gap` before each. Returns the file's URL.
+  fn serve_chunks(gap: Duration, count: usize) -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/clip.mp4", listener.local_addr().unwrap());
+    std::thread::spawn(move || {
+      let (mut stream, _) = listener.accept().unwrap();
+      let _ = stream.read(&mut [0; 4096]);
+      let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", 5 * count);
+      for _ in 0..count {
+        std::thread::sleep(gap);
+        if stream.write_all(b"chunk").is_err() {
+          return;
+        }
+      }
+    });
+    url
   }
 }
