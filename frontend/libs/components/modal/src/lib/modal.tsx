@@ -6,7 +6,7 @@ import type { LucideIcon } from "lucide-react";
 import { DynamicIcon } from "@storyteller/icons";
 import { CloseButton } from "@storyteller/ui-close-button";
 import { useRef, useState, useEffect, useContext, createContext } from "react";
-import { cloneElement, isValidElement } from "react";
+import { DragHandle, attachDragHandler } from "./modal-drag-handle";
 import { useTransition, useSpring, to, animated } from "@react-spring/web";
 import { DomLevels } from "@storyteller/common";
 import { Root as VisuallyHidden } from "@radix-ui/react-visually-hidden";
@@ -159,9 +159,6 @@ const AnimatedBackdrop = ({
     </Dialog.Overlay>
   );
 };
-
-// Drag handle subcomponent
-const DragHandle = ({ children }: { children: ReactNode }) => <>{children}</>;
 
 // Context for expanded state
 interface ModalExpandContextType {
@@ -522,57 +519,7 @@ export const Modal = ({
     }
   };
 
-  // Find and enhance the drag handle
-  let enhancedChildren = children;
-  if (draggable) {
-    let foundHandle = false;
-    enhancedChildren = Array.isArray(children)
-      ? children.map((child) => {
-          if (
-            !foundHandle &&
-            isValidElement(child) &&
-            (child.type === DragHandle ||
-              (child.type as any).displayName === "ModalDragHandle")
-          ) {
-            foundHandle = true;
-            const typedChild = child as React.ReactElement<{
-              children: ReactNode;
-            }>;
-            return cloneElement(typedChild, {
-              children: (
-                <div
-                  role="presentation"
-                  style={{ cursor: "move", userSelect: "none" }}
-                  onMouseDown={handleDragStart}
-                >
-                  {typedChild.props.children}
-                </div>
-              ),
-            });
-          }
-          return child;
-        })
-      : isValidElement(children) &&
-          (children.type === DragHandle ||
-            (children.type as any).displayName === "ModalDragHandle")
-        ? (() => {
-            const typedChildren = children as React.ReactElement<{
-              children: ReactNode;
-            }>;
-            return cloneElement(typedChildren, {
-              children: (
-                <div
-                  role="presentation"
-                  style={{ cursor: "move", userSelect: "none" }}
-                  onMouseDown={handleDragStart}
-                >
-                  {typedChildren.props.children}
-                </div>
-              ),
-            });
-          })()
-        : children;
-  }
+  const enhancedChildren = draggable ? attachDragHandler(children, handleDragStart) : children;
 
   /**
    * ------------------ RESIZING LOGIC --------------------
@@ -1191,7 +1138,6 @@ export const Modal = ({
 };
 
 Modal.DragHandle = DragHandle;
-(Modal.DragHandle as any).displayName = "ModalDragHandle";
 
 Modal.ExpandButton = ExpandButton;
 ExpandButton.displayName = "ModalExpandButton";
