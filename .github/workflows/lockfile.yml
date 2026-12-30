@@ -77,6 +77,9 @@ jobs:
                   locked.append(str(path))
 
           # Print the exact selection so local regeneration never pins shared steps.
+          if set(lock['workflows']) - set(locked):
+              print('Remove .github/workflows/actions.lock before regenerating to drop stale workflows '
+                    'and unused dependencies. Review all regenerated commits before committing.', flush=True)
           if locked:
               print('Regenerate from the repo root with ' + shlex.join(['gh', 'actions-lock', *locked]), flush=True)
           if any(dep.lower().startswith(shared + '@') for dep in (lock.get('dependencies') or {})):
