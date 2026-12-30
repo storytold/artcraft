@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>Kekule Sketch</title>
+<style>
+  :root { --paper:#fbfcfd; --dot:#d3dbe2; --chrome:#e8edf1; --line:#c5ced6; --ink:#17202b; --muted:#5d6b78; --accent:#0e7a86; --accent-ink:#fff; --bad:#c62f2f;
+          --ui: "Segoe UI", "SF Pro Text", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 13px/1.4 var(--ui); color: var(--ink); background: var(--chrome); display: grid; grid-template-columns: 64px 1fr 300px; grid-template-rows: 44px 1fr 26px; grid-template-areas: "bar bar bar" "tools stage side" "status status status"; }
+  button { font: inherit; color: inherit; }
+  #bar { grid-area: bar; display: flex; align-items: center; gap: 4px; padding: 0 10px; border-bottom: 1px solid var(--line); }
+  #bar .sep { width: 1px; height: 22px; background: var(--line); margin: 0 6px; }
+  .btn { border: 1px solid transparent; background: transparent; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+  .btn:hover { background: #d9e1e7; } .btn:focus-visible, .tool:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .btn:disabled { opacity: .4; cursor: default; }
+  #tools { grid-area: tools; border-right: 1px solid var(--line); padding: 8px 6px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
+  #tools .group { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding-bottom: 6px; margin-bottom: 3px; border-bottom: 1px solid var(--line); }
+  #tools .group:last-child { border-bottom: 0; }
+  .tool { height: 24px; border: 1px solid transparent; border-radius: 5px; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; font-weight: 600; padding: 0; }
+  .tool svg { width: 20px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; }
+  .tool:hover { background: #d9e1e7; } .tool[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+  #stage { grid-area: stage; position: relative; background: var(--paper); background-image: radial-gradient(var(--dot) 1px, transparent 1.2px); background-size: 27px 27px; overflow: hidden; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: var(--muted); text-align: center; pointer-events: none; max-width: 340px; }
+  #side { grid-area: side; border-left: 1px solid var(--line); padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+  #side h2 { font-size: 12px; font-weight: 600; margin: 0 0 4px; color: var(--muted); }
+  #formula { font-size: 26px; font-weight: 600; letter-spacing: .01em; word-break: break-all; min-height: 34px; }
+  #formula sub { font-size: .58em; font-weight: 500; }
+  .row { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  .row span:first-child { color: var(--muted); }
+  textarea, input[type=text] { width: 100%; font: 12px/1.4 ui-monospace, "SF Mono", Consolas, monospace; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; background: #fff; color: var(--ink); resize: vertical; }
+  textarea:focus, input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .inline { display: flex; gap: 6px; margin-top: 6px; }
+  .btn.solid { background: var(--accent); color: var(--accent-ink); } .btn.solid:hover { background: #0a6671; }
+  .btn.line { border-color: var(--line); background: #f5f7f9; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg .btn { border-radius: 0; padding: 4px 14px; } .seg .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+  .note { color: var(--muted); font-size: 12px; margin-top: 4px; } .note.ok { color: #1f7a45; } .note.bad { color: var(--bad); }
+  select { width: 100%; font: inherit; padding: 5px 6px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); }
+  label.chk { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+  #checks { margin-top: 6px; display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow-y: auto; }
+  #checks .item { border: 0; text-align: left; padding: 4px 8px 4px 10px; border-left: 3px solid var(--line); background: transparent; cursor: pointer; border-radius: 0 4px 4px 0; font-size: 12px; }
+  #checks .item:hover { background: #dde5ea; } #checks .item.error { border-left-color: var(--bad); } #checks .item.warn { border-left-color: #d08a00; } #checks .item.ok { border-left-color: #1f7a45; }
+  #err { color: var(--bad); min-height: 18px; }
+  #status { grid-area: status; border-top: 1px solid var(--line); padding: 3px 12px; color: var(--muted); }
+  @media (max-width: 1000px) { body { grid-template-columns: 64px 1fr 240px; } }
+</style>
+</head>
+<body>
+  <div id="bar">
+    <button class="btn" data-cmd="new">New</button><button class="btn" data-cmd="open">Open</button><button class="btn" data-cmd="save">Save</button><button class="btn" data-cmd="png">Export PNG</button>
+    <span class="sep"></span>
+    <button class="btn" id="undo" data-cmd="undo">Undo</button><button class="btn" id="redo" data-cmd="redo">Redo</button>
+    <span class="sep"></span>
+    <button class="btn" data-cmd="clean">Clean up</button><button class="btn" data-cmd="fit">Fit</button>
+    <span class="sep"></span>
+    <button class="btn" data-cmd="addh" title="Add explicit hydrogens">Add H</button><button class="btn" data-cmd="removeh" title="Remove hydrogens">Remove H</button>
+    <span class="sep"></span>
+    <button class="btn" data-cmd="gen3d" title="Convert the 2D drawing to a 3D structure (Open Babel)">Generate 3D</button><button class="btn" data-cmd="check3d" title="Check bond lengths, angles, planarity and contacts">Check 3D</button>
+    <span class="sep" style="margin-left:auto"></span>
+    <div class="seg" role="group" aria-label="View"><button class="btn" id="mode2d" aria-pressed="true">2D</button><button class="btn" id="mode3d" aria-pressed="false">3D</button></div>
+  </div>
+  <div id="tools" role="toolbar" aria-label="Drawing tools"></div>
+  <div id="stage"><canvas id="cv"></canvas>
+    <div id="hint">Pick a tool, then click or drag on the canvas.<br>Hover an atom and press C, N, O, S, P, F, L (Cl), B (Br), I to change it. Press 1, 2 or 3 over a bond to set its order, or W to make a single bond a wedge.</div></div>
+  <aside id="side">
+    <section><h2>Molecular formula</h2><div id="formula">-</div></section>
+    <section><div class="row"><span>Molecular weight</span><span id="mw">-</span></div><div class="row"><span>Atoms / bonds</span><span id="counts">-</span></div><div class="row"><span>Net charge</span><span id="charge">-</span></div></section>
+    <section><h2>SMILES</h2><input type="text" id="smiles" spellcheck="false" placeholder="Type or paste a SMILES string">
+      <div class="inline"><button class="btn solid" id="loadSmiles">Load</button><button class="btn line" id="copySmiles">Copy</button></div><div id="err" role="alert"></div></section>
+    <section><h2>Open Babel</h2><div id="babelStatus" class="note">Looking for Open Babel...</div>
+      <div class="inline"><button class="btn line" id="babelPath">Set path</button><button class="btn line" id="babelRetry">Check again</button></div>
+      <label for="fmt" class="note" style="margin-top:10px">Export format</label><select id="fmt"></select>
+      <div class="inline"><button class="btn solid" id="exportBtn">Export</button></div>
+      <label class="chk"><input type="checkbox" id="minimize" checked> Minimize with MMFF94 after generating 3D</label>
+      <div id="babelMsg" class="note" role="status"></div></section>
+    <section><h2>3D structure check</h2><div id="checkSummary" class="note">Generate a 3D structure, then run the check.</div><div id="checks"></div></section>
+    <section><h2>Molfile</h2><textarea id="molfile" rows="9" spellcheck="false"></textarea>
+      <div class="inline"><button class="btn solid" id="loadMol">Load</button><button class="btn line" id="copyMol">Copy</button></div></section>
+  </aside>
+  <div id="status">Ready</div>
+  <script src="chem.js"></script>
+  <script src="chem3d.js"></script>
+  <script src="wedgeBonds.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>
