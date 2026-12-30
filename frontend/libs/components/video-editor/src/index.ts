@@ -63,6 +63,25 @@ export {
   mediaAssetToData,
 } from "./lib/services/storage/serialization";
 export type { ProjectDocument } from "./lib/services/storage/serialization";
+
+// --- Project packages ---
+// One portable file (ZIP) carrying a project document plus its media, so
+// a project can move between editor hosts. See lib/project/package.
+export {
+  PROJECT_PACKAGE_FORMAT,
+  PROJECT_PACKAGE_VERSION,
+  PROJECT_PACKAGE_EXTENSION,
+  ProjectPackageError,
+  exportProjectPackage,
+  importProjectPackage,
+  readProjectPackage,
+} from "./lib/project/package";
+export type {
+  ProjectPackageErrorCode,
+  ProjectPackageManifest,
+  ProjectPackageMediaEntry,
+  ProjectPackageProgress,
+} from "./lib/project/package";
 export type {
   MediaAssetData,
   SerializedProject,

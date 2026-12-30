@@ -12,11 +12,17 @@ import { useNavigate } from "react-router-dom";
 import { ExportButton } from "./export-button";
 import { useEditorAdapters } from "../../EditorProvider";
 import { useEditor } from "../../editor/use-editor";
-import { CommandIcon, Logout05Icon } from "@hugeicons/core-free-icons";
+import {
+  CommandIcon,
+  FileExportIcon,
+  FileImportIcon,
+  Logout05Icon,
+} from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ShortcutsDialog } from "../../actions/shortcuts-dialog";
 import { RenameProjectDialog } from "../../project/components/rename-project-dialog";
 import { DeleteProjectDialog } from "../../project/components/delete-project-dialog";
+import { useProjectPackageActions } from "../../project/components/use-project-package-actions";
 import { cn } from "../../utils/ui";
 import { Button } from "../ui/button";
 
@@ -54,6 +60,7 @@ function ProjectDropdown({ exitTo }: { exitTo: string }) {
   const editor = useEditor();
   const activeProject = useEditor((e) => e.project.getActive());
   const { toast } = useEditorAdapters();
+  const packageActions = useProjectPackageActions();
 
   const handleExit = async () => {
     if (isExiting) return;
@@ -137,6 +144,22 @@ function ProjectDropdown({ exitTo }: { exitTo: string }) {
           </DropdownMenuItem>
 
           <DropdownMenuSeparator />
+
+          <DropdownMenuItem
+            onClick={() => void packageActions.exportProject()}
+            disabled={!activeProject || packageActions.busy !== null}
+            icon={<HugeiconsIcon icon={FileExportIcon} />}
+          >
+            Export project file
+          </DropdownMenuItem>
+
+          <DropdownMenuItem
+            onClick={packageActions.importProject}
+            disabled={packageActions.busy !== null}
+            icon={<HugeiconsIcon icon={FileImportIcon} />}
+          >
+            Import project file
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <RenameProjectDialog
