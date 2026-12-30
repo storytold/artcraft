@@ -84,11 +84,3 @@ export const GetTaskQueue = async (): Promise<GetTaskQueueResponse> => {
     tasks: newTasks,
   };
 };
-
-// Temporary just for testing - expose on window in a typed way
-declare global {
-  interface Window {
-    test_get_task_queue?: typeof GetTaskQueue;
-  }
-}
-window.test_get_task_queue = GetTaskQueue;

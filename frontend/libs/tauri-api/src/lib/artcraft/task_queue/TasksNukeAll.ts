@@ -13,6 +13,3 @@ export const TasksNukeAll = async () : Promise<TasksNukeAllSuccess> => {
     throw error;
   }
 }
-
-// Temporary just for testing -
-(window as any).test_tasks_nuke_all = TasksNukeAll;
