@@ -18,7 +18,9 @@ import type {
 import { generateUUID } from "../../../utils/id";
 
 export class ToggleSourceAudioSeparationCommand extends Command {
+  private sceneId: string | undefined;
   private savedState: SceneTracks | null = null;
+  private toggledState: SceneTracks | null = null;
 
   constructor(
     private readonly params: {
@@ -31,7 +33,9 @@ export class ToggleSourceAudioSeparationCommand extends Command {
 
   execute(): CommandResult | undefined {
     const editor = EditorCore.getInstance();
-    this.savedState = editor.scenes.getActiveScene().tracks;
+    const scene = editor.scenes.getActiveScene();
+    this.sceneId = scene.id;
+    this.savedState = scene.tracks;
 
     const sourceTrack = [
       ...this.savedState.overlay,
@@ -50,15 +54,13 @@ export class ToggleSourceAudioSeparationCommand extends Command {
     const videoElement: VideoElement = sourceElement;
 
     if (isSourceAudioSeparated({ element: videoElement })) {
-      editor.timeline.updateTracks(
-        updateSourceAudioEnabled({
-          tracks: this.savedState,
-          trackId: this.params.trackId,
-          elementId: this.params.elementId,
-          isSourceAudioEnabled: true,
-        }),
-      );
-      return;
+      this.toggledState = updateSourceAudioEnabled({
+        tracks: this.savedState,
+        trackId: this.params.trackId,
+        elementId: this.params.elementId,
+        isSourceAudioEnabled: true,
+      });
+      return this.redo();
     }
 
     const mediaAsset = editor.media
@@ -100,14 +102,24 @@ export class ToggleSourceAudioSeparationCommand extends Command {
       return;
     }
 
-    editor.timeline.updateTracks(
-      updateSourceAudioEnabled({
-        tracks: appliedPlacement.updatedTracks,
-        trackId: this.params.trackId,
-        elementId: this.params.elementId,
-        isSourceAudioEnabled: false,
-      }),
-    );
+    this.toggledState = updateSourceAudioEnabled({
+      tracks: appliedPlacement.updatedTracks,
+      trackId: this.params.trackId,
+      elementId: this.params.elementId,
+      isSourceAudioEnabled: false,
+    });
+    return this.redo();
+  }
+
+  // Running execute() again would give the audio clip another id than the one
+  // the later commands in the history refer to.
+  redo(): CommandResult | undefined {
+    if (!this.toggledState) return undefined;
+
+    EditorCore.getInstance().timeline.updateTracks(this.toggledState, {
+      sceneId: this.sceneId,
+    });
+    return undefined;
   }
 
   undo(): void {
@@ -116,7 +128,7 @@ export class ToggleSourceAudioSeparationCommand extends Command {
     }
 
     const editor = EditorCore.getInstance();
-    editor.timeline.updateTracks(this.savedState);
+    editor.timeline.updateTracks(this.savedState, { sceneId: this.sceneId });
   }
 }
 

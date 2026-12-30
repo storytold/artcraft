@@ -31,6 +31,10 @@ export interface InsertElementParams {
 
 export class InsertElementCommand extends Command {
   private elementId: string;
+  // Fixed like the element id, so that a redo creates the same track again and
+  // the commands after this one still find it.
+  private readonly newTrackId = generateUUID();
+  private sceneId: string | undefined;
   private savedState: SceneTracks | null = null;
   private targetTrackId: string | null = null;
 
@@ -46,7 +50,15 @@ export class InsertElementCommand extends Command {
 
   execute(): CommandResult | undefined {
     const editor = EditorCore.getInstance();
-    this.savedState = editor.scenes.getActiveScene().tracks;
+    // A redo goes to the scene of the first run, even while another one is open.
+    const scene = this.sceneId
+      ? editor.scenes.getScenes().find(({ id }) => id === this.sceneId)
+      : editor.scenes.getActiveScene();
+    if (!scene) {
+      return;
+    }
+    this.sceneId = scene.id;
+    this.savedState = scene.tracks;
 
     if (!this.validateElementBasics({ element: this.element })) {
       return;
@@ -110,7 +122,12 @@ export class InsertElementCommand extends Command {
       }
     }
 
-    editor.timeline.updateTracks(updatedTracks);
+    editor.timeline.updateTracks(updatedTracks, { sceneId: this.sceneId });
+
+    // A clip of a scene that isn't open can't be selected.
+    if (editor.scenes.getActiveSceneOrNull()?.id !== this.sceneId) {
+      return;
+    }
 
     return {
       selection: {
@@ -127,7 +144,7 @@ export class InsertElementCommand extends Command {
   undo(): void {
     if (this.savedState) {
       const editor = EditorCore.getInstance();
-      editor.timeline.updateTracks(this.savedState);
+      editor.timeline.updateTracks(this.savedState, { sceneId: this.sceneId });
     }
   }
 
@@ -280,6 +297,7 @@ export class InsertElementCommand extends Command {
       tracks,
       placementResult,
       elements: [elementToPlace],
+      newTrackId: this.newTrackId,
       newTrackInsertIndexOverride:
         placement.mode === "auto" && typeof placement.insertIndex === "number"
           ? placement.insertIndex

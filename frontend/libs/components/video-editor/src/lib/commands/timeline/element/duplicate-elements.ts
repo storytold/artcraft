@@ -16,7 +16,9 @@ interface DuplicateElementsParams {
 
 export class DuplicateElementsCommand extends Command {
   private duplicatedElements: { trackId: string; elementId: string }[] = [];
+  private sceneId: string | undefined;
   private savedState: SceneTracks | null = null;
+  private duplicatedState: SceneTracks | null = null;
   private elements: DuplicateElementsParams["elements"];
 
   constructor({ elements }: DuplicateElementsParams) {
@@ -26,7 +28,9 @@ export class DuplicateElementsCommand extends Command {
 
   execute(): CommandResult | undefined {
     const editor = EditorCore.getInstance();
-    this.savedState = editor.scenes.getActiveScene().tracks;
+    const scene = editor.scenes.getActiveScene();
+    this.sceneId = scene.id;
+    this.savedState = scene.tracks;
     this.duplicatedElements = [];
 
     let updatedTracks = this.savedState;
@@ -93,9 +97,24 @@ export class DuplicateElementsCommand extends Command {
       }
     }
 
-    editor.timeline.updateTracks(updatedTracks);
+    this.duplicatedState = updatedTracks;
+    return this.redo();
+  }
 
-    if (this.duplicatedElements.length > 0) {
+  // Running execute() again would give the new clips other ids than the ones the
+  // later commands in the history refer to.
+  redo(): CommandResult | undefined {
+    if (!this.duplicatedState) return undefined;
+
+    const editor = EditorCore.getInstance();
+    editor.timeline.updateTracks(this.duplicatedState, {
+      sceneId: this.sceneId,
+    });
+
+    // Clips of a scene that isn't open can't be selected.
+    const isSceneOpen =
+      editor.scenes.getActiveSceneOrNull()?.id === this.sceneId;
+    if (isSceneOpen && this.duplicatedElements.length > 0) {
       return createElementSelectionResult(this.duplicatedElements);
     }
     return undefined;
@@ -104,7 +123,7 @@ export class DuplicateElementsCommand extends Command {
   undo(): void {
     if (this.savedState) {
       const editor = EditorCore.getInstance();
-      editor.timeline.updateTracks(this.savedState);
+      editor.timeline.updateTracks(this.savedState, { sceneId: this.sceneId });
     }
   }
 

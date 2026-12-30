@@ -263,19 +263,26 @@ export class ScenesManager {
     return () => this.listeners.delete(listener);
   }
 
-  updateSceneTracks({ tracks }: { tracks: SceneTracks }): void {
-    if (!this.active) return;
+  updateSceneTracks({
+    tracks,
+    sceneId = this.active?.id,
+  }: {
+    tracks: SceneTracks;
+    sceneId?: string;
+  }): void {
+    const scene = this.list.find((s) => s.id === sceneId);
+    if (!scene) return;
 
     const updatedScene: TScene = {
-      ...this.active,
+      ...scene,
       tracks,
       updatedAt: new Date(),
     };
 
-    this.list = this.list.map((s) =>
-      s.id === this.active?.id ? updatedScene : s,
-    );
-    this.active = updatedScene;
+    this.list = this.list.map((s) => (s.id === sceneId ? updatedScene : s));
+    if (this.active?.id === sceneId) {
+      this.active = updatedScene;
+    }
     this.notify();
 
     const activeProject = this.editor.project.getActive();

@@ -842,10 +842,14 @@ export class TimelineManager {
     return () => this.listeners.delete(listener);
   }
 
-  updateTracks(newTracks: SceneTracks): void {
+  /** Updates the open scene, or the one given by `sceneId`. */
+  updateTracks(
+    newTracks: SceneTracks,
+    { sceneId }: { sceneId?: string } = {},
+  ): void {
     this.previewOverlay.clear();
     this.previewTracks = null;
-    this.editor.scenes.updateSceneTracks({ tracks: newTracks });
+    this.editor.scenes.updateSceneTracks({ tracks: newTracks, sceneId });
     this.notify();
   }
 
