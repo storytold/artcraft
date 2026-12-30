@@ -31,16 +31,48 @@ jobs:
       - name: Install gh-actions-lock
         run: gh extension install github/gh-actions-lock --pin v0.4.1
       - name: Verify the lockfile
-        # Workflows that use craft-common-actions step actions stay out of the lockfile: org policy has
-        # them follow @main, and a lock entry would pin them to a commit. Every other action in those
-        # workflows must carry a full commit SHA instead.
         run: |
-          cca='uses:[[:space:]]*storytold/craft-common-actions/[^.]'
-          mapfile -t locked < <(grep -LE "$cca" .github/workflows/*.yml)
-          mapfile -t unlocked < <(grep -lE "$cca" .github/workflows/*.yml)
-          if [ "${#unlocked[@]}" -gt 0 ] && grep -nE '^[[:space:]]*(-[[:space:]]*)?uses:' "${unlocked[@]}" \
-              | grep -vE 'storytold/craft-common-actions/|@[0-9a-f]{40}([[:space:]]|$)|uses:[[:space:]]*(\./|\$/|docker://)'; then
-            echo "::error::Pin the actions above to a full commit SHA: their workflow is not covered by actions.lock."
-            exit 1
-          fi
-          gh actions-lock --verify "${locked[@]}"
+          /usr/bin/python3 -I - <<'PY'
+          from pathlib import Path
+          import re
+          import subprocess
+          import yaml
+
+          root = Path('.github/workflows')
+          shared = 'storytold/craft-common-actions'
+          lock = yaml.load((root / 'actions.lock').read_text(), Loader=yaml.BaseLoader)
+          if any(dep.lower().startswith(shared + '@') for dep in lock['dependencies']):
+              raise SystemExit('Remove craft-common-actions from actions.lock so callers follow main')
+
+          locked = []
+          for path in sorted(root.iterdir()):
+              if path.suffix not in ('.yml', '.yaml'):
+                  continue
+              workflow = yaml.load(path.read_text(), Loader=yaml.BaseLoader)
+              remote = []
+              shared_step = False
+              for job in workflow['jobs'].values():
+                  call = job.get('uses', '')
+                  if call.lower().startswith(shared + '/') and not call.endswith('@main'):
+                      raise SystemExit(f'{path} must call craft-common-actions at main')
+                  for step in job.get('steps', []):
+                      ref = step.get('uses', '')
+                      if not ref or ref.startswith(('./', '$/', 'docker://')):
+                          continue
+                      if ref.lower().startswith(shared + '/'):
+                          if not ref.endswith('@main'):
+                              raise SystemExit(f'{path} must use craft-common-actions at main')
+                          shared_step = True
+                      else:
+                          remote.append(ref)
+              if shared_step:
+                  if any(not re.fullmatch(r'[^@]+@[0-9a-f]{40}', ref) for ref in remote):
+                      raise SystemExit(f'{path} needs inline commit SHAs for third-party actions')
+              else:
+                  locked.append(str(path))
+
+          if set(locked) != set(lock['workflows']):
+              raise SystemExit('Regenerate actions.lock for the workflows without shared action steps')
+          if locked:
+              subprocess.run(['gh', 'actions-lock', '--verify', *locked], check=True)
+          PY
