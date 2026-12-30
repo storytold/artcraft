@@ -154,6 +154,7 @@ macro_rules! define_generation_model_type {
         Hunyuan3d3_1SmartTopology = "hunyuan_3d_3p1_topology",
         Tripo3dH3_1 = "tripo3d_h3p1",
         MeshyV6 = "meshy_v6",
+        MeshyV7p1 = "meshy_v7p1",
         Rodin2_5Fast = "rodin_2p5_fast",
 
         // Splat generation models (World Labs)

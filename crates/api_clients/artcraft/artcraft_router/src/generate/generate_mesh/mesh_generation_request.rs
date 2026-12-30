@@ -21,6 +21,7 @@ use crate::generate::generate_mesh::providers::artcraft::hunyuan_3d_3p1_smart_to
 use crate::generate::generate_mesh::providers::artcraft::hunyuan_3d_3p1_smart_topology::request::ArtcraftHunyuan3d3p1SmartTopologyRequestState;
 use crate::generate::generate_mesh::providers::artcraft::meshy_v6::cost::ArtcraftMeshyV6CostState;
 use crate::generate::generate_mesh::providers::artcraft::meshy_v6::request::ArtcraftMeshyV6RequestState;
+use crate::generate::generate_mesh::providers::artcraft::meshy_v7p1::request::ArtcraftMeshyV7p1RequestState;
 use crate::generate::generate_mesh::providers::artcraft::rodin_2p5_fast::cost::ArtcraftRodin2p5FastCostState;
 use crate::generate::generate_mesh::providers::artcraft::rodin_2p5_fast::request::ArtcraftRodin2p5FastRequestState;
 use crate::generate::generate_mesh::providers::artcraft::tripo3d_h3p1::cost::ArtcraftTripo3dH3p1CostState;
@@ -59,6 +60,7 @@ use crate::generate::generate_mesh::providers::fal::meshy_v6::cost::{
 use crate::generate::generate_mesh::providers::fal::meshy_v6::request::{
   FalMeshyV6ImageRequestState, FalMeshyV6TextRequestState,
 };
+use crate::generate::generate_mesh::providers::fal::meshy_v7p1::request::FalMeshyV7p1RequestState;
 use crate::generate::generate_mesh::providers::fal::rodin_2p5_fast::cost::{
   FalRodin2p5FastImageCostState, FalRodin2p5FastTextCostState,
 };
@@ -84,6 +86,7 @@ pub enum MeshGenerationRequest {
   ArtcraftHunyuan3d3p1SmartTopology(ArtcraftHunyuan3d3p1SmartTopologyRequestState),
   ArtcraftTripo3dH3p1(ArtcraftTripo3dH3p1RequestState),
   ArtcraftMeshyV6(ArtcraftMeshyV6RequestState),
+  ArtcraftMeshyV7p1(ArtcraftMeshyV7p1RequestState),
   ArtcraftRodin2p5Fast(ArtcraftRodin2p5FastRequestState),
   FalHunyuan3d2p0(FalHunyuan3d2p0RequestState),
   FalHunyuan3d2p1(FalHunyuan3d2p1RequestState),
@@ -101,6 +104,7 @@ pub enum MeshGenerationRequest {
   FalTripo3dH3p1Multiview(FalTripo3dH3p1MultiviewRequestState),
   FalMeshyV6Text(FalMeshyV6TextRequestState),
   FalMeshyV6Image(FalMeshyV6ImageRequestState),
+  FalMeshyV7p1(FalMeshyV7p1RequestState),
   FalRodin2p5FastText(FalRodin2p5FastTextRequestState),
   FalRodin2p5FastImage(FalRodin2p5FastImageRequestState),
 }
@@ -119,6 +123,7 @@ impl MeshGenerationRequest {
       | Self::ArtcraftHunyuan3d3p1SmartTopology(_)
       | Self::ArtcraftTripo3dH3p1(_)
       | Self::ArtcraftMeshyV6(_)
+      | Self::ArtcraftMeshyV7p1(_)
       | Self::ArtcraftRodin2p5Fast(_) => RouterProvider::Artcraft,
       Self::FalHunyuan3d2p0(_)
       | Self::FalHunyuan3d2p1(_)
@@ -136,6 +141,7 @@ impl MeshGenerationRequest {
       | Self::FalTripo3dH3p1Multiview(_)
       | Self::FalMeshyV6Text(_)
       | Self::FalMeshyV6Image(_)
+      | Self::FalMeshyV7p1(_)
       | Self::FalRodin2p5FastText(_)
       | Self::FalRodin2p5FastImage(_) => RouterProvider::Fal,
     }
@@ -154,6 +160,7 @@ impl MeshGenerationRequest {
       Self::ArtcraftHunyuan3d3p1SmartTopology(request) => Ok(ArtcraftHunyuan3d3p1SmartTopologyCostState::from_request(request).estimate_cost()),
       Self::ArtcraftTripo3dH3p1(request) => Ok(ArtcraftTripo3dH3p1CostState::from_request(request).estimate_cost()),
       Self::ArtcraftMeshyV6(request) => Ok(ArtcraftMeshyV6CostState::from_request(request).estimate_cost()),
+      Self::ArtcraftMeshyV7p1(request) => Ok(request.estimate_cost()),
       Self::ArtcraftRodin2p5Fast(request) => Ok(ArtcraftRodin2p5FastCostState::from_request(request).estimate_cost()),
       Self::FalHunyuan3d2p0(request) => Ok(FalHunyuan3d2p0CostState::from_request(request).estimate_cost()),
       Self::FalHunyuan3d2p1(request) => Ok(FalHunyuan3d2p1CostState::from_request(request).estimate_cost()),
@@ -171,6 +178,7 @@ impl MeshGenerationRequest {
       Self::FalTripo3dH3p1Multiview(request) => Ok(FalTripo3dH3p1MultiviewCostState::from_request(request).estimate_cost()),
       Self::FalMeshyV6Text(request) => Ok(FalMeshyV6TextCostState::from_request(request).estimate_cost()),
       Self::FalMeshyV6Image(request) => Ok(FalMeshyV6ImageCostState::from_request(request).estimate_cost()),
+      Self::FalMeshyV7p1(request) => Ok(request.estimate_cost()),
       Self::FalRodin2p5FastText(request) => Ok(FalRodin2p5FastTextCostState::from_request(request).estimate_cost()),
       Self::FalRodin2p5FastImage(request) => Ok(FalRodin2p5FastImageCostState::from_request(request).estimate_cost()),
     }
@@ -190,6 +198,7 @@ impl MeshGenerationRequest {
       Self::ArtcraftHunyuan3d3p1SmartTopology(request) => request.send(client.get_artcraft_client_ref()?).await,
       Self::ArtcraftTripo3dH3p1(request) => request.send(client.get_artcraft_client_ref()?).await,
       Self::ArtcraftMeshyV6(request) => request.send(client.get_artcraft_client_ref()?).await,
+      Self::ArtcraftMeshyV7p1(request) => request.send(client.get_artcraft_client_ref()?).await,
       Self::ArtcraftRodin2p5Fast(request) => request.send(client.get_artcraft_client_ref()?).await,
       Self::FalHunyuan3d2p0(request) => request.send(client.get_fal_client_ref()?).await,
       Self::FalHunyuan3d2p1(request) => request.send(client.get_fal_client_ref()?).await,
@@ -207,6 +216,7 @@ impl MeshGenerationRequest {
       Self::FalTripo3dH3p1Multiview(request) => request.send(client.get_fal_client_ref()?).await,
       Self::FalMeshyV6Text(request) => request.send(client.get_fal_client_ref()?).await,
       Self::FalMeshyV6Image(request) => request.send(client.get_fal_client_ref()?).await,
+      Self::FalMeshyV7p1(request) => request.send(client.get_fal_client_ref()?).await,
       Self::FalRodin2p5FastText(request) => request.send(client.get_fal_client_ref()?).await,
       Self::FalRodin2p5FastImage(request) => request.send(client.get_fal_client_ref()?).await,
     }

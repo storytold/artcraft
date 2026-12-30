@@ -199,6 +199,7 @@ impl InferenceModelType {
       CommonModelType::Hunyuan3d3_1SmartTopology => Self::Hunyuan3d3_1SmartTopology,
       CommonModelType::Tripo3dH3_1 => Self::Tripo3dH3_1,
       CommonModelType::MeshyV6 => Self::MeshyV6,
+      CommonModelType::MeshyV7p1 => Self::MeshyV7p1,
       CommonModelType::Rodin2_5Fast => Self::Rodin2_5Fast,
 
       // Splat generation models (World Labs)
@@ -354,6 +355,7 @@ mod tests {
       assert_serialization(InferenceModelType::Hunyuan3d3_1SmartTopology, "hunyuan_3d_3p1_topology");
       assert_serialization(InferenceModelType::Tripo3dH3_1, "tripo3d_h3p1");
       assert_serialization(InferenceModelType::MeshyV6, "meshy_v6");
+      assert_serialization(InferenceModelType::MeshyV7p1, "meshy_v7p1");
       assert_serialization(InferenceModelType::Rodin2_5Fast, "rodin_2p5_fast");
 
       // Splat generation models (World Labs)

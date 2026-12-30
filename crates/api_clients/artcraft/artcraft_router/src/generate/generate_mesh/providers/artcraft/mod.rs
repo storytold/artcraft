@@ -10,5 +10,6 @@ pub mod hunyuan_3d_3p1_pro;
 pub mod hunyuan_3d_3p1_rapid;
 pub mod hunyuan_3d_3p1_smart_topology;
 pub mod meshy_v6;
+pub mod meshy_v7p1;
 pub mod rodin_2p5_fast;
 pub mod tripo3d_h3p1;

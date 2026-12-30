@@ -109,14 +109,16 @@ More previews are coming for image inpainting and image ingredients.
 | Suno       | Suno Music; Suno Remix; Suno Sounds; Suno Sample |
 | Seed Audio | Seed Audio 1.0                                   |
 
-#### 3D meshes (11)
+#### 3D meshes (12)
 
 | Family     | Models                                                                                                                                                          |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Hunyuan 3D | Hunyuan 3D 2.0; Hunyuan 3D 2.1; Hunyuan 3D 3; Hunyuan 3D 3 Sketch; Hunyuan 3D 3.1 Pro; Hunyuan 3D 3.1 Rapid; Hunyuan 3D 3.1 Part; Hunyuan 3D 3.1 Smart Topology |
 | Tripo3D    | Tripo3D H3.1                                                                                                                                                    |
-| Meshy      | Meshy 6                                                                                                                                                         |
+| Meshy      | Meshy 7.1; Meshy 6                                                                                                                                              |
 | Rodin      | Rodin 2.5 Fast                                                                                                                                                  |
+
+The `meshy` model alias resolves to Meshy 7.1.
 
 #### Worlds and Gaussian splats (5)
 

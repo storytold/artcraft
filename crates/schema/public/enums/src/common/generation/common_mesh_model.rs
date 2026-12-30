@@ -45,6 +45,10 @@ pub enum CommonMeshModel {
   #[serde(rename = "meshy_v6")]
   MeshyV6,
 
+  /// Meshy 7.1: text or single-image input through fal.
+  #[serde(rename = "meshy_v7p1", alias = "meshy")]
+  MeshyV7p1,
+
   /// Hyper3D Rodin v2.5 Fast: text or image(s) input.
   #[serde(rename = "rodin_2p5_fast")]
   Rodin2p5Fast,
@@ -65,6 +69,7 @@ impl CommonMeshModel {
       Self::Hunyuan3d3p1SmartTopology => CommonModelType::Hunyuan3d3_1SmartTopology,
       Self::Tripo3dH3p1 => CommonModelType::Tripo3dH3_1,
       Self::MeshyV6 => CommonModelType::MeshyV6,
+      Self::MeshyV7p1 => CommonModelType::MeshyV7p1,
       Self::Rodin2p5Fast => CommonModelType::Rodin2_5Fast,
     }
   }
@@ -76,7 +81,7 @@ mod tests {
   use crate::common::generation::common_model_type::CommonModelType;
   use crate::test_helpers::assert_serialization;
 
-  const ALL_VARIANTS: [CommonMeshModel; 11] = [
+  const ALL_VARIANTS: [CommonMeshModel; 12] = [
     CommonMeshModel::Hunyuan3d2p0,
     CommonMeshModel::Hunyuan3d2p1,
     CommonMeshModel::Hunyuan3d3,
@@ -87,6 +92,7 @@ mod tests {
     CommonMeshModel::Hunyuan3d3p1SmartTopology,
     CommonMeshModel::Tripo3dH3p1,
     CommonMeshModel::MeshyV6,
+    CommonMeshModel::MeshyV7p1,
     CommonMeshModel::Rodin2p5Fast,
   ];
 
@@ -102,6 +108,7 @@ mod tests {
     assert_serialization(CommonMeshModel::Hunyuan3d3p1SmartTopology, "hunyuan_3d_3p1_topology");
     assert_serialization(CommonMeshModel::Tripo3dH3p1, "tripo3d_h3p1");
     assert_serialization(CommonMeshModel::MeshyV6, "meshy_v6");
+    assert_serialization(CommonMeshModel::MeshyV7p1, "meshy_v7p1");
     assert_serialization(CommonMeshModel::Rodin2p5Fast, "rodin_2p5_fast");
   }
 
@@ -118,6 +125,7 @@ mod tests {
       ("hunyuan_3d_3p1_topology", CommonMeshModel::Hunyuan3d3p1SmartTopology),
       ("tripo3d_h3p1", CommonMeshModel::Tripo3dH3p1),
       ("meshy_v6", CommonMeshModel::MeshyV6),
+      ("meshy_v7p1", CommonMeshModel::MeshyV7p1),
       ("rodin_2p5_fast", CommonMeshModel::Rodin2p5Fast),
     ];
     assert_eq!(cases.len(), ALL_VARIANTS.len());
@@ -152,6 +160,7 @@ mod tests {
       (CommonMeshModel::Hunyuan3d3p1SmartTopology, CommonModelType::Hunyuan3d3_1SmartTopology),
       (CommonMeshModel::Tripo3dH3p1, CommonModelType::Tripo3dH3_1),
       (CommonMeshModel::MeshyV6, CommonModelType::MeshyV6),
+      (CommonMeshModel::MeshyV7p1, CommonModelType::MeshyV7p1),
       (CommonMeshModel::Rodin2p5Fast, CommonModelType::Rodin2_5Fast),
     ];
     assert_eq!(models.len(), ALL_VARIANTS.len());
