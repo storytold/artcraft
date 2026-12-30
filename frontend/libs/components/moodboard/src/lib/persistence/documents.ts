@@ -73,20 +73,96 @@ export function deserializeMoodboardDocument(
   if (!parsed || typeof parsed !== "object") return null;
   const document = parsed as MoodboardDocument;
   if (!document.board || typeof document.board !== "object") return null;
+
+  const items: Record<string, BoardItem> = Object.create(null);
+  for (const [id, item] of Object.entries(document.board.items ?? {})) {
+    const sanitized = sanitizeBoardItem(item);
+    if (sanitized) items[id] = sanitized;
+  }
+  const canvas = { ...EMPTY_CANVAS_DOCUMENT, ...(document.canvas ?? {}) };
+  const nodes: Record<string, MoodboardNode> = Object.create(null);
+  const droppedNodeIds = new Set<string>();
+  for (const [id, node] of Object.entries(canvas.nodes ?? {})) {
+    const sanitized = sanitizeCanvasNode(node);
+    if (sanitized) nodes[id] = sanitized;
+    else droppedNodeIds.add(id);
+  }
+  if (droppedNodeIds.size > 0) {
+    for (const [id, node] of Object.entries(nodes)) {
+      if (
+        (node.kind === "group" || node.kind === "card") &&
+        node.childIds.some((child) => droppedNodeIds.has(child))
+      ) {
+        nodes[id] = {
+          ...node,
+          childIds: node.childIds.filter((child) => !droppedNodeIds.has(child)),
+        };
+      }
+    }
+  }
+
   return {
     version: 1,
     board: {
       name: document.board.name ?? "Untitled board",
-      itemOrder: document.board.itemOrder ?? [],
-      items: document.board.items ?? {},
+      itemOrder: (document.board.itemOrder ?? []).filter((id) => items[id]),
+      items,
       sections: document.board.sections ?? [],
     },
     canvas: {
-      ...EMPTY_CANVAS_DOCUMENT,
-      ...(document.canvas ?? {}),
+      ...canvas,
+      nodes,
+      rootOrder: (canvas.rootOrder ?? []).filter((id) => nodes[id]),
     },
   };
 }
+
+// Stored documents come from the server or localStorage, so their URLs are
+// untrusted. Links may only be http(s); media may be http(s) or inline
+// image/video data.
+const isSafeRemoteUrl = (value: unknown): value is string => {
+  if (typeof value !== "string" || value.length === 0) return false;
+  try {
+    const protocol = new URL(value).protocol;
+    return protocol === "http:" || protocol === "https:";
+  } catch {
+    return false;
+  }
+};
+
+const isSafeMediaSrc = (value: unknown): value is string =>
+  isSafeRemoteUrl(value) ||
+  (typeof value === "string" &&
+    (value.startsWith("data:image/") || value.startsWith("data:video/")));
+
+const sanitizeBoardItem = (item: BoardItem): BoardItem | null => {
+  if (!item || typeof item !== "object") return null;
+  if (item.kind === "image" || item.kind === "video") {
+    return { ...item, src: isSafeMediaSrc(item.src) ? item.src : "" };
+  }
+  if (item.kind === "link") {
+    if (!isSafeRemoteUrl(item.url)) return null;
+    return {
+      ...item,
+      image: isSafeRemoteUrl(item.image) ? item.image : null,
+    };
+  }
+  return item;
+};
+
+const sanitizeCanvasNode = (node: MoodboardNode): MoodboardNode | null => {
+  if (!node || typeof node !== "object") return null;
+  if (node.kind === "image" || node.kind === "video") {
+    return { ...node, src: isSafeMediaSrc(node.src) ? node.src : "" };
+  }
+  if (node.kind === "group" || node.kind === "card") {
+    return {
+      ...node,
+      childIds: Array.isArray(node.childIds) ? node.childIds : [],
+    };
+  }
+  return node;
+};
 
 // Rendered in place of media whose token couldn't be resolved (deleted from
 // the library, or the resolve call failed). Keeps the item visible instead

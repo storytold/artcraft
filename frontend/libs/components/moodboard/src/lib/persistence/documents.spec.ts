@@ -80,6 +80,177 @@ describe("moodboard document serialization", () => {
     expect(deserializeMoodboardDocument("{}")).toBeNull();
   });
 
+  it("drops stored link and media URLs that are not http(s)", () => {
+    const crafted = {
+      version: 1,
+      board: {
+        name: "Crafted",
+        itemOrder: ["link-evil", "link-ok", "image-evil"],
+        items: {
+          "link-evil": {
+            id: "link-evil",
+            kind: "link",
+            sectionId: null,
+            createdAt: 1,
+            tags: [],
+            aspect: 0.92,
+            rating: 0,
+            url: "javascript:alert(document.cookie)",
+            title: "Evil",
+            description: "",
+            image: "javascript:alert(1)",
+          },
+          "link-ok": {
+            id: "link-ok",
+            kind: "link",
+            sectionId: null,
+            createdAt: 2,
+            tags: [],
+            aspect: 0.92,
+            rating: 0,
+            url: "https://example.com/page",
+            title: "Ok",
+            description: "",
+            image: "https://cdn.example.com/thumb.png",
+          },
+          "image-evil": {
+            id: "image-evil",
+            kind: "image",
+            sectionId: null,
+            createdAt: 3,
+            tags: [],
+            aspect: 1,
+            rating: 0,
+            src: "javascript:alert(2)",
+            mediaId: "m_token",
+            naturalW: 10,
+            naturalH: 10,
+            caption: "",
+          },
+          "image-inline": {
+            id: "image-inline",
+            kind: "image",
+            sectionId: null,
+            createdAt: 4,
+            tags: [],
+            aspect: 1,
+            rating: 0,
+            src: "data:image/png;base64,AAAA",
+            mediaId: null,
+            naturalW: 10,
+            naturalH: 10,
+            caption: "",
+          },
+        },
+        sections: [],
+      },
+      canvas: {
+        nodes: {
+          "node-evil": {
+            id: "node-evil",
+            parentId: null,
+            x: 0,
+            y: 0,
+            width: 10,
+            height: 10,
+            rotation: 0,
+            zIndex: 0,
+            kind: "image",
+            src: "data:text/html,<script>alert(1)</script>",
+            mediaId: "m_node",
+            naturalW: 10,
+            naturalH: 10,
+          },
+          "node-inline": {
+            id: "node-inline",
+            parentId: null,
+            x: 0,
+            y: 0,
+            width: 10,
+            height: 10,
+            rotation: 0,
+            zIndex: 0,
+            kind: "image",
+            src: "data:image/png;base64,AAAA",
+            mediaId: null,
+            naturalW: 10,
+            naturalH: 10,
+          },
+          "node-group": {
+            id: "node-group",
+            parentId: null,
+            x: 0,
+            y: 0,
+            width: 10,
+            height: 10,
+            rotation: 0,
+            zIndex: 0,
+            kind: "group",
+            childIds: ["node-evil"],
+          },
+        },
+        rootOrder: ["node-evil", "node-group"],
+        viewport: { zoom: 1, pan: { x: 0, y: 0 } },
+        canvasSize: { width: 800, height: 600 },
+        gridSpacing: 32,
+        snapEnabled: true,
+      },
+    };
+
+    const restored = deserializeMoodboardDocument(JSON.stringify(crafted));
+
+    expect(restored?.board.items["link-evil"]).toBeUndefined();
+    expect(restored?.board.itemOrder).not.toContain("link-evil");
+    expect(restored?.board.items["link-ok"]).toBeDefined();
+    expect(
+      (restored?.board.items["image-evil"] as { src: string }).src,
+    ).toBe("");
+    expect(
+      (restored?.board.items["image-inline"] as { src: string }).src,
+    ).toBe("data:image/png;base64,AAAA");
+    const evilNode = restored?.canvas.nodes["node-evil"] as ImageNode;
+    expect(evilNode.src).toBe("");
+    const inlineNode = restored?.canvas.nodes["node-inline"] as ImageNode;
+    expect(inlineNode.src).toBe("data:image/png;base64,AAAA");
+    expect(restored?.canvas.rootOrder).toContain("node-evil");
+  });
+
+  it("rebuilds item maps without relying on the prototype chain", () => {
+    const raw =
+      '{"version":1,"board":{"name":"p","itemOrder":["constructor","__proto__"],"items":{"constructor":{"id":"constructor","kind":"link","url":"javascript:alert(1)"},"__proto__":{"id":"__proto__","kind":"text","sectionId":null,"createdAt":1,"tags":[],"aspect":0.62,"rating":0,"text":"hi"}},"sections":[]},"canvas":{"nodes":{},"rootOrder":[]}}';
+    const restored = deserializeMoodboardDocument(raw);
+
+    expect(restored?.board.itemOrder).toEqual(["__proto__"]);
+    expect(Object.keys(restored?.board.items ?? {})).toEqual(["__proto__"]);
+    expect(restored?.board.items["constructor"]).toBeUndefined();
+  });
+
+  it("drops null canvas entries and prunes their references", () => {
+    const raw =
+      '{"board":{},"canvas":{"nodes":{"n":null,"g":{"id":"g","kind":"group","childIds":["n"]}},"rootOrder":["n","g"]}}';
+    const restored = deserializeMoodboardDocument(raw);
+
+    expect(restored).not.toBeNull();
+    expect(restored?.canvas.nodes["n"]).toBeUndefined();
+    expect(restored?.canvas.rootOrder).toEqual(["g"]);
+    expect((restored?.canvas.nodes["g"] as GroupNode).childIds).toEqual([]);
+  });
+
+  it("normalizes containers without a childIds array, with or without dropped nodes", () => {
+    const withDropped = deserializeMoodboardDocument(
+      '{"board":{},"canvas":{"nodes":{"n":false,"g":{"id":"g","kind":"group"}},"rootOrder":["n","g"]}}',
+    );
+    expect(withDropped?.canvas.nodes["n"]).toBeUndefined();
+    expect(
+      (withDropped?.canvas.nodes["g"] as GroupNode).childIds,
+    ).toEqual([]);
+
+    const intact = deserializeMoodboardDocument(
+      '{"board":{},"canvas":{"nodes":{"g":{"id":"g","kind":"group"}},"rootOrder":["g"]}}',
+    );
+    expect((intact?.canvas.nodes["g"] as GroupNode).childIds).toEqual([]);
+  });
+
   it("gives unresolved tokens a visible placeholder that stays self-healing", () => {
     const document = serializeMoodboardDocument({
       board: buildBoard(),
