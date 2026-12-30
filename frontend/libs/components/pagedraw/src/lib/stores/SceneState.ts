@@ -1324,16 +1324,29 @@ export const useSceneStore = create<SceneState>((set, get, store) => ({
       return;
     }
     try {
+      const loaded = new Node({ ...firstNode });
+      await loaded.setImageFromUrl(imageCdnUrl);
+
+      // The layer may have been edited while the image loaded. Keep those
+      // edits, and drop the result if the layer now shows another image.
+      const current = get().drawNodes.find((n) => n.id === nodeId);
+      if (
+        !(current instanceof Node) ||
+        current.imageFile !== firstNode.imageFile ||
+        current.imageUrl !== firstNode.imageUrl
+      ) {
+        return;
+      }
       const updatedNode = new Node({
-        ...firstNode,
-        imageUrl: imageCdnUrl,
+        ...current,
+        imageUrl: loaded.imageUrl,
+        imageFile: loaded.imageFile,
+        imageElement: loaded.imageElement,
       });
-      await updatedNode.setImageFromUrl(imageCdnUrl);
       set((state) => ({
-        drawNodes: state.drawNodes.map((n) => {
-          if (n.id === firstNode.id) return updatedNode;
-          return n;
-        }),
+        drawNodes: state.drawNodes.map((n) =>
+          n.id === nodeId ? updatedNode : n,
+        ),
       }));
       get().saveState();
     } catch (error) {
