@@ -172,13 +172,134 @@ impl std::fmt::Display for LoginChallengeClientError {
 
 impl std::error::Error for LoginChallengeClientError {}
 
-async fn read_rejection(response: Response) -> Option<LoginRejection> {
+async fn read_rejection(mut response: Response) -> Option<LoginRejection> {
   if response.content_length().is_some_and(|len| len > MAX_REJECTION_BODY_BYTES as u64) {
     return None;
   }
-  let body = response.bytes().await.ok()?;
-  if body.len() > MAX_REJECTION_BODY_BYTES {
-    return None;
+  let mut body = Vec::new();
+  while let Some(chunk) = response.chunk().await.ok()? {
+    if chunk.len() > MAX_REJECTION_BODY_BYTES.saturating_sub(body.len()) {
+      return None;
+    }
+    body.extend_from_slice(&chunk);
   }
   serde_json::from_slice(&body).ok()
+}
+
+#[cfg(test)]
+mod tests {
+  use std::io::{Read, Write};
+  use std::net::{TcpListener, TcpStream};
+  use std::sync::mpsc;
+  use std::thread;
+  use std::time::Duration;
+
+  use super::*;
+
+  #[tokio::test]
+  async fn oversized_chunked_rejection_stops_reading_before_stream_ends() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = u32::from(listener.local_addr().unwrap().port());
+    let (done_tx, done_rx) = mpsc::channel();
+
+    let server = thread::spawn(move || {
+      let (mut stream, _) = listener.accept().unwrap();
+      stream.set_nodelay(true).unwrap();
+      stream.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+      read_http_request(&mut stream);
+
+      stream
+        .write_all(b"HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n")
+        .unwrap();
+      write_chunk(&mut stream, &[b'a'; 8192]).unwrap();
+      write_chunk(&mut stream, &[b'a'; MAX_REJECTION_BODY_BYTES - 8192 + 1]).unwrap();
+      stream.flush().unwrap();
+
+      let stopped_before_eof = done_rx.recv_timeout(Duration::from_secs(2)).is_ok();
+      if !stopped_before_eof {
+        let _ = stream.write_all(b"0\r\n\r\n");
+        let _ = stream.flush();
+      }
+      stopped_before_eof
+    });
+
+    let client = LoginChallengeClient::new(&ApiHost::Localhost { port }).unwrap();
+    let error = client.create().await.err().expect("HTTP 400 must fail");
+    let _ = done_tx.send(());
+
+    let stopped_before_eof = server.join().unwrap();
+    assert!(
+      stopped_before_eof,
+      "read_rejection buffered until stream EOF instead of stopping at MAX_REJECTION_BODY_BYTES"
+    );
+    assert_eq!(error.status, Some(400));
+    assert!(error.maybe_rejection.is_none());
+  }
+
+  #[tokio::test]
+  async fn chunked_rejection_at_size_limit_parses_across_chunks() {
+    let prefix = r#"{"error_type":"UsernameTaken","error_message":""#;
+    let suffix = r#""}"#;
+    let message = "x".repeat(MAX_REJECTION_BODY_BYTES - prefix.len() - suffix.len());
+    let payload = format!("{prefix}{message}{suffix}");
+    assert_eq!(payload.len(), MAX_REJECTION_BODY_BYTES);
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = u32::from(listener.local_addr().unwrap().port());
+    let payload_bytes = payload.into_bytes();
+
+    let server = thread::spawn(move || {
+      let (mut stream, _) = listener.accept().unwrap();
+      stream.set_nodelay(true).unwrap();
+      stream.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+      read_http_request(&mut stream);
+
+      stream
+        .write_all(b"HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n")
+        .unwrap();
+      let split = 4096;
+      write_chunk(&mut stream, &payload_bytes[..split]).unwrap();
+      write_chunk(&mut stream, &payload_bytes[split..]).unwrap();
+      stream.write_all(b"0\r\n\r\n").unwrap();
+      stream.flush().unwrap();
+    });
+
+    let client = LoginChallengeClient::new(&ApiHost::Localhost { port }).unwrap();
+    let error = client.create().await.err().expect("HTTP 400 must fail");
+    server.join().unwrap();
+
+    assert_eq!(error.status, Some(400));
+    let rejection = error
+      .maybe_rejection
+      .expect("chunked rejection at MAX_REJECTION_BODY_BYTES must parse");
+    assert_eq!(rejection.error_type.as_deref(), Some("UsernameTaken"));
+    assert_eq!(rejection.error_message.as_deref(), Some(message.as_str()));
+  }
+
+  fn read_http_request(stream: &mut TcpStream) {
+    let mut data = Vec::new();
+    let mut buffer = [0_u8; 1024];
+    loop {
+      let count = stream.read(&mut buffer).unwrap();
+      assert!(count > 0, "client closed connection before sending HTTP request");
+      data.extend_from_slice(&buffer[..count]);
+      if let Some(end) = data.windows(4).position(|window| window == b"\r\n\r\n") {
+        let headers = String::from_utf8_lossy(&data[..end]).to_ascii_lowercase();
+        let content_length = headers
+          .lines()
+          .find_map(|line| line.strip_prefix("content-length:"))
+          .and_then(|value| value.trim().parse::<usize>().ok())
+          .unwrap_or(0);
+        if data.len() >= end + 4 + content_length {
+          break;
+        }
+      }
+    }
+  }
+
+  fn write_chunk(stream: &mut TcpStream, bytes: &[u8]) -> std::io::Result<()> {
+    write!(stream, "{:x}\r\n", bytes.len())?;
+    stream.write_all(bytes)?;
+    stream.write_all(b"\r\n")
+  }
 }
