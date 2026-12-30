@@ -22,7 +22,7 @@ export const logout = async (
     );
   }
   // if success, nothing
-  // regarldess of success/fail, clear the state and localstorage
+  // regardless of success/fail, clear the state and localstorage
   setLogoutStates();
   gtagLogout();
 };

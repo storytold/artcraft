@@ -44,7 +44,7 @@ pub enum Veo2AspectRatio {
 impl FalRequestCostCalculator for Veo2Request {
   fn calculate_cost_in_cents(&self) -> UsdCents {
     // "For 5s video your request will cost $2.50.
-    // For every aditional second you will be charged $0.50."
+    // For every additional second you will be charged $0.50."
     match self.duration {
       Veo2Duration::Default => 250,
       Veo2Duration::FiveSeconds => 250,
