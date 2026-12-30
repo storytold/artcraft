@@ -1,3 +1,4 @@
+import { subscribeToTaskQueuePoll, type TaskQueueSnapshot } from "../taskQueuePoll";
 import { findDesktopModel } from "@storyteller/tauri-api";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen, UnlistenFn } from "@tauri-apps/api/event";
@@ -32,8 +33,6 @@ import {
 // Desktop twin of the webapp's useGenerationJobs: feeds the shared
 // GenerationListView from the Tauri task queue instead of JobsApi. Polls every
 // 5s and reloads instantly on Tauri generation events / local enqueues.
-
-const POLL_INTERVAL_MS = 5000;
 
 // Newly completed videos that arrived without a thumbnail URL are looked up
 // again on this interval, for up to MISSING_THUMBNAIL_GIVE_UP_MS.
@@ -81,9 +80,9 @@ export function useDesktopGenerationFeed(options: {
   // dismissal lands in the next poll.
   const dismissedRef = useRef<Set<string>>(new Set());
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (snapshot?: TaskQueueSnapshot) => {
     try {
-      const { tasks } = await GetTaskQueue();
+      const { tasks } = snapshot ?? await GetTaskQueue();
       const filtered = tasks.filter(
         (t) => getTaskMediaType(t) === mediaType && !dismissedRef.current.has(t.id),
       );
@@ -272,7 +271,7 @@ export function useDesktopGenerationFeed(options: {
   useEffect(() => {
     cleanupOldEntries();
     load();
-    const intervalId = setInterval(load, POLL_INTERVAL_MS);
+    const stopPolling = subscribeToTaskQueuePoll(load);
 
     const handleTaskUpdate = () => load();
     window.addEventListener("task-queue-update", handleTaskUpdate);
@@ -293,7 +292,7 @@ export function useDesktopGenerationFeed(options: {
 
     return () => {
       cancelled = true;
-      clearInterval(intervalId);
+      stopPolling();
       window.removeEventListener("task-queue-update", handleTaskUpdate);
       void unlistenComplete.then((f) => f());
       void unlistenFailed.then((f) => f());
