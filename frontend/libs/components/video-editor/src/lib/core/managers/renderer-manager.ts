@@ -1,6 +1,10 @@
 import type { EditorCore } from "../index";
 import type { RootNode } from "../../services/renderer/nodes/root-node";
-import type { ExportOptions, ExportResult } from "../../export";
+import {
+  getExportSize,
+  type ExportOptions,
+  type ExportResult,
+} from "../../export";
 import { CanvasRenderer } from "../../services/renderer/canvas-renderer";
 import { SceneExporter } from "../../services/renderer/scene-exporter";
 import { buildScene } from "../../services/renderer/scene-builder";
@@ -164,7 +168,10 @@ export class RendererManager {
       }
 
       const exportFps = fps ?? activeProject.settings.fps;
-      const canvasSize = activeProject.settings.canvasSize;
+      const canvasSize = getExportSize({
+        canvasSize: activeProject.settings.canvasSize,
+        format,
+      });
 
       let audioBuffer: AudioBuffer | null = null;
       if (includeAudio) {

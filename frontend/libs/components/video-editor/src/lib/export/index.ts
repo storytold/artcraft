@@ -1,4 +1,5 @@
 import type { FrameRate } from "opencut-wasm";
+import type { TCanvasSize } from "../project/types";
 import { EXPORT_MIME_TYPES } from "./mime-types";
 
 export const EXPORT_QUALITY_VALUES = [
@@ -47,6 +48,24 @@ export function getExportFileExtension({
   format: ExportFormat;
 }): string {
   return `.${format}`;
+}
+
+// H.264 encodes only even widths and heights. The canvas takes its size from
+// the first clip or from the user, so it can be odd.
+export function getExportSize({
+  canvasSize,
+  format,
+}: {
+  canvasSize: TCanvasSize;
+  format: ExportFormat;
+}): TCanvasSize {
+  if (format !== "mp4") return canvasSize;
+
+  const toEven = (length: number) => Math.max(2, length - (length % 2));
+  return {
+    width: toEven(canvasSize.width),
+    height: toEven(canvasSize.height),
+  };
 }
 
 export function downloadBuffer({
