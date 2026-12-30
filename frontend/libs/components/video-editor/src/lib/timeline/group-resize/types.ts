@@ -1,4 +1,5 @@
 import type { FrameRate } from "opencut-wasm";
+import type { ElementAnimations } from "../../animation/types";
 import type { ElementRef, RetimeConfig } from "../types";
 import type { MediaTime } from "../../wasm";
 
@@ -17,6 +18,7 @@ export interface GroupResizeMember extends ElementRef {
   trimEnd: MediaTime;
   sourceDuration?: MediaTime;
   retime?: RetimeConfig;
+  animations?: ElementAnimations;
   leftNeighborBound: MediaTime | null;
   rightNeighborBound: MediaTime | null;
 }
@@ -27,6 +29,7 @@ export interface GroupResizeUpdate extends ElementRef {
     trimEnd: MediaTime;
     startTime: MediaTime;
     duration: MediaTime;
+    animations?: ElementAnimations;
   };
 }
 

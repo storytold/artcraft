@@ -132,6 +132,7 @@ export function buildResizeMembers({
         trimEnd: element.trimEnd,
         sourceDuration: element.sourceDuration,
         retime: isRetimableElement(element) ? element.retime : undefined,
+        animations: element.animations,
         leftNeighborBound,
         rightNeighborBound,
       },

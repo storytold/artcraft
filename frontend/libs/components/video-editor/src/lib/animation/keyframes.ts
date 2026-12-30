@@ -911,6 +911,93 @@ export function clampAnimationsToDuration({
   }).leftAnimations;
 }
 
+// Keyframe times count from the start of the element. When that start moves by
+// `startDelta` (positive cuts, negative extends) and the content stays where it
+// is, the times have to move the other way.
+export function shiftAnimationsForStartChange({
+  animations,
+  startDelta,
+}: {
+  animations: ElementAnimations | undefined;
+  startDelta: MediaTime;
+}): ElementAnimations | undefined {
+  if (!animations || startDelta === ZERO_MEDIA_TIME) {
+    return animations;
+  }
+
+  const nextAnimations = cloneAnimationsState({ animations: undefined });
+  for (const [propertyPath, data] of Object.entries(animations)) {
+    const boundaryId = generateUUID();
+    for (const [componentKey, channel] of getChannelDataEntries({ data })) {
+      nextAnimations[propertyPath] = setChannelInData({
+        data: nextAnimations[propertyPath],
+        componentKey,
+        channel: channel && shiftChannel({ channel, startDelta, boundaryId }),
+      });
+    }
+  }
+
+  return toAnimation({ animations: nextAnimations });
+}
+
+function shiftChannel({
+  channel,
+  startDelta,
+  boundaryId,
+}: {
+  channel: AnimationChannel;
+  startDelta: MediaTime;
+  boundaryId: string;
+}): AnimationChannel | undefined {
+  // A discrete channel has no value of its own before its first key: the
+  // element's base value applies. A key at the new start would replace that.
+  const startsBeforeDiscreteKeys =
+    isDiscreteChannel(channel) &&
+    channel.keys.every((key) => key.time > startDelta);
+  if (startDelta < ZERO_MEDIA_TIME || startsBeforeDiscreteKeys) {
+    return mapChannelKeyTimes({
+      channel,
+      mapTime: (time) => subMediaTime({ a: time, b: startDelta }),
+    });
+  }
+
+  const { rightChannel } = splitChannelAtTime({
+    channel,
+    splitTime: startDelta,
+    leftBoundaryId: boundaryId,
+    rightBoundaryId: boundaryId,
+    shouldIncludeSplitBoundary: true,
+  });
+  if (rightChannel) {
+    return rightChannel;
+  }
+
+  // Every key was cut off. The last one was holding its value from there on.
+  const lastKeyTime = Math.max(...channel.keys.map((key) => key.time));
+  return mapChannelKeyTimes({
+    channel,
+    mapTime: (time) => (time === lastKeyTime ? ZERO_MEDIA_TIME : null),
+  });
+}
+
+function mapChannelKeyTimes({
+  channel,
+  mapTime,
+}: {
+  channel: AnimationChannel;
+  /** Returns null to drop the key. */
+  mapTime: (time: MediaTime) => MediaTime | null;
+}): AnimationChannel {
+  const mapKeys = <TKey extends { time: MediaTime }>(keys: TKey[]): TKey[] =>
+    keys.flatMap((key) => {
+      const time = mapTime(key.time);
+      return time === null ? [] : [{ ...key, time }];
+    });
+  return isScalarChannel(channel)
+    ? { ...channel, keys: mapKeys(channel.keys) }
+    : { ...channel, keys: mapKeys(channel.keys) };
+}
+
 function lerpPoint({
   left,
   right,
