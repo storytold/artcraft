@@ -51,6 +51,9 @@ macro_rules! define_generation_model_type {
         /// Seedream 5.0 Pro as routed via the kinovi ultra account
         Seedream5p0ProUltra = "seedream_5p0_pro_u",
 
+        /// Ideogram 3 through its own API (text in image, character reference)
+        Ideogram3 = "ideogram_3",
+
         /// Midjourney without distinguishing a model type or version
         Midjourney = "midjourney",
         MidjourneyV6 = "midjourney_v6",

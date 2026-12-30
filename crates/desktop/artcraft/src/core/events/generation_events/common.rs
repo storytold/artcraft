@@ -55,6 +55,8 @@ pub enum GenerationModel {
   GrokImage,
   #[serde(rename = "gemini_25_flash")]
   Gemini25Flash,
+  #[serde(rename = "ideogram_3")]
+  Ideogram3,
   #[serde(rename = "nano_banana")]
   NanoBanana,
   #[serde(rename = "nano_banana_2")]

@@ -22,6 +22,7 @@ pub fn tauri_image_model_to_common_model_type(model: TauriImageModel) -> CommonM
     TauriImageModel::NanoBanana => CommonModelType::NanoBanana,
     TauriImageModel::NanoBanana2 => CommonModelType::NanoBanana2,
     TauriImageModel::NanoBanana2p1 => CommonModelType::NanoBanana2p1,
+    TauriImageModel::Ideogram3 => CommonModelType::Ideogram3,
     TauriImageModel::NanoBanana3 => CommonModelType::NanoBanana3,
     TauriImageModel::NanoBananaPro => CommonModelType::NanoBananaPro,
     TauriImageModel::Seedream4 => CommonModelType::Seedream4,

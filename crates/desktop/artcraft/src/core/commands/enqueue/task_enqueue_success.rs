@@ -81,6 +81,7 @@ impl TaskEnqueueSuccess{
       Some(GenerationModel::FluxPro11Ultra) => Some(TaskModelType::FluxPro11Ultra),
       Some(GenerationModel::FluxProKontextMax) => Some(TaskModelType::FluxProKontextMax),
       Some(GenerationModel::Gemini25Flash) => Some(TaskModelType::Gemini25Flash),
+      Some(GenerationModel::Ideogram3) => Some(TaskModelType::Ideogram3),
       Some(GenerationModel::NanoBanana) => Some(TaskModelType::NanoBanana),
       Some(GenerationModel::NanoBanana2) => Some(TaskModelType::NanoBanana2),
       Some(GenerationModel::NanoBanana2p1) => Some(TaskModelType::NanoBanana2p1),

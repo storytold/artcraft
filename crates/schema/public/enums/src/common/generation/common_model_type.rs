@@ -44,8 +44,7 @@ impl_mysql_from_row!(CommonModelType);
 
 impl CommonModelType {
   pub fn from_str(job_status: &str) -> Result<Self, String> {
-    Self::deserialize(StrDeserializer::<DeserializeError>::new(job_status))
-      .map_err(|_| format!("invalid model_type: {:?}", job_status))
+    Self::deserialize(StrDeserializer::<DeserializeError>::new(job_status)).map_err(|_| format!("invalid model_type: {:?}", job_status))
   }
 
   pub fn all_variants() -> BTreeSet<Self> {
@@ -88,6 +87,7 @@ impl CommonModelType {
       Self::Seedream4p5 => CommonModelClass::Image,
       Self::Seedream5Lite => CommonModelClass::Image,
       Self::Seedream5p5 => CommonModelClass::Image,
+      Self::Ideogram3 => CommonModelClass::Image,
       Self::Seedream5p0Pro => CommonModelClass::Image,
       Self::Seedream5p0ProUltra => CommonModelClass::Image,
       Self::Midjourney => CommonModelClass::Image,
@@ -225,6 +225,7 @@ mod tests {
       assert_serialization(CommonModelType::NanoBanana, "nano_banana");
       assert_serialization(CommonModelType::NanoBanana2, "nano_banana_2");
       assert_serialization(CommonModelType::NanoBanana2p1, "nano_banana_2p1");
+      assert_serialization(CommonModelType::Ideogram3, "ideogram_3");
       assert_serialization(CommonModelType::NanoBanana3, "nano_banana_3");
       assert_serialization(CommonModelType::NanoBananaPro, "nano_banana_pro");
       assert_serialization(CommonModelType::Seedream4, "seedream_4");
@@ -579,7 +580,7 @@ mod tests {
     #[test]
     fn all_variants() {
       let mut variants = CommonModelType::all_variants();
-      assert_eq!(variants.len(), 117);
+      assert_eq!(variants.len(), 118);
       // Image models
       assert_eq!(variants.pop_first(), Some(CommonModelType::Flux1Dev));
       assert_eq!(variants.pop_first(), Some(CommonModelType::Flux1Schnell));
@@ -615,6 +616,7 @@ mod tests {
       assert_eq!(variants.pop_first(), Some(CommonModelType::Seedream5p5));
       assert_eq!(variants.pop_first(), Some(CommonModelType::Seedream5p0Pro));
       assert_eq!(variants.pop_first(), Some(CommonModelType::Seedream5p0ProUltra));
+      assert_eq!(variants.pop_first(), Some(CommonModelType::Ideogram3));
       assert_eq!(variants.pop_first(), Some(CommonModelType::Midjourney));
       assert_eq!(variants.pop_first(), Some(CommonModelType::MidjourneyV6));
       assert_eq!(variants.pop_first(), Some(CommonModelType::MidjourneyV6p1));
@@ -752,12 +754,10 @@ mod tests {
 
       for variant in CommonModelType::all_variants() {
         let to_str_value = variant.to_str();
-        assert!(valid_pattern.is_match(to_str_value),
-          "to_str() for {:?} contains invalid characters: {:?} (only a-z, 0-9, _ allowed)", variant, to_str_value);
+        assert!(valid_pattern.is_match(to_str_value), "to_str() for {:?} contains invalid characters: {:?} (only a-z, 0-9, _ allowed)", variant, to_str_value);
 
         let json_value = serde_json::to_string(&variant).unwrap().replace('"', "");
-        assert!(valid_pattern.is_match(&json_value),
-          "JSON serialization for {:?} contains invalid characters: {:?} (only a-z, 0-9, _ allowed)", variant, json_value);
+        assert!(valid_pattern.is_match(&json_value), "JSON serialization for {:?} contains invalid characters: {:?} (only a-z, 0-9, _ allowed)", variant, json_value);
       }
     }
 
@@ -766,8 +766,7 @@ mod tests {
       for variant in CommonModelType::all_variants() {
         let class = variant.get_model_class();
         // Verify the class is a known value (not panicking is the main test)
-        assert!(CommonModelClass::all_variants().contains(&class),
-          "get_model_class() for {:?} returned {:?} which is not a known CommonModelClass variant", variant, class);
+        assert!(CommonModelClass::all_variants().contains(&class), "get_model_class() for {:?} returned {:?} which is not a known CommonModelClass variant", variant, class);
       }
     }
 
