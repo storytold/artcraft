@@ -43,6 +43,12 @@ jobs:
           shared = 'storytold/craft-common-actions'
           lock = yaml.load((root / 'actions.lock').read_text(), Loader=yaml.BaseLoader)
 
+          def steps_in(steps):
+              for step in steps:
+                  yield step
+                  if 'parallel' in step:
+                      yield from steps_in(step['parallel'])
+
           locked = []
           for path in sorted(root.iterdir()):
               if path.suffix not in ('.yml', '.yaml'):
@@ -57,7 +63,7 @@ jobs:
                   if call and not call.lower().startswith((shared + '/', './', '$/')):
                       if not re.fullmatch(r'[^@]+@[0-9a-f]{40}', call):
                           raise SystemExit(f'{path} needs a full commit SHA for external workflow calls')
-                  for step in job.get('steps', []):
+                  for step in steps_in(job.get('steps', [])):
                       ref = step.get('uses', '')
                       if not ref:
                           continue
