@@ -36,7 +36,10 @@ export function useKeybindingsListener() {
       const boundAction = binding ? keybindings.get(binding) : undefined;
 
       if (normalizedKey === "escape" && isTextInput) {
-        activeElement.blur();
+        // Blurring during capture can commit an edit before the input cancels it.
+        if (!activeElement.hasAttribute("data-handles-escape")) {
+          activeElement.blur();
+        }
         return;
       }
 
