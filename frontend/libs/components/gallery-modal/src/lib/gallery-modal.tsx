@@ -384,15 +384,6 @@ const getLabel = (item: any) => {
   }
 };
 
-const formatDate = (date: string) => {
-  const d = new Date(date);
-  return d.toLocaleDateString("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  });
-};
-
 const PAGE_SIZE = 100;
 
 // Folder media is paginated via cursor; one scroll page at a time.
@@ -812,9 +803,16 @@ export const GalleryModal = React.memo(
     // Shared API-folder → UI-folder mapper (see folderMapping.ts).
     const mapFolder = mapFolderInfo;
 
-    const groupItemsByDate = useCallback((items: GalleryItem[]) => {
+    const groupItemsByDate = useCallback((items: GalleryItem[]): GroupedItems => {
+      if (!items.length) return {};
+      const dateFormat = new Intl.DateTimeFormat("en-US", {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+      });
       const grouped = items.reduce((acc: GroupedItems, item) => {
-        const dateKey = formatDate(item.createdAt);
+        const date = new Date(item.createdAt);
+        const dateKey = Number.isNaN(date.getTime()) ? date.toString() : dateFormat.format(date);
         if (!acc[dateKey]) {
           acc[dateKey] = [];
         }
