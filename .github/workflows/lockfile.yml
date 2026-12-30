@@ -36,13 +36,12 @@ jobs:
           from pathlib import Path
           import re
           import subprocess
+          import shlex
           import yaml
 
           root = Path('.github/workflows')
           shared = 'storytold/craft-common-actions'
           lock = yaml.load((root / 'actions.lock').read_text(), Loader=yaml.BaseLoader)
-          if any(dep.lower().startswith(shared + '@') for dep in lock['dependencies']):
-              raise SystemExit('Remove craft-common-actions from actions.lock so callers follow main')
 
           locked = []
           for path in sorted(root.iterdir()):
@@ -55,9 +54,12 @@ jobs:
                   call = job.get('uses', '')
                   if call.lower().startswith(shared + '/') and not call.endswith('@main'):
                       raise SystemExit(f'{path} must call craft-common-actions at main')
+                  if call and not call.lower().startswith((shared + '/', './', '$/')):
+                      if not re.fullmatch(r'[^@]+@[0-9a-f]{40}', call):
+                          raise SystemExit(f'{path} needs a full commit SHA for external workflow calls')
                   for step in job.get('steps', []):
                       ref = step.get('uses', '')
-                      if not ref or ref.startswith(('./', '$/', 'docker://')):
+                      if not ref:
                           continue
                       if ref.lower().startswith(shared + '/'):
                           if not ref.endswith('@main'):
@@ -66,11 +68,19 @@ jobs:
                       else:
                           remote.append(ref)
               if shared_step:
-                  if any(not re.fullmatch(r'[^@]+@[0-9a-f]{40}', ref) for ref in remote):
+                  if any(ref.startswith(('./', '$/')) for ref in remote):
+                      raise SystemExit(f'{path} mixes local actions with unlocked shared steps')
+                  if any(not re.fullmatch(r'(?:docker://[^@]+@sha256:[0-9a-f]{64}|[^@]+@[0-9a-f]{40})', ref)
+                         for ref in remote):
                       raise SystemExit(f'{path} needs inline commit SHAs for third-party actions')
               else:
                   locked.append(str(path))
 
+          # Print the exact selection so local regeneration never pins shared steps.
+          if locked:
+              print('Regenerate from the repo root with ' + shlex.join(['gh', 'actions-lock', *locked]), flush=True)
+          if any(dep.lower().startswith(shared + '@') for dep in (lock.get('dependencies') or {})):
+              raise SystemExit('Remove craft-common-actions from actions.lock so callers follow main')
           if set(locked) != set(lock['workflows']):
               raise SystemExit('Regenerate actions.lock for the workflows without shared action steps')
           if locked:
