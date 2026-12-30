@@ -84,3 +84,8 @@ Backend services and website builds live in the separate `artcraft-services` rep
 This repository retains the desktop task database in
 `_database/sql/artcraft_migrations/` and its SQLite query cache in `.sqlx/`.
 Use `SQLX_OFFLINE=true cargo check -p artcraft` to check Rust without a database server.
+
+**Dependency updates**
+
+[Dependabot](../.github/dependabot.yml) checks Cargo, GitHub Actions, and the npm workspace in `frontend/` each day.
+The configuration sets a seven-day cooldown for version updates.
