@@ -271,10 +271,17 @@ export class SceneManager implements SceneManagerAPI {
       const color = userdata["color"];
       const name = this.copiedObject.name;
       const wasCharacter: boolean = !!this.copiedObject.userData.isCharacter;
+      // A shape's name is its display label ("Cube"); create() needs the
+      // geometry key ("Box") that addShape stashed.
+      const shapeKey = userdata["shapeKey"] as string | undefined;
 
-      const obj = await this.create(media_id, name, position);
+      const obj = await this.create(media_id, shapeKey ?? name, position);
       if (!obj) {
         return undefined;
+      }
+      if (shapeKey) {
+        obj.userData["shapeKey"] = shapeKey;
+        obj.name = name;
       }
       this.scene.setColor(obj.uuid, color);
       obj.position.copy(position.add(new THREE.Vector3(0.5, 0.0, 0.5)));
