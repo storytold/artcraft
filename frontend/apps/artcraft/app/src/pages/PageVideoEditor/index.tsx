@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   VideoEditor,
   EditorCore,
@@ -48,6 +48,34 @@ function buildBootstrapProject({ id }: { id: string }): TProject {
   };
 }
 
+// The account that the open project belongs to. The editor and its project
+// outlive this page, so this does too.
+let projectUserId: string | undefined;
+
+// Keeps the open project, unless another account has signed in since. Being
+// signed out doesn't close it: a failed session check looks the same.
+function openProjectOfCurrentUser(editor: EditorCore) {
+  const userId = tauriAuthUserAdapter.currentUser()?.id;
+  if (userId && projectUserId && userId !== projectUserId) {
+    editor.project.closeProject();
+  }
+
+  if (!editor.project.getActive()) {
+    const project = buildBootstrapProject({
+      id: `local-${crypto.randomUUID()}`,
+    });
+    editor.project.setActiveProject({ project });
+    editor.scenes.initializeScenes({
+      scenes: project.scenes,
+      currentSceneId: project.currentSceneId,
+    });
+    // Closing the previous project stopped autosave.
+    editor.save.start();
+    projectUserId = undefined;
+  }
+  projectUserId = userId ?? projectUserId;
+}
+
 export function PageVideoEditor() {
   const [ready, setReady] = useState(false);
 
@@ -65,11 +93,6 @@ export function PageVideoEditor() {
     [assetGalleryAdapter],
   );
 
-  // Stable transient id so StrictMode + adapter ref churn don't
-  // reset the project on every effect re-run.
-  const transientIdRef = useRef<string>(`local-${crypto.randomUUID()}`);
-  const resolvedProjectId = transientIdRef.current;
-
   useEffect(() => {
     // Explicit initialize before EditorProvider mounts so the Tauri
     // adapter bundle wins the first-call-wins idempotent semantics.
@@ -78,16 +101,14 @@ export function PageVideoEditor() {
     });
     const editor = EditorCore.getInstance();
 
-    if (editor.project.getActive()?.metadata.id !== resolvedProjectId) {
-      const project = buildBootstrapProject({ id: resolvedProjectId });
-      editor.project.setActiveProject({ project });
-      editor.scenes.initializeScenes({
-        scenes: project.scenes,
-        currentSceneId: project.currentSceneId,
-      });
-    }
+    // Switching tabs unmounts this page but not the editor, so a project may
+    // already be open.
+    openProjectOfCurrentUser(editor);
     setReady(true);
-  }, [resolvedProjectId, adapters]);
+    return tauriAuthUserAdapter.subscribe?.(() =>
+      openProjectOfCurrentUser(editor),
+    );
+  }, [adapters]);
 
   if (!ready) return null;
 
