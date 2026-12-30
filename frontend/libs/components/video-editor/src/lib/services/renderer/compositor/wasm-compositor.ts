@@ -35,6 +35,7 @@ type RenderedCacheEntry = {
 type ExternalCacheEntry = {
   kind: "external";
   source: CanvasImageSource;
+  timestamp?: number;
   width: number;
   height: number;
 };
@@ -101,6 +102,7 @@ class WasmCompositor {
     if (
       previous?.kind === "external" &&
       previous.source === texture.source &&
+      previous.timestamp === texture.timestamp &&
       previous.width === texture.width &&
       previous.height === texture.height
     ) {
@@ -127,6 +129,7 @@ class WasmCompositor {
     this.cache.set(texture.id, {
       kind: "external",
       source: texture.source,
+      timestamp: texture.timestamp,
       width: texture.width,
       height: texture.height,
     });

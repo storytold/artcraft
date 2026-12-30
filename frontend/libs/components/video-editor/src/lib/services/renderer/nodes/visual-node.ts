@@ -27,6 +27,8 @@ export interface ResolvedVisualNodeState {
 
 export interface ResolvedVisualSourceNodeState extends ResolvedVisualNodeState {
   source: CanvasImageSource;
+  /** Set for video: the decoder draws many frames into the same canvas. */
+  sourceTimestamp?: number;
   sourceWidth: number;
   sourceHeight: number;
 }
