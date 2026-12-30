@@ -30,21 +30,31 @@ flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakr
   "${keys[@]}" "$work/repo" "dist/release/$base.flatpak" ai.artcraft.app stable
 flatpak build-bundle --oci "$work/repo" "dist/release/$base-oci" ai.artcraft.app stable
 skopeo inspect "oci:dist/release/$base-oci" >/dev/null
+
+# Registry credentials go into private auth files, never argv: /proc/<pid>/cmdline
+# is readable by every same-user process in the release job.
+login_authfile() {
+  local path="$1" registry="$2" user="$3" secret="$4"
+  (umask 077 && printf '%s' "$secret" | skopeo login --authfile "$path" --username "$user" --password-stdin "$registry" >/dev/null)
+}
+
 if [[ -n "${SIGNING_FPR:-}" ]]; then
   registry="ghcr.io/${GITHUB_REPOSITORY,,}"
-  creds="$GITHUB_ACTOR:$GITHUB_TOKEN"
-  skopeo copy --format oci --dest-creds "$creds" "oci:dist/release/$base-oci" "docker://$registry:$version-$arch"
+  ghcr_auth="$work/ghcr-auth.json"
+  login_authfile "$ghcr_auth" "ghcr.io" "$GITHUB_ACTOR" "$GITHUB_TOKEN"
+  skopeo copy --format oci --dest-authfile "$ghcr_auth" "oci:dist/release/$base-oci" "docker://$registry:$version-$arch"
   if [[ "$version" != *-* && ( "$GITHUB_REF" == refs/heads/release || "$GITHUB_REF" == refs/heads/artcraft-release ) ]]; then
-    skopeo copy --format oci --dest-creds "$creds" "oci:dist/release/$base-oci" "docker://$registry:stable-$arch"
+    skopeo copy --format oci --dest-authfile "$ghcr_auth" "oci:dist/release/$base-oci" "docker://$registry:stable-$arch"
   fi
-  skopeo inspect --raw --creds "$creds" "docker://$registry:$version-$arch" >"dist/release/$base.oci-manifest.json"
+  skopeo inspect --raw --authfile "$ghcr_auth" "docker://$registry:$version-$arch" >"dist/release/$base.oci-manifest.json"
 
   if [[ -n "${DOCKERHUB_USERNAME:-}" && -n "${DOCKERHUB_TOKEN:-}" ]]; then
     dh_registry="docker.io/storytold/${GITHUB_REPOSITORY##*/}"
-    dh_creds="$DOCKERHUB_USERNAME:$DOCKERHUB_TOKEN"
-    skopeo copy --format oci --dest-creds "$dh_creds" "oci:dist/release/$base-oci" "docker://$dh_registry:$version-$arch"
+    dh_auth="$work/dockerhub-auth.json"
+    login_authfile "$dh_auth" "docker.io" "$DOCKERHUB_USERNAME" "$DOCKERHUB_TOKEN"
+    skopeo copy --format oci --dest-authfile "$dh_auth" "oci:dist/release/$base-oci" "docker://$dh_registry:$version-$arch"
     if [[ "$version" != *-* && ( "$GITHUB_REF" == refs/heads/release || "$GITHUB_REF" == refs/heads/artcraft-release ) ]]; then
-      skopeo copy --format oci --dest-creds "$dh_creds" "oci:dist/release/$base-oci" "docker://$dh_registry:stable-$arch"
+      skopeo copy --format oci --dest-authfile "$dh_auth" "oci:dist/release/$base-oci" "docker://$dh_registry:stable-$arch"
     fi
   fi
 fi
