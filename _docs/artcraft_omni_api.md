@@ -68,6 +68,22 @@ Authorization: artcraft_api_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
 `Bearer` is recommended. **Do not send cookies.**
 
+### User-Agent
+
+Send a descriptive `User-Agent` on every request, for example
+`MyTool/1.0 (+https://example.com)`.
+
+Cloudflare answers 403 error 1010 before the API key is checked for some library-default
+User-Agents, including Python urllib's. The body is not the JSON error envelope.
+
+A missing or empty User-Agent is not the verified 1010 block. Send a descriptive User-Agent on
+every request.
+
+A request that already carries `Authorization` still needs that header. A User-Agent that
+Cloudflare blocks, such as Python urllib's, is **403** even when the key is valid. A descriptive agent with a bad key is **401**, and the
+key is checked only after Cloudflare accepts the agent. Clients must not assume a JSON body
+when the status is 403.
+
 ---
 
 ## Video generation — `POST /v1/omni_api/generate/video`
@@ -144,6 +160,7 @@ Animate outward from a single starting image.
 ```bash
 curl -s -X POST http://localhost:12345/v1/omni_api/generate/video \
   -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "User-Agent: MyTool/1.0 (+https://example.com)" \
   -H "Content-Type: application/json" \
   -d '{
     "model": "seedance_2p0",
@@ -166,7 +183,7 @@ API_KEY = "YOUR_API_KEY"
 
 resp = requests.post(
     f"{BASE_URL}/v1/omni_api/generate/video",
-    headers={"Authorization": f"Bearer {API_KEY}"},
+    headers={"Authorization": f"Bearer {API_KEY}", "User-Agent": "MyTool/1.0 (+https://example.com)"},
     json={
         "model": "seedance_2p0",
         "prompt": "An Atlantic puffin stands on a windy cliff edge and turns its head as morning light catches its colorful beak.",
@@ -193,6 +210,7 @@ const resp = await fetch(`${BASE_URL}/v1/omni_api/generate/video`, {
   method: "POST",
   headers: {
     Authorization: `Bearer ${API_KEY}`,
+    "User-Agent": "MyTool/1.0 (+https://example.com)",
     "Content-Type": "application/json",
   },
   body: JSON.stringify({
@@ -221,6 +239,7 @@ Guide the generation with one or more reference images.
 ```bash
 curl -s -X POST http://localhost:12345/v1/omni_api/generate/video \
   -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "User-Agent: MyTool/1.0 (+https://example.com)" \
   -H "Content-Type: application/json" \
   -d '{
     "model": "seedance_2p0",
@@ -247,7 +266,7 @@ API_KEY = "YOUR_API_KEY"
 
 resp = requests.post(
     f"{BASE_URL}/v1/omni_api/generate/video",
-    headers={"Authorization": f"Bearer {API_KEY}"},
+    headers={"Authorization": f"Bearer {API_KEY}", "User-Agent": "MyTool/1.0 (+https://example.com)"},
     json={
         "model": "seedance_2p0",
         "prompt": "A whimsical journey: an Atlantic puffin perches on a cliff beneath the snow-capped Matterhorn while a brilliant toco toucan watches from a misty rainforest canopy.",
@@ -278,6 +297,7 @@ const resp = await fetch(`${BASE_URL}/v1/omni_api/generate/video`, {
   method: "POST",
   headers: {
     Authorization: `Bearer ${API_KEY}`,
+    "User-Agent": "MyTool/1.0 (+https://example.com)",
     "Content-Type": "application/json",
   },
   body: JSON.stringify({
@@ -310,6 +330,7 @@ fullest URL-driven request.
 ```bash
 curl -s -X POST http://localhost:12345/v1/omni_api/generate/video \
   -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "User-Agent: MyTool/1.0 (+https://example.com)" \
   -H "Content-Type: application/json" \
   -d '{
     "model": "seedance_2p0",
@@ -338,7 +359,7 @@ API_KEY = "YOUR_API_KEY"
 
 resp = requests.post(
     f"{BASE_URL}/v1/omni_api/generate/video",
-    headers={"Authorization": f"Bearer {API_KEY}"},
+    headers={"Authorization": f"Bearer {API_KEY}", "User-Agent": "MyTool/1.0 (+https://example.com)"},
     json={
         "model": "seedance_2p0",
         "prompt": "An Atlantic puffin stands on a windy cliff edge; the scene sweeps up to the snow-capped Matterhorn at sunrise before settling on a brilliant toco toucan in a misty rainforest canopy. The camera glides with the motion of the reference video, set to the mood of the reference audio.",
@@ -371,6 +392,7 @@ const resp = await fetch(`${BASE_URL}/v1/omni_api/generate/video`, {
   method: "POST",
   headers: {
     Authorization: `Bearer ${API_KEY}`,
+    "User-Agent": "MyTool/1.0 (+https://example.com)",
     "Content-Type": "application/json",
   },
   body: JSON.stringify({
@@ -532,7 +554,8 @@ JOB_TOKEN="jinf_xxxxxxxxxxxxxxxxxxxxxxxxx"
 
 while :; do
   resp=$(curl -s "http://localhost:12345/v1/omni_api/job_status/job/$JOB_TOKEN" \
-    -H "Authorization: Bearer YOUR_API_KEY")
+    -H "Authorization: Bearer YOUR_API_KEY" \
+    -H "User-Agent: MyTool/1.0 (+https://example.com)")
   status=$(echo "$resp" | python3 -c "import sys,json;print(json.load(sys.stdin)['state']['status']['status'])")
   echo "status=$status"
   case "$status" in
@@ -561,7 +584,7 @@ TERMINAL_FAILURES = {"complete_failure", "dead", "cancelled_by_user", "cancelled
 while True:
     resp = requests.get(
         f"{BASE_URL}/v1/omni_api/job_status/job/{JOB_TOKEN}",
-        headers={"Authorization": f"Bearer {API_KEY}"},
+        headers={"Authorization": f"Bearer {API_KEY}", "User-Agent": "MyTool/1.0 (+https://example.com)"},
         timeout=30,
     )
     resp.raise_for_status()
@@ -592,7 +615,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 while (true) {
   const resp = await fetch(`${BASE_URL}/v1/omni_api/job_status/job/${JOB_TOKEN}`, {
-    headers: { Authorization: `Bearer ${API_KEY}` },
+    headers: { Authorization: `Bearer ${API_KEY}`, "User-Agent": "MyTool/1.0 (+https://example.com)" },
   });
   const { state } = await resp.json();
   const status = state.status.status;
@@ -620,6 +643,7 @@ while (true) {
 - **Type mismatches** (e.g. a `.webm` passed as a reference video, which requires `mp4`) are
   rejected with a `400` describing the unpermitted type.
 - **`401 Unauthorized`** — missing/invalid API key, or the key's owner is banned.
+- **`403` Cloudflare error 1010** — the User-Agent block described under User-Agent. It was seen on this video route and may also reject image generation. The body is not the JSON error envelope.
 - **`402 Payment required`** — insufficient credits/balance.
 - There is a companion image endpoint, `POST /v1/omni_api/generate/image`, which accepts
   `image_urls` (mutually exclusive with `image_media_tokens`) following the same rules.
