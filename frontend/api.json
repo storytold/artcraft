@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ArtCraft API",
-    "description": "Public HTTP API for ArtCraft generation and uploads.\n\nCloudflare answers 403 error 1010 before the API key is checked when the User-Agent is a library default. Python urllib's default is one. The body is not the JSON error envelope.\n\nA missing or empty User-Agent is not the verified 1010 block. Send a descriptive User-Agent on every request.",
+    "description": "Public HTTP API for ArtCraft generation and uploads.\n\nCloudflare answers 403 error 1010 before the API key is checked for some library-default User-Agents, including Python urllib's. The body is not the JSON error envelope.\n\nA missing or empty User-Agent is not the verified 1010 block. Send a descriptive User-Agent on every request.",
     "contact": {
       "name": "ArtCraft",
       "url": "https://discord.gg/artcraft"
@@ -13258,7 +13258,7 @@
   "components": {
     "responses": {
       "CloudflareError1010": {
-        "description": "Cloudflare answers 403 error 1010 before the API key is checked when the User-Agent is a library default. Python urllib's default is one. The body is not the JSON error envelope. A missing or empty User-Agent is not the verified 1010 block. Send a descriptive User-Agent on every request.",
+        "description": "Cloudflare answers 403 error 1010 before the API key is checked for some library-default User-Agents, including Python urllib's. The body is not the JSON error envelope. A missing or empty User-Agent is not the verified 1010 block. Send a descriptive User-Agent on every request.",
         "content": {
           "text/html": {
             "schema": {
@@ -13274,13 +13274,13 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "artcraft_api",
-        "description": "ArtCraft API key in the Authorization header. Accepted forms are `Bearer <key>`, `Key <key>`, and the bare key. The header is required."
+        "description": "ArtCraft API key in the Authorization header. Accepted forms are `Bearer <key>`, `Key <key>`, and the bare key."
       },
       "sessionCookie": {
         "type": "apiKey",
         "in": "cookie",
         "name": "session",
-        "description": "Website session cookie, used by the omni-gen generate routes."
+        "description": "Website session cookie. Accepted by the omni-gen generate routes and the MCP session create, list, and delete routes."
       },
       "mcpSession": {
         "type": "http",

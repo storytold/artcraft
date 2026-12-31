@@ -73,14 +73,14 @@ Authorization: artcraft_api_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 Send a descriptive `User-Agent` on every request, for example
 `MyTool/1.0 (+https://example.com)`.
 
-Cloudflare answers 403 error 1010 before the API key is checked when the User-Agent is a library
-default. Python urllib's default is one. The body is not the JSON error envelope.
+Cloudflare answers 403 error 1010 before the API key is checked for some library-default
+User-Agents, including Python urllib's. The body is not the JSON error envelope.
 
 A missing or empty User-Agent is not the verified 1010 block. Send a descriptive User-Agent on
 every request.
 
-A request that already carries `Authorization` still needs that header. A library-default agent
-is **403** even when the key is valid. A descriptive agent with a bad key is **401**, and the
+A request that already carries `Authorization` still needs that header. A User-Agent that
+Cloudflare blocks, such as Python urllib's, is **403** even when the key is valid. A descriptive agent with a bad key is **401**, and the
 key is checked only after Cloudflare accepts the agent. Clients must not assume a JSON body
 when the status is 403.
 
@@ -643,7 +643,7 @@ while (true) {
 - **Type mismatches** (e.g. a `.webm` passed as a reference video, which requires `mp4`) are
   rejected with a `400` describing the unpermitted type.
 - **`401 Unauthorized`** — missing/invalid API key, or the key's owner is banned.
-- **`403` Cloudflare error 1010** — the User-Agent block described under User-Agent. It applies to image generation as well as this video route. The body is not the JSON error envelope.
+- **`403` Cloudflare error 1010** — the User-Agent block described under User-Agent. It was seen on this video route and may also reject image generation. The body is not the JSON error envelope.
 - **`402 Payment required`** — insufficient credits/balance.
 - There is a companion image endpoint, `POST /v1/omni_api/generate/image`, which accepts
   `image_urls` (mutually exclusive with `image_media_tokens`) following the same rules.

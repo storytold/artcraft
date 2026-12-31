@@ -32,8 +32,8 @@ CLOUDFLARE_RESPONSE = "CloudflareError1010"
 HTTP_METHODS = ("get", "post", "put", "patch", "delete", "head", "options", "trace")
 
 CLOUDFLARE_1010 = (
-    "Cloudflare answers 403 error 1010 before the API key is checked when the "
-    "User-Agent is a library default. Python urllib's default is one. "
+    "Cloudflare answers 403 error 1010 before the API key is checked for some "
+    "library-default User-Agents, including Python urllib's. "
     "The body is not the JSON error envelope."
 )
 
@@ -126,7 +126,7 @@ def api_key_scheme() -> dict:
         "bearerFormat": "artcraft_api",
         "description": (
             "ArtCraft API key in the Authorization header. Accepted forms are "
-            "`Bearer <key>`, `Key <key>`, and the bare key. The header is required."
+            "`Bearer <key>`, `Key <key>`, and the bare key."
         ),
     }
 
@@ -186,7 +186,10 @@ def session_cookie_scheme() -> dict:
         "type": "apiKey",
         "in": "cookie",
         "name": "session",
-        "description": "Website session cookie, used by the omni-gen generate routes.",
+        "description": (
+            "Website session cookie. Accepted by the omni-gen generate routes and the "
+            "MCP session create, list, and delete routes."
+        ),
     }
 
 

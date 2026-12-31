@@ -188,7 +188,8 @@ class PublicSpecTests(unittest.TestCase):
         self.assertEqual(len(omni), 7)
         for method, path in omni:
             self.assertEqual(self.spec["paths"][path][method]["security"], [{"apiKey": []}], path)
-        self.assertEqual(self.spec["paths"]["/v1/mcp/session/refresh"]["post"]["security"], [{"mcpSession": []}])
+        for path in ("/v1/mcp/session/refresh", "/v1/mcp/session/revoke"):
+            self.assertEqual(self.spec["paths"][path]["post"]["security"], [{"mcpSession": []}], path)
         for path, method in (("/v1/mcp/session/create", "post"), ("/v1/mcp/session/list", "get"), ("/v1/mcp/session/{token}/delete", "post")):
             self.assertEqual(
                 self.spec["paths"][path][method]["security"],
