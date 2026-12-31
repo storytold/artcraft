@@ -106,6 +106,7 @@ def build_public_spec(upstream: dict) -> dict:
     annotate_operations(spec)
     normalize_path_parameters(spec)
     image_estimate_uses_image_modes(spec)
+    omnigen_video_output_format(spec)
     prune_schemas(spec)
     normalize_multipart_binary_fields(spec)
     binary_only_on_file_fields(spec)
@@ -143,6 +144,8 @@ def omni_api_requires_api_key(spec: dict) -> None:
     for path, operations in spec["paths"].items():
         if path in MCP_SESSION_HEADER_ROUTES:
             requirement = [{MCP_SESSION_SCHEME: []}]
+        elif path in API_OR_SESSION_ROUTES:
+            requirement = [{API_KEY_SCHEME: []}, {SESSION_COOKIE_SCHEME: []}]
         elif path.startswith("/v1/omni_api/"):
             requirement = [{API_KEY_SCHEME: []}]
         elif path.startswith("/v1/omni_gen/generate/"):
@@ -159,6 +162,12 @@ SESSION_COOKIE_SCHEME = "sessionCookie"
 
 MCP_SESSION_SCHEME = "mcpSession"
 MCP_SESSION_HEADER_ROUTES = ("/v1/mcp/session/refresh", "/v1/mcp/session/revoke")
+# Handlers call require_api_or_web_session: API key in Authorization, or the session cookie.
+API_OR_SESSION_ROUTES = (
+    "/v1/mcp/session/create",
+    "/v1/mcp/session/list",
+    "/v1/mcp/session/{token}/delete",
+)
 
 
 def mcp_session_scheme() -> dict:
@@ -216,6 +225,45 @@ def image_estimate_uses_image_modes(spec: dict) -> None:
                 },
             },
         ],
+    }
+
+
+OMNIGEN_VIDEO_REQUEST = "OmniGenVideoCostAndGenerateRequest"
+VIDEO_OUTPUT_FORMAT = "CommonVideoOutputFormat"
+
+
+def omnigen_video_output_format(spec: dict) -> None:
+    """Publish the optional ``output_format`` the OmniGen video request accepts.
+
+    The Rust request (omni_gen_video_cost_and_generate_request.rs, field
+    ``maybe_output_format`` serialised as ``output_format``) takes ``mp4`` or
+    ``mov``, or nothing, and the export omitted it. The enum is
+    ``CommonVideoOutputFormat`` (common_video_output_format.rs), serialised
+    snake_case with ``mp4`` and ``mov``.
+    """
+    schemas = spec["components"]["schemas"]
+    request = schemas.get(OMNIGEN_VIDEO_REQUEST)
+    if not isinstance(request, dict):
+        raise ValueError(f"{OMNIGEN_VIDEO_REQUEST} is missing from the export")
+    request.setdefault("properties", {})["output_format"] = {
+        "anyOf": [
+            {"type": "null"},
+            {
+                "$ref": f"#/components/schemas/{VIDEO_OUTPUT_FORMAT}",
+                "description": (
+                    "Output container for Seedance 2.5 (including Ultra). Other models ignore it. "
+                    "Use mp4 or mov (QuickTime). Omitted or null defaults to MP4."
+                ),
+            },
+        ],
+    }
+    schemas[VIDEO_OUTPUT_FORMAT] = {
+        "type": "string",
+        "enum": ["mp4", "mov"],
+        "description": (
+            "Output video containers for generation. Unset options retain the provider default. "
+            "Models without output-format support ignore this option."
+        ),
     }
 
 

@@ -5314,7 +5314,15 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
       }
     },
     "/v1/mcp/session/list": {
@@ -5388,7 +5396,15 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
       }
     },
     "/v1/mcp/session/refresh": {
@@ -5562,7 +5578,15 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
       }
     },
     "/v1/media_files/animation_type/{token}": {
@@ -27839,6 +27863,17 @@
             "format": "int32",
             "description": "How many videos to generate.",
             "minimum": 0
+          },
+          "output_format": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CommonVideoOutputFormat",
+                "description": "Output container for Seedance 2.5 (including Ultra). Other models ignore it. Use mp4 or mov (QuickTime). Omitted or null defaults to MP4."
+              }
+            ]
           }
         }
       },
@@ -34565,6 +34600,14 @@
             }
           }
         ]
+      },
+      "CommonVideoOutputFormat": {
+        "type": "string",
+        "enum": [
+          "mp4",
+          "mov"
+        ],
+        "description": "Output video containers for generation. Unset options retain the provider default. Models without output-format support ignore this option."
       }
     }
   },

@@ -9,7 +9,8 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from openapi.generate_public_openapi import (
-            CLOUDFLARE_RESPONSE,
+        API_OR_SESSION_ROUTES,
+        CLOUDFLARE_RESPONSE,
         PUBLIC_PATH,
         PUBLIC_SPEC_VERSION,
         REPO_ROOT,
@@ -26,6 +27,7 @@ if __package__ in (None, ""):
 )
 else:
     from .generate_public_openapi import (
+        API_OR_SESSION_ROUTES,
         CLOUDFLARE_RESPONSE,
         PUBLIC_PATH,
         PUBLIC_SPEC_VERSION,
@@ -65,11 +67,17 @@ class PublicSpecTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        """Load the committed spec as an export and rebuild it once."""
-        cls.upstream = json.loads(PUBLIC_PATH.read_text(encoding="utf-8"))
+        """Check the committed document as written, then rebuild it once."""
+        cls.committed_text = PUBLIC_PATH.read_text(encoding="utf-8")
+        cls.upstream = json.loads(cls.committed_text)
+        assert_public_invariants(cls.upstream)
         cls.spec = build_public_spec(cls.upstream)
         cls.rendered = render_public_document(PUBLIC_PATH)
         cls.again = render_public_document(PUBLIC_PATH)
+
+    def test_committed_file_is_its_own_rendered_output(self):
+        """The committed bytes equal the overlay's output, so no overlay repairs a tampered file."""
+        self.assertEqual(self.committed_text, self.rendered)
 
     def test_info_servers_and_contact(self):
         """The published info block is filled in and has no personal email."""
@@ -181,10 +189,16 @@ class PublicSpecTests(unittest.TestCase):
         for method, path in omni:
             self.assertEqual(self.spec["paths"][path][method]["security"], [{"apiKey": []}], path)
         self.assertEqual(self.spec["paths"]["/v1/mcp/session/refresh"]["post"]["security"], [{"mcpSession": []}])
+        for path, method in (("/v1/mcp/session/create", "post"), ("/v1/mcp/session/list", "get"), ("/v1/mcp/session/{token}/delete", "post")):
+            self.assertEqual(
+                self.spec["paths"][path][method]["security"],
+                [{"apiKey": []}, {"sessionCookie": []}],
+                path,
+            )
         generate = self.spec["paths"]["/v1/omni_gen/generate/image"]["post"]["security"]
         self.assertEqual(generate, [{"apiKey": []}, {"sessionCookie": []}, {"mcpSession": []}])
         for path, operations in self.spec["paths"].items():
-            if path.startswith(("/v1/omni_api/", "/v1/omni_gen/generate/", "/v1/mcp/session/refresh", "/v1/mcp/session/revoke")):
+            if path.startswith(("/v1/omni_api/", "/v1/omni_gen/generate/", "/v1/mcp/session/refresh", "/v1/mcp/session/revoke")) or path in API_OR_SESSION_ROUTES:
                 continue
             for method, operation in operations.items():
                 if isinstance(operation, dict) and method in ("get", "post", "put", "patch", "delete"):
@@ -213,6 +227,15 @@ class PublicSpecTests(unittest.TestCase):
             if set(alternative.get("required", [])) <= set(payload)
         ]
         self.assertGreaterEqual(len(matches), 2)
+
+    def test_omnigen_video_request_publishes_output_format(self):
+        """The optional output_format accepts mp4 and mov, as the Rust request does."""
+        schemas = self.spec["components"]["schemas"]
+        field = schemas["OmniGenVideoCostAndGenerateRequest"]["properties"]["output_format"]
+        self.assertIn({"type": "null"}, field["anyOf"])
+        self.assertEqual(field["anyOf"][1]["$ref"], "#/components/schemas/CommonVideoOutputFormat")
+        self.assertEqual(schemas["CommonVideoOutputFormat"]["enum"], ["mp4", "mov"])
+        self.assertNotIn("output_format", schemas["OmniGenVideoCostAndGenerateRequest"].get("required", []))
 
     def test_only_file_fields_are_binary(self):
         """In a multipart body, only the file field is binary; text fields are not."""

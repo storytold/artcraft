@@ -160,6 +160,7 @@ Animate outward from a single starting image.
 ```bash
 curl -s -X POST http://localhost:12345/v1/omni_api/generate/video \
   -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "User-Agent: MyTool/1.0 (+https://example.com)" \
   -H "Content-Type: application/json" \
   -d '{
     "model": "seedance_2p0",
@@ -182,7 +183,7 @@ API_KEY = "YOUR_API_KEY"
 
 resp = requests.post(
     f"{BASE_URL}/v1/omni_api/generate/video",
-    headers={"Authorization": f"Bearer {API_KEY}"},
+    headers={"Authorization": f"Bearer {API_KEY}", "User-Agent": "MyTool/1.0 (+https://example.com)"},
     json={
         "model": "seedance_2p0",
         "prompt": "An Atlantic puffin stands on a windy cliff edge and turns its head as morning light catches its colorful beak.",
@@ -209,6 +210,7 @@ const resp = await fetch(`${BASE_URL}/v1/omni_api/generate/video`, {
   method: "POST",
   headers: {
     Authorization: `Bearer ${API_KEY}`,
+    "User-Agent": "MyTool/1.0 (+https://example.com)",
     "Content-Type": "application/json",
   },
   body: JSON.stringify({
@@ -237,6 +239,7 @@ Guide the generation with one or more reference images.
 ```bash
 curl -s -X POST http://localhost:12345/v1/omni_api/generate/video \
   -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "User-Agent: MyTool/1.0 (+https://example.com)" \
   -H "Content-Type: application/json" \
   -d '{
     "model": "seedance_2p0",
@@ -263,7 +266,7 @@ API_KEY = "YOUR_API_KEY"
 
 resp = requests.post(
     f"{BASE_URL}/v1/omni_api/generate/video",
-    headers={"Authorization": f"Bearer {API_KEY}"},
+    headers={"Authorization": f"Bearer {API_KEY}", "User-Agent": "MyTool/1.0 (+https://example.com)"},
     json={
         "model": "seedance_2p0",
         "prompt": "A whimsical journey: an Atlantic puffin perches on a cliff beneath the snow-capped Matterhorn while a brilliant toco toucan watches from a misty rainforest canopy.",
@@ -294,6 +297,7 @@ const resp = await fetch(`${BASE_URL}/v1/omni_api/generate/video`, {
   method: "POST",
   headers: {
     Authorization: `Bearer ${API_KEY}`,
+    "User-Agent": "MyTool/1.0 (+https://example.com)",
     "Content-Type": "application/json",
   },
   body: JSON.stringify({
@@ -326,6 +330,7 @@ fullest URL-driven request.
 ```bash
 curl -s -X POST http://localhost:12345/v1/omni_api/generate/video \
   -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "User-Agent: MyTool/1.0 (+https://example.com)" \
   -H "Content-Type: application/json" \
   -d '{
     "model": "seedance_2p0",
@@ -354,7 +359,7 @@ API_KEY = "YOUR_API_KEY"
 
 resp = requests.post(
     f"{BASE_URL}/v1/omni_api/generate/video",
-    headers={"Authorization": f"Bearer {API_KEY}"},
+    headers={"Authorization": f"Bearer {API_KEY}", "User-Agent": "MyTool/1.0 (+https://example.com)"},
     json={
         "model": "seedance_2p0",
         "prompt": "An Atlantic puffin stands on a windy cliff edge; the scene sweeps up to the snow-capped Matterhorn at sunrise before settling on a brilliant toco toucan in a misty rainforest canopy. The camera glides with the motion of the reference video, set to the mood of the reference audio.",
@@ -387,6 +392,7 @@ const resp = await fetch(`${BASE_URL}/v1/omni_api/generate/video`, {
   method: "POST",
   headers: {
     Authorization: `Bearer ${API_KEY}`,
+    "User-Agent": "MyTool/1.0 (+https://example.com)",
     "Content-Type": "application/json",
   },
   body: JSON.stringify({
@@ -548,7 +554,8 @@ JOB_TOKEN="jinf_xxxxxxxxxxxxxxxxxxxxxxxxx"
 
 while :; do
   resp=$(curl -s "http://localhost:12345/v1/omni_api/job_status/job/$JOB_TOKEN" \
-    -H "Authorization: Bearer YOUR_API_KEY")
+    -H "Authorization: Bearer YOUR_API_KEY" \
+    -H "User-Agent: MyTool/1.0 (+https://example.com)")
   status=$(echo "$resp" | python3 -c "import sys,json;print(json.load(sys.stdin)['state']['status']['status'])")
   echo "status=$status"
   case "$status" in
@@ -577,7 +584,7 @@ TERMINAL_FAILURES = {"complete_failure", "dead", "cancelled_by_user", "cancelled
 while True:
     resp = requests.get(
         f"{BASE_URL}/v1/omni_api/job_status/job/{JOB_TOKEN}",
-        headers={"Authorization": f"Bearer {API_KEY}"},
+        headers={"Authorization": f"Bearer {API_KEY}", "User-Agent": "MyTool/1.0 (+https://example.com)"},
         timeout=30,
     )
     resp.raise_for_status()
@@ -608,7 +615,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 while (true) {
   const resp = await fetch(`${BASE_URL}/v1/omni_api/job_status/job/${JOB_TOKEN}`, {
-    headers: { Authorization: `Bearer ${API_KEY}` },
+    headers: { Authorization: `Bearer ${API_KEY}`, "User-Agent": "MyTool/1.0 (+https://example.com)" },
   });
   const { state } = await resp.json();
   const status = state.status.status;
