@@ -1011,9 +1011,9 @@ export const useSceneStore = create<SceneState>((set, get, store) => ({
         const pastedLineNode: LineNode = {
           ...lineNode,
           id: newId,
-          points: lineNode.points.map((point) => point + offset),
-          x: lineNode.x !== undefined ? lineNode.x + offset : undefined,
-          y: lineNode.y !== undefined ? lineNode.y + offset : undefined,
+          // Points are relative to x/y, so shifting both would move the copy twice.
+          x: (lineNode.x ?? 0) + offset,
+          y: (lineNode.y ?? 0) + offset,
         };
         lineNodesToAdd.push(pastedLineNode);
       }
