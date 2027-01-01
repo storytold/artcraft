@@ -247,11 +247,13 @@ const SketchCanvas = ({ initialImageDataUrl, onSave, onExit }: SketchCanvasProps
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
     if (tool === "eraser") {
-      ctx.globalCompositeOperation = "destination-out";
+      // Paint the paper's white: cleared pixels would be see-through in the saved image.
+      ctx.strokeStyle = "#ffffff";
+      ctx.fillStyle = "#ffffff";
       ctx.lineWidth = brushSize * 3;
     } else {
-      ctx.globalCompositeOperation = "source-over";
       ctx.strokeStyle = color;
       ctx.fillStyle = color;
       ctx.lineWidth = brushSize;
