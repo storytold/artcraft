@@ -59,7 +59,12 @@ export const VideoFrameExtractor = () => {
     };
     const handleEnded = () => setIsPlaying(false);
     const handlePlay = () => setIsPlaying(true);
-    const handlePause = () => setIsPlaying(false);
+    const handlePause = () => {
+      setIsPlaying(false);
+      // The last "timeupdate" before a pause trails the frame that stays on
+      // screen, and the one the pause itself sends is skipped above.
+      setStartTime(video.currentTime);
+    };
     const handleVolumeChange = () => {
       setVolume(video.volume);
       setIsMuted(video.muted);
