@@ -71,7 +71,7 @@ export default defineConfig({
   ],
   server: {
     fs: {
-      allow: [workspaceRoot],
+      allow: [workspaceRoot, path.resolve(workspaceRoot, "../contributors")],
     },
   },
   resolve: {

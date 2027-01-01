@@ -3,6 +3,7 @@
 //! ArtCraft, natively: an egui desktop app over the ArtCraft API (no Tauri, no webview).
 
 mod app;
+mod contributors;
 mod backend;
 mod feed;
 mod models;
