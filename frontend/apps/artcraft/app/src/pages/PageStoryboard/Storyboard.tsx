@@ -288,15 +288,11 @@ const SketchCanvas = ({ initialImageDataUrl, onSave, onExit }: SketchCanvasProps
     if (!ctx) return;
 
     const pos = getCoords(e);
-    const mid = {
-      x: (prevPosRef.current.x + pos.x) / 2,
-      y: (prevPosRef.current.y + pos.y) / 2,
-    };
 
     applyCtxSettings(ctx);
     ctx.beginPath();
     ctx.moveTo(prevPosRef.current.x, prevPosRef.current.y);
-    ctx.quadraticCurveTo(prevPosRef.current.x, prevPosRef.current.y, mid.x, mid.y);
+    ctx.lineTo(pos.x, pos.y);
     ctx.stroke();
 
     prevPosRef.current = pos;
