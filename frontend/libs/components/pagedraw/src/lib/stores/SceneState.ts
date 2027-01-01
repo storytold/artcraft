@@ -328,6 +328,10 @@ export const generateId = (): string => {
 // Add a flag to prevent saving state during restoration
 let isRestoring = false;
 
+// Bumped by every undo/redo. Restoring waits for images to load, so an older
+// undo/redo that finishes after a newer one must not overwrite its result.
+let restoreGen = 0;
+
 export const useSceneStore = create<SceneState>((set, get, store) => ({
   // Initial state
   drawNodes: [],
@@ -590,8 +594,10 @@ export const useSceneStore = create<SceneState>((set, get, store) => ({
     if (state.historyIndex < 0) return;
 
     const newIndex = state.historyIndex - 1;
+    const myGen = ++restoreGen;
 
     if (newIndex < 0) {
+      isRestoring = false;
       set({
         drawNodes: [],
         inpaintLineNodes: [],
@@ -604,6 +610,8 @@ export const useSceneStore = create<SceneState>((set, get, store) => ({
     const previousState = state.history[newIndex];
 
     isRestoring = true;
+    // Move now, so the next undo/redo counts from here while images load.
+    set({ historyIndex: newIndex });
 
     const restoredDrawNodes = await Promise.all(
       previousState.drawNodes.map(async (nodeData) => {
@@ -632,6 +640,7 @@ export const useSceneStore = create<SceneState>((set, get, store) => ({
       }),
     );
 
+    if (myGen !== restoreGen) return; // superseded by a newer undo/redo
     isRestoring = false;
 
     set({
@@ -648,8 +657,11 @@ export const useSceneStore = create<SceneState>((set, get, store) => ({
 
     const newIndex = state.historyIndex + 1;
     const nextState = state.history[newIndex];
+    const myGen = ++restoreGen;
 
     isRestoring = true;
+    // Move now, so the next undo/redo counts from here while images load.
+    set({ historyIndex: newIndex });
 
     const restoredDrawNodes = await Promise.all(
       nextState.drawNodes.map(async (nodeData) => {
@@ -676,6 +688,7 @@ export const useSceneStore = create<SceneState>((set, get, store) => ({
       }),
     );
 
+    if (myGen !== restoreGen) return; // superseded by a newer undo/redo
     isRestoring = false;
 
     set({
