@@ -43,6 +43,21 @@ describe("undo and redo while images load", () => {
     expect(shownIds()).toEqual(["image", "a", "b", "c"]);
   });
 
+  it("still undoes the step before after a scene is imported while images load", async () => {
+    const scene = await useSceneStore.getState().exportSceneAsJson();
+    const undo = useSceneStore.getState().undo();
+    useSceneStore.getState().importSceneFromJson(scene);
+    finishLoads.forEach((finish) => finish());
+    await undo;
+    expect(shownIds()).toEqual(["image", "a", "b"]);
+
+    finishLoads = [];
+    const next = useSceneStore.getState().undo();
+    finishLoads.forEach((finish) => finish());
+    await next;
+    expect(shownIds()).toEqual(["image", "a"]);
+  });
+
   it("stays empty after undoing everything", async () => {
     const undos = [0, 1, 2, 3].map(() => useSceneStore.getState().undo());
     finishLoads.forEach((finish) => finish());

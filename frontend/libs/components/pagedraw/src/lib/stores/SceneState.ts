@@ -647,6 +647,7 @@ export const useSceneStore = create<SceneState>((set, get, store) => ({
       drawNodes: restoredDrawNodes,
       inpaintLineNodes: previousState.inpaintLineNodes,
       selectedNodeIds: [],
+      historyIndex: newIndex,
     });
   },
 
@@ -694,6 +695,7 @@ export const useSceneStore = create<SceneState>((set, get, store) => ({
       drawNodes: restoredDrawNodes,
       inpaintLineNodes: nextState.inpaintLineNodes,
       selectedNodeIds: [],
+      historyIndex: newIndex,
     });
   },
 
