@@ -60,3 +60,12 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Original test fixtures
+
+frontend/libs/components/video-editor/src/lib/media/fixtures/ — original silent
+  solid-blue test videos ntsc-24.mp4, ntsc-30.mp4, ntsc-60.mp4, integer-30.mp4 and
+  nonstandard-27.5.mp4 (64×64, 120 frames each; 24000/1001, 30000/1001,
+  60000/1001, 30/1 and 55/2 fps respectively). Generated for the ArtCraft import
+  regression by the adjacent generate.sh with FFmpeg 7.1.6. Licensed under the
+  repository's MIT OR Apache-2.0 license; no third-party assets.
