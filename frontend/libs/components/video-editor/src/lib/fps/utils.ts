@@ -37,10 +37,17 @@ export function frameRatesEqual({
   return a.numerator === b.numerator && a.denominator === b.denominator;
 }
 
+// Preserve standard fractional rates at import rather than rounding them away.
+// Keep the whole-number fallback for other measured rates (including VFR averages).
+export function normalizeImportedVideoFps(fps: number): number | undefined {
+  if (!Number.isFinite(fps)) return undefined;
+
+  const normalized = findStandardFrameRate(fps)?.value ?? Math.round(fps);
+  return normalized > 0 ? normalized : undefined;
+}
+
 export function floatToFrameRate(fps: number): FrameRate {
-  const standard = STANDARD_FRAME_RATES.find(
-    (candidate) => Math.abs(fps - candidate.value) <= STANDARD_FRAME_RATE_TOLERANCE,
-  );
+  const standard = findStandardFrameRate(fps);
   if (standard) return standard.rate;
 
   if (Number.isInteger(fps)) {
@@ -106,4 +113,10 @@ export function getRaisedProjectFpsForImportedMedia({
   }
 
   return floatToFrameRate(highestImportedVideoFps);
+}
+
+function findStandardFrameRate(fps: number) {
+  return STANDARD_FRAME_RATES.find(
+    (candidate) => Math.abs(fps - candidate.value) <= STANDARD_FRAME_RATE_TOLERANCE,
+  );
 }

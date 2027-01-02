@@ -243,9 +243,7 @@ export function SettingsView() {
             <SectionHeader className="justify-between">
               <SectionTitle className="flex-1">Frame rate</SectionTitle>
               <Select
-                value={String(
-                  Math.round(frameRateToFloat(activeProject.settings.fps)),
-                )}
+                value={String(frameRateToFloat(activeProject.settings.fps))}
                 onValueChange={(value) => {
                   const fps = floatToFrameRate(Number.parseFloat(value));
                   editor.project.updateSettings({ settings: { fps } });

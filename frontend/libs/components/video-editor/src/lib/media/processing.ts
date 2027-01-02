@@ -4,6 +4,7 @@ import type { MediaHandle, ResolvedMedia } from "../adapters/types";
 import { getMediaTypeFromFile } from "./media-utils";
 import type { MediaAsset } from "./types";
 import { readVideoFile } from "./mediabunny";
+import { normalizeImportedVideoFps } from "../fps/utils";
 import type { VideoFileData } from "./mediabunny";
 import { renderThumbnailDataUrl } from "./thumbnail";
 
@@ -140,9 +141,7 @@ export async function processMediaAssets({
           duration = videoData.duration;
           width = videoData.width;
           height = videoData.height;
-          fps = Number.isFinite(videoData.fps)
-            ? Math.round(videoData.fps)
-            : undefined;
+          fps = normalizeImportedVideoFps(videoData.fps);
           hasAudio = videoData.hasAudio;
           thumbnailUrl = videoData.thumbnailUrl ?? undefined;
 
