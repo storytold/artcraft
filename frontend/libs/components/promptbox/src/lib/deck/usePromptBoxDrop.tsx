@@ -3,7 +3,8 @@ import { twMerge } from "tailwind-merge";
 import { ImagesIcon, MusicIcon, VideoIcon } from "lucide-react";
 import { DynamicIcon } from "@storyteller/icons";
 import { toast } from "@storyteller/ui-toaster";
-import { IsDesktopApp } from "@storyteller/tauri-utils";
+import { IsDesktopApp, useTauriPlatform } from "@storyteller/tauri-utils";
+import { containsDesktopDrop } from "./containsDesktopDrop";
 
 // ── Types ───────────────────────────────────────────────────────────────
 
@@ -149,6 +150,7 @@ export function usePromptBoxDrop({
   const fullscreenZoneRef = useRef<HTMLDivElement>(null);
   const enabled = acceptsImages || acceptsVideos || acceptsAudio;
   const isDesktop = IsDesktopApp();
+  const platform = useTauriPlatform();
 
   const acceptsKind = useCallback(
     (kind: DropKind | null) =>
@@ -293,22 +295,19 @@ export function usePromptBoxDrop({
   // ── Tauri transport ──────────────────────────────────────────────────
 
   useEffect(() => {
-    if (!enabled || !isDesktop) return;
+    if (!enabled || !platform) return;
     let unlisten: (() => void) | undefined;
     let disposed = false;
 
-    // Tauri reports positions in physical pixels; CSS coordinates need the
-    // display's scale factor divided back out. While focus mode is open its
-    // zone covers the inline box, so it takes over the hit-test.
+    // The focus-mode modal takes over hit testing while it covers the inline box.
     const isInsideZone = (position: { x: number; y: number }) => {
       const zone = fullscreenZoneRef.current ?? zoneRef.current;
       if (!zone) return false;
-      const scale = window.devicePixelRatio || 1;
-      const x = position.x / scale;
-      const y = position.y / scale;
-      const rect = zone.getBoundingClientRect();
-      return (
-        x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom
+      return containsDesktopDrop(
+        zone.getBoundingClientRect(),
+        position,
+        platform,
+        window.devicePixelRatio,
       );
     };
 
@@ -394,7 +393,7 @@ export function usePromptBoxDrop({
       disposed = true;
       unlisten?.();
     };
-  }, [enabled, isDesktop]);
+  }, [enabled, platform]);
 
   // ── Paste-to-add ─────────────────────────────────────────────────────
 
