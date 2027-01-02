@@ -6,9 +6,6 @@
 </p>
 <p align="center"><strong>The IDE for artists.</strong></p>
 
-<!-- Main video: https://www.youtube.com/watch?v=kzvQMdg66Go
-     GitHub media issue: https://github.com/storytold/artcraft/issues/1951 -->
-
 https://github.com/user-attachments/assets/7339bd09-3e0d-44a7-a024-af9de64e4c11
 
 <p align="center">
