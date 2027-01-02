@@ -16,7 +16,6 @@ import {
   useCallback,
   useRef,
 } from "react";
-import { gtagEvent } from "@storyteller/google-analytics";
 import { MediaFilesApi, PromptsApi } from "@storyteller/api";
 import type { Prompts, UserInfo } from "@storyteller/api";
 import { Gravatar } from "@storyteller/ui-gravatar";
@@ -1062,7 +1061,6 @@ export function LightboxModal({
                       icon={RotateCwIcon}
                       onClick={(e) => {
                         e.stopPropagation();
-                        gtagEvent("recreate_clicked");
                         onRecreateClicked({
                           promptData,
                           mediaClass: derivedMediaClass,
@@ -1082,7 +1080,6 @@ export function LightboxModal({
                       icon={PencilIcon}
                       onClick={async (e) => {
                         e.stopPropagation();
-                        gtagEvent("edit_image_clicked");
                         await onEditClicked(actionUrl, selectedMediaToken);
                       }}
                     >
@@ -1099,7 +1096,6 @@ export function LightboxModal({
                       icon={VideoIcon}
                       onClick={async (e) => {
                         e.stopPropagation();
-                        gtagEvent("turn_into_video_clicked");
                         await onTurnIntoVideoClicked(
                           actionUrl,
                           selectedMediaToken,
@@ -1119,7 +1115,6 @@ export function LightboxModal({
                       icon={WandSparklesIcon}
                       onClick={async (e) => {
                         e.stopPropagation();
-                        gtagEvent("remove_background_clicked");
                         await onRemoveBackgroundClicked(
                           actionUrl,
                           selectedMediaToken,
@@ -1141,7 +1136,6 @@ export function LightboxModal({
                       icon={BoxIcon}
                       onClick={async (e) => {
                         e.stopPropagation();
-                        gtagEvent("image_to_3d_clicked");
                         await onMake3DObjectClicked(
                           actionUrl,
                           selectedMediaToken,
@@ -1163,7 +1157,6 @@ export function LightboxModal({
                       icon={GlobeIcon}
                       onClick={async (e) => {
                         e.stopPropagation();
-                        gtagEvent("image_to_3d_world_clicked");
                         await onMake3DWorldClicked(
                           actionUrl,
                           selectedMediaToken,
@@ -1187,7 +1180,6 @@ export function LightboxModal({
                     icon={ArrowDownToLineIcon}
                     onClick={async (e) => {
                       e.stopPropagation();
-                      gtagEvent("download_clicked");
                       await onDownloadClicked(actionUrl, mediaClass, modelType ?? undefined);
                     }}
                   >
@@ -1201,7 +1193,6 @@ export function LightboxModal({
                     variant="secondary"
                     onClick={async (e) => {
                       e.stopPropagation();
-                      gtagEvent("add_to_scene_clicked");
                       await onAddToSceneClicked(actionUrl, selectedMediaToken);
                       onClose();
                       onCloseGallery();
@@ -1218,7 +1209,6 @@ export function LightboxModal({
                     icon={shareCopied ? CheckIcon : LinkIcon}
                     onClick={async (e) => {
                       e.stopPropagation();
-                      gtagEvent("share_link_copied");
                       const shareUrl = `https://getartcraft.com/media/${selectedMediaToken}`;
                       try {
                         await navigator.clipboard.writeText(shareUrl);
@@ -1250,7 +1240,6 @@ export function LightboxModal({
                     variant="destructive"
                     onClick={async (e) => {
                       e.stopPropagation();
-                      gtagEvent("delete_media_clicked");
                       await onDeleteClicked(selectedMediaToken);
                     }}
                   >

@@ -62,9 +62,6 @@
       "path": "../../api/tsconfig.lib.json"
     },
     {
-      "path": "../../analytics/google-analytics/tsconfig.lib.json"
-    },
-    {
       "path": "../audio-player/tsconfig.lib.json"
     },
     {

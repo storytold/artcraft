@@ -11,7 +11,6 @@ import { AccountSettingsPane } from "./panes/AccountSettings/AccountSettingsPane
 import { AboutSettingsPane } from "./panes/AboutSettingsPane";
 import { ProviderPrioritySettingsPane } from "./panes/ProviderPrioritySettingsPane";
 import { ExperimentalSettingsPane } from "./panes/ExperimentalSettingsPane";
-import { gtagEvent } from "@storyteller/google-analytics";
 import { BillingSettingsPane } from "./panes/BillingSettingsPane";
 import { AppearanceSettingsPane } from "./panes/AppearanceSettingsPane";
 import { Button } from "@storyteller/ui-button";
@@ -124,7 +123,6 @@ export const SettingsModal = ({
 
   const handleConfirmReset = () => {
     disableExperimental();
-    gtagEvent("reset_experimental_menu", {});
     setIsResetConfirmOpen(false);
   };
 
@@ -156,9 +154,6 @@ export const SettingsModal = ({
                         : "text-base-fg/70 hover:bg-base-fg/[0.06] hover:text-base-fg",
                     )}
                     onClick={() => {
-                      gtagEvent("switch_settings_section", {
-                        section: section.id,
-                      });
                       setSelectedSection(section.id);
                     }}
                   >

@@ -9,9 +9,6 @@
       "path": "../../omni-gen"
     },
     {
-      "path": "../../analytics/google-analytics"
-    },
-    {
       "path": "../../tauri-api"
     },
     {

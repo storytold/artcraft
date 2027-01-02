@@ -70,9 +70,6 @@
       "path": "../../libs/components/provider-billing-modal"
     },
     {
-      "path": "../../libs/analytics/google-analytics"
-    },
-    {
       "path": "../../libs/state/credits"
     },
     {
