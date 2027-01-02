@@ -40,7 +40,7 @@ export function TimelineRuler({
   );
   const fps =
     useEditor((e) => e.project.getActiveOrNull()?.settings.fps) ?? DEFAULT_FPS;
-  const { labelIntervalSeconds, tickIntervalSeconds } = getRulerConfig({
+  const { labelIntervalSeconds, tickIntervalSeconds, labelMode } = getRulerConfig({
     zoomLevel,
     fps,
   });
@@ -92,6 +92,7 @@ export function TimelineRuler({
         timeInSeconds={timeSeconds}
         zoomLevel={zoomLevel}
         fps={fps}
+        labelMode={labelMode}
         showLabel={showLabel}
       />,
     );
