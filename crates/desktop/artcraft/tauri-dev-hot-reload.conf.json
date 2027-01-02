@@ -12,7 +12,21 @@
     "security": {
       "assetProtocol": {
         "enable": true,
-        "scope": ["**"]
+        "scope": {
+          "allow": [
+            "$HOME/Artcraft/**",
+            "$DESKTOP/**",
+            "$DOCUMENT/**",
+            "$DOWNLOAD/**",
+            "$PICTURE/**",
+            "$VIDEO/**",
+            "$AUDIO/**"
+          ],
+          "deny": [
+            "$HOME/Artcraft/credentials",
+            "$HOME/Artcraft/credentials/**"
+          ]
+        }
       },
       "csp": {
         "default-src": [
