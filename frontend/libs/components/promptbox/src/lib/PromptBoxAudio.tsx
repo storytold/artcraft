@@ -33,7 +33,6 @@ import {
 } from "./PromptFullscreenModal";
 import { PromptFullscreenButton } from "./PromptFullscreenButton";
 import { PromptClearAllButton } from "./PromptClearAllButton";
-import { gtagEvent } from "@storyteller/google-analytics";
 import { twMerge } from "tailwind-merge";
 import {
   AudioReferenceRow,
@@ -380,7 +379,6 @@ export const PromptBoxAudio = ({
     }
 
     setIsEnqueueing(true);
-    gtagEvent("enqueue_audio");
 
     try {
       const settings: AudioGenerationSettings = {

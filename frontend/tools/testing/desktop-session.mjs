@@ -14,9 +14,22 @@ try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   await context.addInitScript(installBrowserFixture);
   await context.addInitScript(installSessionFixture);
+  // Record attempts before the fixture blocks external traffic, including
+  // scripts that load before the app mounts or restores a session.
+  const analyticsHosts = new Set();
+  const analyticsDomains = [
+    "clarity.ms",
+    "google-analytics.com",
+    "googletagmanager.com",
+    "analytics.google.com",
+    "posthog.com",
+  ];
   await context.route("**/*", (route) => {
-    const target = route.request().url();
-    return target.startsWith(url.origin) || target.startsWith("blob:")
+    const target = new URL(route.request().url());
+    if (analyticsDomains.some((domain) => target.hostname === domain || target.hostname.endsWith(`.${domain}`))) {
+      analyticsHosts.add(target.hostname);
+    }
+    return target.origin === url.origin || target.protocol === "blob:"
       ? route.continue() : route.abort();
   });
   const page = await context.newPage();
@@ -25,7 +38,9 @@ try {
   const home = async () => {
     await page.goto(url.href);
     await expect(page.getByRole("heading", { name: "What will you craft today?" })).toBeVisible({ timeout: 60000 });
-    await expect(page.getByRole("button", { name: "42 Credits" })).toBeVisible();
+    await page.getByRole("banner").getByRole("button", { name: "42", exact: true }).click();
+    await expect(page.getByText("Your credit balance", { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
   };
   const account = async () => {
     await page.getByRole("button", { name: "Settings", exact: true }).click();
@@ -33,6 +48,11 @@ try {
     await expect(page.getByText("Session Smoke Account", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Log Out", exact: true })).toBeVisible();
   };
+
+  const signedOutUrl = new URL(url);
+  signedOutUrl.searchParams.set("fixture-signed-out", "1");
+  await page.goto(signedOutUrl.href);
+  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible({ timeout: 60000 });
 
   await home();
   await account();
@@ -64,6 +84,7 @@ try {
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Welcome back" })).toHaveCount(0, { timeout: 10000 });
   await account();
+  assert.deepEqual([...analyticsHosts], [], "Unexpected third-party analytics requests");
   assert.deepEqual(errors, [], "Application runtime errors");
   console.log("PASS: credits, Accounts, Library media, deferred image/video/audio pages, logout gate, and sign-in agree.");
 } finally {
@@ -72,7 +93,7 @@ try {
 
 function installSessionFixture() {
   const invoke = window.__TAURI_INTERNALS__.invoke;
-  let loggedIn = true;
+  let loggedIn = !new URLSearchParams(location.search).has("fixture-signed-out");
   let nextResource = 0;
   const responses = new Map();
   const user = {

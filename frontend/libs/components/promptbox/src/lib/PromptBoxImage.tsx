@@ -20,7 +20,6 @@ import { useAutoGrowEditorHeight } from "./useAutoGrowEditorHeight";
 import { PromptFullscreenModal, useFullscreenPrompt } from "./PromptFullscreenModal";
 import { PromptFullscreenButton } from "./PromptFullscreenButton";
 import { PromptClearAllButton } from "./PromptClearAllButton";
-import { gtagEvent } from "@storyteller/google-analytics";
 import { twMerge } from "tailwind-merge";
 import { GenerationProvider } from "@storyteller/api-enums";
 import { AspectRatioPicker } from "./common/AspectRatioPicker";
@@ -375,8 +374,6 @@ export const PromptBoxImage = ({
     console.debug("Prompt:", prompt);
 
     setIsEnqueueing(true);
-
-    gtagEvent("enqueue_image");
 
     const subscriberId = uuidv4();
 

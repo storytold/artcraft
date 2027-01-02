@@ -127,9 +127,6 @@
       "path": "./libs/model-list"
     },
     {
-      "path": "./libs/analytics/google-analytics"
-    },
-    {
       "path": "./libs/components/provider-setup-modal"
     },
     {

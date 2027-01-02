@@ -21,9 +21,6 @@
       "path": "../../api"
     },
     {
-      "path": "../../analytics/google-analytics"
-    },
-    {
       "path": "../audio-player"
     },
     {

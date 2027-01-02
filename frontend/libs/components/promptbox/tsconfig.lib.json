@@ -50,9 +50,6 @@
       "path": "../../omni-gen/tsconfig.lib.json"
     },
     {
-      "path": "../../analytics/google-analytics/tsconfig.lib.json"
-    },
-    {
       "path": "../../tauri-api/tsconfig.lib.json"
     },
     {

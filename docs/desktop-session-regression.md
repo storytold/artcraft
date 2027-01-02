@@ -109,10 +109,13 @@ localhost, packaged origins, duplicate headers, session-header preservation,
 and destinations/origins that must remain unchanged.
 
 The browser check uses the real frontend with an isolated Chrome profile and
-mocked IPC. It verifies matching credits and Accounts state, a visible Library
-image, media after opening the deferred image page, video/audio page rendering,
-and logout followed by sign-in. It blocks remote browser traffic and never uses
-your real account or native credentials. It requires installed Google Chrome.
+mocked IPC. It starts signed out, then checks a restored session, the credit
+balance popover, Accounts, a visible Library image, media after opening the
+deferred image page, video/audio page rendering, logout and sign-in. It fails
+if the browser attempts to contact Microsoft Clarity, Google Analytics, Google
+Tag Manager or PostHog, even when those requests are blocked. It blocks remote
+browser traffic and never uses your real account or native credentials.
+It requires installed Google Chrome.
 It can also run against a locally served production frontend build.
 
 These browser mocks cannot validate native transport or server CORS. The

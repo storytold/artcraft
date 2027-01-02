@@ -90,30 +90,6 @@ npm install
 npm run dev
 ```
 
-## PostHog
-
-PostHog is installed and working. To create a feature flag go to https://us.posthog.com/project/75284/feature_flags
-Add the feature flag for all users.
-
-To check the feature flag in the app use code similar to this
-
-```ts
-import { usePosthogFeatureFlag } from "~/hooks/usePosthogFeatureflag";
-import { FeatureFlags } from "~/enums";
-
-const Component = () => {
-  const flag = usePosthogFeatureFlag(FeaturesFlags.FLAG_NAME);
-  // if flag is true, the feature shoud be executed & showed;
-  // if flag is false, the feature should be disabled & hid;
-  // for example
-  return(
-    <>
-      {flag && <ComponentThatDependsOnTheFlag />}
-    </>
-  );
-};
-```
-
 ## Other Documentation
 
 Here is the Swagger documentation for the backend endpoints

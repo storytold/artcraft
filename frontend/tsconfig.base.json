@@ -27,9 +27,6 @@
       "~/*": [
         "apps/artcraft/app/src/*"
       ],
-      "@storyteller/google-analytics": [
-        "libs/analytics/google-analytics/src/index.ts"
-      ],
       "@storyteller/api": [
         "libs/api/src/index.ts"
       ],

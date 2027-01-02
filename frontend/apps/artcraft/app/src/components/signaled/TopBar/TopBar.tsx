@@ -3,7 +3,6 @@ import { DynamicIcon } from "@storyteller/icons";
 import { signal } from "@preact/signals-react";
 import { useSignals } from "@preact/signals-react/runtime";
 import { useCreditsState, type CreditsIconStatus } from "@storyteller/credits";
-import { gtagEvent } from "@storyteller/google-analytics";
 import { ProviderBillingModal } from "@storyteller/provider-billing-modal";
 import { ProviderSetupModal } from "@storyteller/provider-setup-modal";
 import { useSubscriptionState } from "@storyteller/subscription";
@@ -193,7 +192,6 @@ export const TopBar = ({ pageName }: Props) => {
   const handleOpenGalleryModal = () => {
     galleryModalVisibleViewMode.value = true;
     galleryModalVisibleDuringDrag.value = true;
-    gtagEvent("open_gallery_modal", { tab: tabStore.activeTabId });
   };
 
   // Force recreation of the modal when switching to billing
@@ -202,7 +200,6 @@ export const TopBar = ({ pageName }: Props) => {
     setTimeout(() => {
       setSettingsSection("billing");
       setIsSettingsModalOpen(true);
-      gtagEvent("open_billing_settings");
     }, 50);
   };
 
@@ -455,8 +452,6 @@ export const TopBar = ({ pageName }: Props) => {
               activeMenu={tabStore.activeTabId}
               disabled={disableTabSwitcher()}
               onMenuChange={(tabId) => {
-                gtagEvent("switch_tab", { tab: tabId });
-
                 // Prevent a second input if the switcher is throttled.
                 if (switcherThrottle.current) {
                   return;
@@ -645,7 +640,6 @@ export const TopBar = ({ pageName }: Props) => {
                   onClick={() => {
                     setSettingsSection("general");
                     setIsSettingsModalOpen(true);
-                    gtagEvent("open_settings_modal");
                   }}
                 />
               </Tooltip>
