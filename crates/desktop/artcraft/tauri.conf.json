@@ -67,8 +67,6 @@
           "data:",
           "https://*.fakeyou.com",
           "https://*.storyteller.ai",
-          "https://*.unpkg.com",
-          "https://unpkg.com",
           "ipc://localhost",
           "tauri:",
           "tauri://localhost"
